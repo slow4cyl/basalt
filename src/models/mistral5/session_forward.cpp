@@ -579,6 +579,9 @@ void Session::body(Work& w, int rows, int head, int64_t keys, bool window, int o
         }
         const bool packed = !fork && b.moe.layer >= 0 && E == 3072 && rows >= 256 &&
                             rows <= PromptPath::kMaxChunk && (b.b.kind != Kind::Gdp || b.gdp.in.K == E);
+        const bool finish_on_side = fork && b.moe.layer >= 0 && !m_.experts()->peer();
+        const BlockWeights* nb = bi + 1 < blocks.size() ? &blocks[bi + 1] : nullptr;
+        const Mx8* warm = !nb ? nullptr : nb->b.kind == Kind::Gdp ? &nb->gdp.in : nb->b.kind == Kind::Mlp ? &nb->up : &nb->sdsa.qkv;
         float* parallel = nullptr;
         if (b.moe.layer >= 0) {
             const StreamRead route{b.moe.read, b.moe.norm, w.xr, nullptr}, mix{b.attn.read, b.attn_norm, w.xa, xq};
@@ -593,7 +596,7 @@ void Session::body(Work& w, int rows, int head, int64_t keys, bool window, int o
             if (fork) {   // the card's own experts beside the mixer
                 // The mapped doorbell uses latents and choices from the router. Its system
                 // fence need only precede this branch and the merge, not the first mixer.
-                const bool overlap = m_.slots() == 1 && m_.experts()->off_card() && !m_.experts()->peer();
+                const bool overlap = finish_on_side && m_.slots() == 1 && m_.experts()->off_card();
                 const int32_t* ids = moe_route(w, b.moe, w.xr, rows, true, overlap);
                 cudaEventRecord(fork_ev_, stream_);
                 cudaStreamWaitEvent(side_, fork_ev_, 0);
@@ -606,10 +609,7 @@ void Session::body(Work& w, int rows, int head, int64_t keys, bool window, int o
                     const bk::PdlScope pdl(true, true);
                     if (overlap) decode_send(w, b.moe, rows, true, ids);
                     decode_own(w, b.moe, rows, ids);
-                    // Finish the routed branch on its own stream before joining the shared expert.
-                    const BlockWeights* nb = bi + 1 < blocks.size() ? &blocks[bi + 1] : nullptr;
-                    const Mx8* warm = !nb ? nullptr : nb->b.kind == Kind::Gdp ? &nb->gdp.in : nb->b.kind == Kind::Mlp ? &nb->up : &nb->sdsa.qkv;
-                    moe_finish(w, b.moe, rows, true, w.routed, warm);
+                    if (finish_on_side) moe_finish(w, b.moe, rows, true, w.routed, warm);
                 }
                 cudaEventRecord(join_ev_, side_);
                 if (overlap) bk::pdl_state().plain = 1;
@@ -629,12 +629,10 @@ void Session::body(Work& w, int rows, int head, int64_t keys, bool window, int o
         feed(b, b.moe.sh_up, b.moe.sh_down);
         if (fork) {
             cudaStreamWaitEvent(stream_, join_ev_, 0);
-            // The next residual kernel must follow the join as an ordinary launch.
-            bk::pdl_state().plain = 1;
+            // A peer merge is itself an ordinary launch after the join.
+            if (finish_on_side) bk::pdl_state().plain = 1;
         }
-        const BlockWeights* nb = bi + 1 < blocks.size() ? &blocks[bi + 1] : nullptr;
-        const Mx8* warm = !nb ? nullptr : nb->b.kind == Kind::Gdp ? &nb->gdp.in : nb->b.kind == Kind::Mlp ? &nb->up : &nb->sdsa.qkv;
-        if (!fork) moe_finish(w, b.moe, rows, true, w.routed, warm);
+        if (!finish_on_side) moe_finish(w, b.moe, rows, true, w.routed, warm);
         pend = {w.upd, w.routed, b.ffn.write, b.ffn.retain};
     }
     if (only_block >= 0) {
