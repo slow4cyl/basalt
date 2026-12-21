@@ -715,6 +715,7 @@ void PromptPath::refill_draft() {
 }
 
 void PromptPath::start(cudaStream_t st, int solo_rows, bool last) {
+    one_ahead_ = first_pending_ = false;
     refill_done_ = false;
     refill_last_ = last && draft_stage_;
     assisted_ = false;
@@ -759,6 +760,12 @@ void PromptPath::start(cudaStream_t st, int solo_rows, bool last) {
     }
     cudaEventRecord(done_[0], st);   // the chunk before's last reads of the staging come first
     cudaEventRecord(done_[1], st);
+    // Diagnostic control. Submit the dense blocks before the first transfer.
+    if (tier->frozen() && m_.slots() == 1 && tier->peers().empty() && !tier->spill().experts &&
+        !joined_ && !draft_stage_ && g.n_moe > 0) {
+        one_ahead_ = first_pending_ = true;
+        return;
+    }
     for (int l = 0; l < std::min(2, m_.geo().n_moe); ++l) issue(l);
 }
 
@@ -868,6 +875,10 @@ void PromptPath::route(const float* x, int rows, const uint16_t* router, const f
                        const uint16_t* lat_down, float* rlog, int32_t* ids, float* rw, float* lat, cudaStream_t st, bool packed) {
     const Geometry& g = m_.geo();
     const int64_t E = g.n_embd, n = (int64_t) rows * E;
+    if (first_pending_) {
+        issue(0);
+        first_pending_ = false;
+    }
     const auto* hi = packed ? reinterpret_cast<const uint16_t*>(x) : xb_;
     if (!packed) bk::f32_to_bf16_bulk(x, xb_, n, st);
     gemm_xb(lat_down, g.n_latent, E, hi, rows, lat, g.n_latent, false, st);
@@ -916,7 +927,8 @@ void PromptPath::experts(int l, const int32_t* ids, int rows, float* out, cudaSt
                     (int64_t) rows * g.n_used, out, st, -1, m_.tier()->fmt(l).down_sectors, m_.tier()->sparse_down());
     if (staging_ && !hold_) {   // only the last chunk releases the layer's staging
         require_stage(cudaEventRecord(done_[l & 1], st));
-        if (l + 2 < g.n_moe) issue(l + 2);
+        const int next = l + (one_ahead_ ? 1 : 2);
+        if (next < g.n_moe) issue(next);
         else if (refill_last_ && l + 2 == g.n_moe) refill_draft();
     }
 }
