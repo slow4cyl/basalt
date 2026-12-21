@@ -174,6 +174,7 @@ private:
     const void** up_ptrs_ = nullptr;
     const void** dn_ptrs_ = nullptr;
     uint8_t* staging_ = nullptr;
+    bool first_pending_ = false;
     int stage_n_ = 0;
     PromptRefill refill_;
     uint8_t* draft_stage_ = nullptr;
