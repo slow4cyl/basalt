@@ -614,7 +614,7 @@ void Session::body(Work& w, int rows, int head, int64_t keys, bool window, int o
                 cudaEventRecord(join_ev_, side_);
                 if (overlap) bk::pdl_state().plain = 1;
             } else {
-                if (!window && packed && b.b.kind == Kind::Gdp &&
+                if (!window && packed && rows <= PromptPath::kHomeChunk && b.b.kind == Kind::Gdp &&
                     b.gdp.in.rows == g_.gdp.conv_cols() + g_.gdp.out_cols())
                     parallel = prompt_->scan_destination(rows);
                 moe_start(w, b.moe, w.xr, rows, true, packed, parallel != nullptr);
