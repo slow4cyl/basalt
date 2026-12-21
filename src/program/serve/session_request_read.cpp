@@ -441,7 +441,8 @@ Flow SessionRequest::read_to(int64_t to) {
             basalt::model::PrefillCheckpoint extra{prior, earlier}, close{near, nearby}, halfway{mid, interior};
             basalt::model::PrefillCheckpoint capture{last, prefix, prior > at ? &extra : nullptr,
                                                      !separate && near > at ? &close : nullptr, mid > at ? &halfway : nullptr};
-            if (prefix_at > at && prefix_at < end && (at == 0 || final_part || appended) && (end == turn_at || separate) &&
+            // Diagnostic control: keep turn boundaries but omit the first part's optional interior snapshots.
+            if (prefix_at > at && prefix_at < end && at > 0 && (final_part || appended) && (end == turn_at || separate) &&
                 !beside && !batch_running && !gridded && !pr.yield)
                 pr.checkpoint = &capture;
             bool failed = false;
