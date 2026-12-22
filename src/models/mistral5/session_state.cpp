@@ -66,6 +66,11 @@ bool Session::ensure(int64_t positions, bool& refused, std::string& err) {
             err = "the caches cannot grow to " + std::to_string(positions) + " positions: " + e;
             return false;
         }
+        // Return the optional decode allocation before disturbing the tier or the prompt reserve.
+        if (m_.experts()->copy_bytes()) {
+            if (!m_.experts()->prompt_begin(stream_, err) || cudaStreamSynchronize(stream_) != cudaSuccess) return false;
+            continue;
+        }
         const KvEnsureStep step = kv_ensure_next_step(st, tier->frozen(), has_homes, tier->partial_lend(), prompt_room);
         if (step == KvEnsureStep::DropPromptRoom) {
             st.keep_prompt = false;
@@ -155,6 +160,7 @@ uint64_t Session::kv_room_wanted(int64_t positions) {
         return 0;
     }
     const uint64_t grow = positions > backed_ ? pk_.growth(positions) : 0;
+    free_b += m_.experts()->copy_bytes();
     const uint64_t after = free_b > grow ? free_b - grow : 0;
     if (const uint64_t closed = t->closed_wanted(after); closed > 0) return closed;
     if (!t->frozen() && grow > 0 && free_b < t->free_floor() + grow) return t->free_floor() + grow - free_b;

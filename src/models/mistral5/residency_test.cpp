@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace {
+using basalt::models::mistral5::DecodePlan;
 using basalt::models::mistral5::ResidencyState;
 using basalt::models::mistral5::append_batch_graph_key;
 using basalt::models::mistral5::single_window_graph_key;
@@ -45,9 +46,49 @@ void run_incremental(ResidencyState& st, const std::vector<uint8_t>& prev, const
     st.commit(next.size(), next_on);
 }
 
+void test_decode_plan() {
+    constexpr int draft = DecodePlan::kDraft;
+    constexpr uint64_t blob = 3342336, pad = 4096, layer = 2 * blob + pad;
+    const uint8_t ram = 0;
+    const auto two_missing = [&](int, int e) {
+        return DecodePlan::Source{e >= 2, e >= 2 ? nullptr : &ram};
+    };
+    DecodePlan p;
+    for (int i = 1; i < DecodePlan::kDelay; ++i) check(!p.due(), "brief draft chains stay put");
+    check(p.due() && !p.due(), "only one copy attempt");
+    p.build(blob, pad, 3 * layer - 1, two_missing);
+    check(p.size == 2 * layer && p.copies.size() == 4, "read-ahead padding must fit");
+    check(p.reserved == ((1u << draft) | (1u << 1)) && !p.ready, "reserve the draft and first routed layer");
+    if (p.copies.size() != 4) return;
+    check(p.copies[1].offset == blob && p.copies[2].offset == layer, "padding after the last expert only");
+    p.publish(0);
+    p.publish(1);
+    p.publish(5);
+    check(!p.ready, "incomplete layer stays hidden");
+    p.publish(2);
+    check(p.ready == (1u << draft), "draft published independently");
+    p.publish(4);
+    check(p.ready == p.reserved && !DecodePlan::has(p.ready, 32), "only complete layers published");
+
+    p = {};
+    p.build(blob, pad, layer - 1, two_missing);
+    check(!p.reserved && !p.size && p.copies.empty(), "a short allocation leaves all layers alone");
+    p.build(blob, pad, 8 * layer, [&](int l, int e) {
+        return l == draft && e == 1 ? DecodePlan::Source{} : two_missing(l, e);
+    });
+    check(!p.reserved && p.copies.empty(), "a missing draft source cancels the plan");
+    p.build(blob, pad, layer, [&](int l, int e) {
+        if (l == draft) return DecodePlan::Source{true, nullptr};
+        return l == 1 && e == 1 ? DecodePlan::Source{} : two_missing(l, e);
+    });
+    check(p.size == layer && p.reserved == (1u << 2) && p.copies.size() == 2,
+          "already resident draft, skip partly pinned layer without reserving it");
+}
+
 }  // namespace
 
 int main() {
+    test_decode_plan();
     constexpr size_t kTotal = 8;
 
     // Empty table: never reports all_on_card.
