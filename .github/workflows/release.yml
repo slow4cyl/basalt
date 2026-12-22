@@ -30,6 +30,8 @@ env:
 
 jobs:
   build:
+    # Source previews need no signed platform archives.
+    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
     strategy:
       fail-fast: false
       matrix:

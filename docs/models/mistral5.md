@@ -133,7 +133,7 @@ If the startup log shows expert homes on the main card and long prompts fall bac
   the host signal after the router finishes, letting the mixer start concurrently. The next residual waits for
   both streams. When there is room for copies, experts a conversation keeps
   routing to can replace cached copies of experts it stopped using.
-- **Prompt** computes all routed pairs on the GPU. Eligible one-chunk reads use the selective transfers above.
+- **Prompt** normally computes routed pairs on the GPU. Eligible one-chunk reads can use the selective transfers and CPU work above.
   Otherwise the ordinary two-layer pipeline stages the off-card experts. Experts on a second card travel directly when peer access and a test copy succeed,
   otherwise through a page-locked host buffer. The expert hidden rows reuse the mixer's projection buffer, and DeltaProduct and
   sparse attention share scratch because only one runs in each block. The buffers and staging can borrow VRAM from
