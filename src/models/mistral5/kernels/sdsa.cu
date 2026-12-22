@@ -919,19 +919,63 @@ __global__ void __launch_bounds__(kTopThreads) idx_narrow_cut(
     if (t < live) ranges[t * gridDim.x + r] = {boundary, high + min(want, same), gt + want, want - same};
 }
 
+// Each of at most 32 tiles derives the cutoff for the same row. Each
+// warp handles one tile, keeping a count for the earlier tiles
+// to reserve this tile's output interval in ascending position order.
+__device__ __forceinline__ NarrowRange tile_cut(const NarrowHist* hist, int live, int tile) {
+    const int t = threadIdx.x, lane = t & 31, warp = t >> 5;
+    __shared__ int sums[2][32], before[32], same[32];
+    if (t < 32) sums[0][t] = sums[1][t] = 0;
+    __syncthreads();
+    int target = 2048, boundary = 0, high = 0, eq = 0;
+#pragma unroll
+    for (int level = 0; level < 2; ++level) {
+        const int all = warp >= live ? 0 : level ? hist[warp].low[boundary + lane] : hist[warp].high[lane];
+        const int prev = warp < tile ? all : 0;
+        if (warp < live) atomicAdd(&sums[level][lane], all);
+        __syncthreads();
+        const int n = sums[level][lane];
+        const int bin = __popc(__ballot_sync(~0u, n >= target)) - 1;
+        const int over = __shfl_sync(~0u, n, (bin + 1) & 31);
+        const int earlier = __shfl_sync(~0u, prev, (bin + 1) & 31);
+        const int part = bin == 31 ? 0 : earlier;
+        target -= bin == 31 ? 0 : over;
+        boundary += level ? bin : bin * 32;
+        high += part;
+        if (level) {
+            eq = __shfl_sync(~0u, n, bin) - (bin == 31 ? 0 : over);
+            const int prior = __shfl_sync(~0u, prev, bin);
+            if (!lane) {
+                before[warp] = high;
+                same[warp] = prior - part;
+            }
+        }
+    }
+    __syncthreads();
+    const int above = __reduce_add_sync(~0u, before[lane]);
+    const int ties = __reduce_add_sync(~0u, same[lane]);
+    const int want = boundary == 511 || boundary == 512 ? target : eq;
+    return {boundary, above + min(ties, want), 2048 - target + want, want - ties};
+}
+
 // The selected tiles, threads and elements are all in position order.
 // Dense boundaries use the parallel chunk selector instead. Only these
 // rows use the original group reduction before the final list merge.
-template <bool Reg>
+template <bool Reg, bool Local = false>
 __global__ void __launch_bounds__(kTopThreads) idx_narrow_collect(
     const float* __restrict__ s, int64_t ld, const int32_t* __restrict__ pos,
-    const NarrowRange* __restrict__ ranges, uint64_t* __restrict__ candidates,
+    NarrowRange* __restrict__ ranges, uint64_t* candidates,
     int groups, int chunk, int chunks, uint64_t* __restrict__ cand, int* __restrict__ count) {
     bk::pdl_wait();
     const int c = blockIdx.x, r = blockIdx.y, t = threadIdx.x, n = pos[r] + 1;
     const int start = c * kNarrowKeys + 4 * t;
     if (n <= 2048 || c * kNarrowKeys >= n) return;
-    const auto cut = ranges[c * gridDim.y + r];
+    NarrowRange cut;
+    if constexpr (Local) {
+        const auto* cdf = reinterpret_cast<const NarrowHist*>(ranges + gridDim.y);
+        cut = tile_cut(cdf + r * gridDim.x, (n + kNarrowKeys - 1) / kNarrowKeys, c);
+        if (!c && !t) ranges[r] = cut;
+    } else cut = ranges[c * gridDim.y + r];
     if (cut.total > groups * 2048) {
         if (c < chunks) idx_chunk_stage<Reg, false>(s, ld, pos, 2048, chunk, chunks, cand, count);
         return;
@@ -970,7 +1014,7 @@ __global__ void __launch_bounds__(kTopThreads) idx_narrow_collect(
         if (keep & (1u << i)) candidates[at++] = (uint64_t(k[i]) << 32) | uint32_t(start + i);
 }
 
-template <bool Cached, int Stripes = 0, bool Retry = false>
+template <bool Cached, int Stripes = 0, bool Retry = false, bool Tile = false>
 __global__ void __launch_bounds__(kTopThreads) idx_topk_merge_kernel(const int32_t* __restrict__ pos, int top_k, int chunk,
                                                                      int chunks, const uint64_t* __restrict__ cand,
                                                                      const int* __restrict__ count,
@@ -985,7 +1029,10 @@ __global__ void __launch_bounds__(kTopThreads) idx_topk_merge_kernel(const int32
     const int used = (int) ((n + chunk - 1) / chunk);
     const uint64_t* cr = cand + (size_t) r * chunks * top_k;
     const int* nr = count + (size_t) r * chunks;
-    const int64_t total_valid = (int64_t) (used - 1) * top_k + (int64_t) nr[used - 1];
+    int64_t total_valid = 0;
+    if constexpr (Tile) total_valid = narrow_ranges(count, gridDim.x, chunks)[r].total;
+    if (!Tile || total_valid > chunks * top_k)
+        total_valid = (int64_t) (used - 1) * top_k + (int64_t) nr[used - 1];
     __shared__ TopRadixShared sm;
     auto emit = [&](int rank, int64_t i, uint32_t) { sel[(size_t) r * top_k + rank] = (int32_t) (cr[i] & 0xffffffffu); };
     if constexpr (Stripes)
@@ -1314,7 +1361,14 @@ size_t idx_topk_scratch_bytes(int rows, int top_k, int64_t max_keys) {
     const int64_t blocks = std::min<int64_t>(sms, (int64_t) rows * by_keys);
     // the candidates, then (when the merge takes two levels) the lists of at most a quarter as many groups of chunks
     const int64_t group_lists = by_keys >= 2 * kTopMergeFan ? (blocks + 3) / 4 : 0;
-    return (size_t) (blocks + group_lists) * (top_k * sizeof(uint64_t) + sizeof(int)) + 512;
+    const size_t normal = (size_t) (blocks + group_lists) * (top_k * sizeof(uint64_t) + sizeof(int)) + 512;
+    if (top_k != 2048) return normal;
+    // A smaller call may use the workspace of a larger row or batch.
+    // Each list has at most two tiles. During a dense retry they still
+    // read their histograms as other blocks start writing the lists.
+    const size_t small = (size_t) std::min(rows, 4) * std::min<int64_t>(by_keys, 16);
+    return std::max(normal, small * (2048 * sizeof(uint64_t) + sizeof(int) + 2 * sizeof(NarrowHist)) +
+                           ((small + 3) / 4) * (2048 * sizeof(uint64_t) + sizeof(int)) + 512);
 }
 
 void idx_topk(const float* scores, int64_t ld, const int32_t* pos, int rows, int top_k, int64_t max_keys, int32_t* sel,
@@ -1323,6 +1377,34 @@ void idx_topk(const float* scores, int64_t ld, const int32_t* pos, int rows, int
     const cudaStream_t st = (cudaStream_t) stream;
     const int chunks = top_chunks(rows, top_k, max_keys, st);
     const int chunk = chunks >= 2 ? (int) ((((max_keys + chunks - 1) / chunks) + 1023) / 1024 * 1024) : 0;
+    if (rows <= 4 && top_k == 2048 && max_keys >= kTopChunkMinKeys && max_keys <= 131072 && scratch &&
+        !(ld & 3) && !((uintptr_t(scores) | uintptr_t(scratch)) & 15)) {
+        const int tiles = int((max_keys + kNarrowKeys - 1) / kNarrowKeys);
+        const int lists = (tiles + 1) / 2;
+        const bool single = lists <= kTopMergeFan;
+        const int groups = single ? lists : (lists + kTopMergeFan - 1) / kTopMergeFan;
+        auto* cand = reinterpret_cast<uint64_t*>(scratch);
+        auto* count = reinterpret_cast<int*>(cand + rows * lists * 2048);
+        auto* gcand = single ? cand : reinterpret_cast<uint64_t*>(count + ((rows * lists + 3) & ~3));
+        auto* gcount = single ? count : reinterpret_cast<int*>(gcand + rows * groups * 2048);
+        auto* ranges = narrow_ranges(gcount, rows, groups);
+        auto* cdf = reinterpret_cast<NarrowHist*>(ranges + rows);
+        const dim3 grid(tiles, rows);
+        bk::launch_pdl(idx_narrow_hist, grid, dim3(512), 0, st, scores, ld, pos, cdf);
+        bk::launch_pdl(idx_narrow_collect<true, true>, grid, dim3(kTopThreads), 0, st, scores, ld, pos, ranges, gcand,
+                       groups, kTopChunkKeys, lists, cand, count);
+        if (single) {
+            bk::launch_pdl(idx_topk_merge_kernel<true, 0, false, true>, dim3(rows), dim3(kTopThreads), 0, st, pos,
+                           top_k, kTopChunkKeys, lists, (const uint64_t*) cand, (const int*) count, sel);
+        } else {
+            bk::launch_pdl(idx_topk_group_kernel<true, true>, dim3(groups, rows), dim3(kTopThreads), 0, st, pos,
+                           top_k, kTopChunkKeys, lists, groups, (const uint64_t*) cand, (const int*) count, gcand, gcount);
+            bk::launch_pdl(idx_topk_merge_groups_kernel<true, true>, dim3(rows), dim3(kTopThreads), 0, st, pos,
+                           top_k, kTopChunkKeys, groups, (const uint64_t*) gcand, (const int*) gcount, sel);
+        }
+        check("idx_topk");
+        return;
+    }
     if (rows <= 4 && top_k == 2048 && chunks >= 2 * kTopMergeFan && max_keys <= 1048576 && scratch &&
         !(ld & 3) && !((uintptr_t(scores) | uintptr_t(scratch)) & 15)) {
         const int tiles = int((max_keys + kNarrowKeys - 1) / kNarrowKeys);
