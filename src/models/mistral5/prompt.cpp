@@ -699,7 +699,7 @@ int PromptPath::stage_active(int l, int rows, cudaStream_t st) {
     int32_t* second = ready + n;
     split_plans(io_h_, late, ready, second);
     if (assisted_) {
-        host_->launch(rows, io_h_, late, slots, m_.tier()->fmt(l).down_sectors);
+        host_->launch(rows, io_h_, late, slots, m_.tier()->fmt(l).down_sectors, final_text_ && l >= 6);
         if (host_->count) {
             // Retain the complete table for a possible partial or full retry.
             std::copy_n(second, n, second + n);
@@ -786,6 +786,7 @@ void PromptPath::start(cudaStream_t st, int solo_rows, bool last, bool final_tex
                 if (h->open(tier->pool(), g.clamp, st)) host_ = std::move(h);
             }
             assisted_ = host_ && host_->pool->active_workers() == kPromptWorkers;
+            if (assisted_) host_->budget = {};
         }
         require_stage(cudaEventRecord(done_[0], st));
         require_stage(cudaEventRecord(done_[1], st));

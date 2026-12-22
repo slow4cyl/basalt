@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <cassert>
+#include <array>
 
 namespace basalt::models::mistral5 {
 namespace {
@@ -93,27 +94,7 @@ inline Bits pack(int64_t v, int e, bool& valid) {
     uint32_t raw = uint32_t((u << (63 - bit)) >> 40);
     return (uint32_t(pos - 1) << 23) + raw + (v < 0 ? 0x80000000u : 0u);
 }
-// Read the eight four-input groups for one row. The MMA emulator pairs
-// coordinates i and i + 16 in each word. Both index tables repeat after 16.
-inline I sector_values(const uint8_t* p, int row) {
-    const __m256i pos = _mm256_setr_epi32(0, 64, 128, 192, 256, 320, 384, 448);
-    // Gather aligned words so the final pair cannot cross the end of the plane.
-    const auto* base = reinterpret_cast<const int*>(p - ((row & 8) >> 2));
-    const __m256i lo = _mm256_i32gather_epi32(base, pos, 1);
-    const __m256i hi = _mm256_i32gather_epi32(base + 128, pos, 1);
-    __m256i w = (row & 8) ? _mm256_blend_epi16(_mm256_srli_epi32(lo, 16), hi, 0xaa)
-                          : _mm256_blend_epi16(lo, _mm256_slli_epi32(hi, 16), 0xaa);
-    if (row & 16) w = _mm256_srli_epi16(w, 4);
-    const __m128i a = _mm256_castsi256_si128(w), b = _mm256_extracti128_si256(w, 1);
-    return _mm512_cvtepu8_epi16(_mm256_set_m128i(_mm_unpackhi_epi8(a, b), _mm_unpacklo_epi8(a, b)));
-}
-template<bool Sectors = false>
-inline Bits fma32(Bits c, const Tile& x, const uint8_t* w, bool& valid, int row = 0, int b = 0) {
-    if (!x.any)
-        return c;
-    using namespace kernels::cpu::sectors;
-    const uint8_t* src = Sectors ? stripe(w, row, b) : w;
-    const uint8_t e = Sectors ? power(src, row, b) : w[0];
+inline Bits fma32(Bits c, const Tile& x, uint8_t e, I idx, bool& valid) {
     const int scale = x.scale + e;
     // Check the actual product quantum. In integer units every nonzero contribution is
     // at least 2^-126. Even 4096 same-sign terms stay below 2^(22 + 12 + 90).
@@ -121,7 +102,6 @@ inline Bits fma32(Bits c, const Tile& x, const uint8_t* w, bool& valid, int row 
         valid = false;
         return c;
     }
-    I idx = Sectors ? sector_values(word(src, row, b), row) : unpack(w + 1);
     I vals = _mm512_permutexvar_epi16(idx, _mm512_load_si512(weights));
     if ((c & 0x7fffffffu) == 0)
         return pack(dot(x, vals), scale, valid);
@@ -157,18 +137,70 @@ inline Bits fma32(Bits c, const Tile& x, const uint8_t* w, bool& valid, int row 
     p += (c >> 31) ? -cm : cm;
     return pack(p, scale + delta, valid);
 }
+// One aligned word contains the codes for rows r, r+8, r+16, r+24.
+// Only a single gather is needed for the four dot products. Permute into
+// two 32-byte halves, each in the same i, i+16 order as the input tiles.
+inline I gather_four(const uint8_t* src) {
+    alignas(64) static constexpr auto table = [] {
+        std::array<uint8_t, 64> a{};
+        for (int i = 0; i < 64; ++i) {
+            int j = (i % 32) / 2;
+            int word = j / 4 + (i & 1) * 4 + (j & 2) * 4;
+            a[i] = uint8_t(4 * word + (j & 1) + 2 * (i / 32));
+        }
+        return a;
+    }();
+    const I pos = _mm512_setr_epi32(0, 64, 128, 192, 256, 320, 384, 448, 512, 576, 640, 704, 768, 832, 896, 960);
+    const I words = _mm512_i32gather_epi32(pos, src, 1);
+    return _mm512_permutexvar_epi8(_mm512_load_si512(table.data()), words);
+}
+
+// Walk a whole 64-output stripe before advancing to the next input
+// block. Keep each output's accumulation order and invalid-scale checks.
+inline bool sector_product(const uint8_t* w, const Tile* t, float* dst, int rows) {
+    using namespace kernels::cpu::sectors;
+    bool valid = true;
+    for (int block = 0; block < rows; block += 64) {
+        alignas(64) Bits c[64] = {};
+        for (int b = 0; b < 128; ++b) {
+            const Tile& x = t[b];
+            if (!x.any) continue;
+            const uint8_t* lane = stripe(w, block, b);
+            const uint8_t* scale = lane + (b >> 1) * 64;
+            for (int half : {0, 32}) {
+                for (int r = half; r < half + 8; ++r) {
+                    const I q = gather_four(word(lane, r, b));
+                    const I lo = _mm512_cvtepu8_epi16(_mm512_castsi512_si256(q));
+                    const I hi = _mm512_cvtepu8_epi16(_mm512_extracti64x4_epi64(q, 1));
+                    c[r]      = fma32(c[r],      x, scale[r],      lo, valid);
+                    c[r + 8]  = fma32(c[r + 8],  x, scale[r + 8],  hi, valid);
+                    c[r + 16] = fma32(c[r + 16], x, scale[r + 16], _mm512_srli_epi16(lo, 4), valid);
+                    c[r + 24] = fma32(c[r + 24], x, scale[r + 24], _mm512_srli_epi16(hi, 4), valid);
+                }
+            }
+        }
+        std::memcpy(dst + block, c, sizeof(c));
+    }
+    return valid;
+}
+
 template <int K, bool Sectors = false> bool multiply(const uint8_t* w, const uint8_t* code, const uint8_t* scales, float* dst, int rows) {
     constexpr int blocks = K / 32;
     alignas(64) Tile t[blocks];
     for (int b = 0; b < blocks; ++b)
         if (!prepare(t[b], code + 32 * b, scales[b]))
             return false;
+    if constexpr (Sectors) {
+        static_assert(K == 4096);
+        assert(rows == 768);
+        return sector_product(w, t, dst, rows);
+    }
     bool valid = true;
     for (int n = 0; n < rows; ++n) {
         Bits c = 0;
         for (int b = 0; b < blocks; ++b) {
-            c = fma32<Sectors>(c, t[b], w, valid, n, b);
-            if constexpr (!Sectors) w += 17;
+            if (t[b].any) c = fma32(c, t[b], w[0], unpack(w + 1), valid);
+            w += 17;
         }
         dst[n] = std::bit_cast<float>(c);
     }

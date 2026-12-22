@@ -12,6 +12,7 @@
 #include <cuda_runtime.h>
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <atomic>
 #include <new>
 #include <stdexcept>
@@ -42,6 +43,8 @@ struct PromptHost {
     int rows = 0;
     bool live = false;
     bool down_sectors = false;
+    PromptBudget budget;
+    std::chrono::steady_clock::time_point started;
 
     PromptHost() = default;
     PromptHost(const PromptHost&) = delete;
@@ -101,11 +104,11 @@ struct PromptHost {
     }
 
     template <class Slots>
-    void launch(int n, const int32_t* bounds, const PromptSet& late, const Slots& slots, bool sectors = false) {
+    void launch(int n, const int32_t* bounds, const PromptSet& late, const Slots& slots, bool sectors, bool retain) {
         if (live || n <= 0 || n > kLimit) throw std::runtime_error("invalid host prompt batch");
         rows = n;
         down_sectors = sectors;
-        selected = prompt_cpu_plan(bounds, late);
+        selected = prompt_cpu_plan(bounds, late, sectors ? &budget : nullptr, data->tokens, retain ? n - 512 : -1);
         rejected.reset();
         count = 0;
         if (selected.none()) return;
@@ -123,6 +126,7 @@ struct PromptHost {
             }
         }
         if (missing.any()) throw std::runtime_error("missing host prompt expert");
+        if (down_sectors) started = std::chrono::steady_clock::now();
         pool->idle_start(work, this, count);
         live = true;
     }
@@ -131,6 +135,10 @@ struct PromptHost {
         if (!live) return;
         const bool ran = pool->idle_finish(this);
         live = false;
+        if (down_sectors && ran) {
+            using namespace std::chrono;
+            budget.observe(count, duration_cast<microseconds>(steady_clock::now() - started).count());
+        }
         // The GPU runs complete expert groups. One unsupported row returns just its expert.
         // If another pool user interrupted the work, discard the entire batch.
         if (!ran) rejected = selected;
