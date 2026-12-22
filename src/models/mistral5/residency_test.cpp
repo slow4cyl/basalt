@@ -62,16 +62,34 @@ void test_decode_plan() {
     check(p.reserved == ((1u << draft) | (1u << 1)) && !p.ready, "reserve the draft and first routed layer");
     if (p.copies.size() != 4) return;
     check(p.copies[1].offset == blob && p.copies[2].offset == layer, "padding after the last expert only");
+    ResidencyState st;
+    st.reset(2 + p.copies.size());
+    const auto report = [&](bool tables, int64_t expected_slots, uint64_t expected_bytes) {
+        int64_t slots = 2;
+        uint64_t bytes = 2 * blob;
+        st.report_copies(slots, bytes, p.size, tables);
+        return slots == expected_slots && bytes == expected_bytes;
+    };
+    constexpr uint64_t allocated = 2 * blob + 2 * layer;
     p.publish(0);
     p.publish(1);
     p.publish(5);
     check(!p.ready, "incomplete layer stays hidden");
+    check(report(true, 2, allocated), "an empty table preserves the tier's slots");
+    run_full(st, {1, 1, 0, 0, 0, 0});
+    check(report(true, 2, allocated), "charge both padded layers before the first layer completes");
     p.publish(2);
     check(p.ready == (1u << draft), "draft published independently");
+    run_full(st, {1, 1, 1, 1, 0, 0});
+    check(report(true, 4, allocated), "only published draft copies add slots");
     p.publish(4);
     check(p.ready == p.reserved && !DecodePlan::has(p.ready, 32), "only complete layers published");
+    run_full(st, {1, 1, 1, 1, 1, 1});
+    check(report(false, 2, allocated), "invalid tables add no slots");
+    check(report(true, 6, allocated), "published copies count once");
 
     p = {};
+    check(report(true, 2, 2 * blob), "release restores the tier report even before a table refresh");
     p.build(blob, pad, layer - 1, two_missing);
     check(!p.reserved && !p.size && p.copies.empty(), "a short allocation leaves all layers alone");
     p.build(blob, pad, 8 * layer, [&](int l, int e) {

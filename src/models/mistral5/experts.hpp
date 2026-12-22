@@ -35,6 +35,7 @@ public:
 
     /// Decode-only copies. Their source tier still accounts for the permanent homes.
     uint64_t copy_bytes() const;
+    void report_copies(int64_t& slots, uint64_t& bytes) const;
     int64_t copy_hits() const;
     void new_request();
 

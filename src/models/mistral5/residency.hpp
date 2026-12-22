@@ -2,6 +2,7 @@
 // sessions (kept free of CUDA headers so CPU tests can exercise the full -> partial -> full transitions).
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -93,6 +94,13 @@ struct ResidencyState {
     void commit(size_t total, size_t next_on_card) {
         on_card_count = next_on_card;
         all_on_card = total > 0 && next_on_card == total;
+    }
+
+    // The allocation includes padding and transfers in flight. Only the published table can raise the slot count.
+    void report_copies(int64_t& slots, uint64_t& bytes, uint64_t allocated, bool tables) const {
+        if (!allocated) return;
+        bytes += allocated;
+        if (tables) slots = std::max(slots, (int64_t) on_card_count);
     }
 
     void fail() {

@@ -223,7 +223,9 @@ Session::ExpertCounts Session::expert_counts() const {
 std::vector<Session::CardExperts> Session::experts_by_card() const {
     if (m_.tp2()) return m_.tp_experts()->experts_by_card();
     core::ExpertTier* const t = m_.tier();
-    return core::tier_cards({&t, 1});
+    auto cards = core::tier_cards({&t, 1});
+    if (cards.size() == 1) m_.experts()->report_copies(cards[0].slots, cards[0].bytes);
+    return cards;
 }
 
 bool Session::expert_map(int64_t& total, std::vector<uint8_t>& homes, std::vector<uint32_t>& routed) {

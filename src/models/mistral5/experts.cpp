@@ -470,6 +470,9 @@ std::unique_ptr<TierExperts> TierExperts::make(const Mistral5Model& m, core::Exp
 }
 
 uint64_t TierExperts::copy_bytes() const { return impl_->copies.size(); }
+void TierExperts::report_copies(int64_t& slots, uint64_t& bytes) const {
+    impl_->residency.report_copies(slots, bytes, copy_bytes(), impl_->tables);
+}
 int64_t TierExperts::copy_hits() const { return impl_->copy_hits; }
 void TierExperts::new_request() { impl_->copies.new_request(); }
 
