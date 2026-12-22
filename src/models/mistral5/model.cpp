@@ -669,7 +669,8 @@ bool Mistral5Model::pack_paired_downs(int rank, std::string& err) {
 model::Result Mistral5Model::attach(const model::LoadRequest& req, std::vector<std::unique_ptr<model::ModelSession>>& sessions) {
     if (tp2_) return attach_tp2(sessions);
     std::string err;
-    if (!tier_->attach(err) || !(experts_ = TierExperts::make(*this, *tier_, tier_rows_, automatic_copies(req), err)))
+    const bool decode_copies = automatic_copies(req) && !req.reproducible;
+    if (!tier_->attach(err) || !(experts_ = TierExperts::make(*this, *tier_, tier_rows_, decode_copies, err)))
         return {model::Status::Error, "mistral5: " + err};
     if (!pack_paired_downs(0, err)) return {model::Status::Error, "mistral5: " + err};
     // With homes on the card nothing can be lent, so KV growth tries to keep the prompt's room free beside them (and
