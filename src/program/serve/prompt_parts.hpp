@@ -295,6 +295,14 @@ int64_t document_prefix(const std::vector<int32_t>& ids, int64_t turn, int64_t m
     return fallback;
 }
 
+// An early position for a short first message. Keep its original
+// question split and all later checkpoints. The full prefix must match.
+constexpr int64_t note_edit_point(int64_t turn, int64_t prior, size_t held, int capacity) {
+    if (turn < 2048 || turn >= 4096 || prior < 1536 || prior >= turn ||
+        capacity < 6 || held > (size_t) capacity - 5) return -1;
+    return 1024;
+}
+
 // Cover edits inside a single staged text read. A midpoint maximizes
 // expected saved rows under a uniform edit position. Round down so that a
 // prefix remains eligible even when an edit touches a nearby chunk boundary.

@@ -211,6 +211,7 @@ void Session::draft_chain(int n, int64_t keys, int first) {
 }
 
 model::Result Session::draft_ready(int64_t pos, int& n) {
+    prepared_ = {};
     ds_.cached_anchor.clear();
     ds_.offered = 0;
     ds_.pending = 0;

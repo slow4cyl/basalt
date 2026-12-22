@@ -68,6 +68,7 @@ void Session::end_prompt() {
 }
 
 model::Result Session::decode_window(const model::DecodeRequest& original) {
+    const Prepared prepared = std::exchange(prepared_, {});
     if (!m_.head_valid()) return {model::Status::Error, "mistral5: reload the model after an output head error"};
     auto r = original;
     // A single attempt may use the previous chain, and only at the same
@@ -132,7 +133,11 @@ model::Result Session::decode_window(const model::DecodeRequest& original) {
         if (rank >= 0 && !output_windows_.packed(n, rank, w_.score_cap >= (1 << 24))) rank = -1;
         const bool screen = rank >= 0;
         if (head && !m_.select_head(screen, err)) return {model::Status::Error, "mistral5: " + err};
-        if (!forward(r.tokens + t0, n, r.pos + t0, head, nullptr, err, rank))
+        const bool ready = r.n_tokens == 1 && head == 1 && prepared.pos == r.pos && prepared.row > 0 &&
+                           win_pos_ == r.pos && !win_rows_ && mtp_next_ == r.pos - 1 &&
+                           win_tok_.size() == (size_t) prepared.row + 1 && win_tok_.back() == r.tokens[0];
+        if (!(ready ? activate_anchor(prepared.row, rank, err)
+                    : forward(r.tokens + t0, n, r.pos + t0, head, nullptr, err, rank)))
             return {model::Status::Error, "mistral5: " + err};
         head_filtered_ = screen;
         hist_.insert(hist_.end(), r.tokens + t0, r.tokens + t0 + n);
@@ -170,6 +175,7 @@ model::Result Session::decode_window(const model::DecodeRequest& original) {
 }
 
 model::Result Session::set_logit_bias(const float* bias) {
+    prepared_ = {};
     std::string e;
     if (!draws_.set_bias(bias, stream_, e)) return {model::Status::Error, "mistral5: " + e};
     return {};
@@ -208,6 +214,7 @@ model::Result Session::copy_logits(int row, float* out) {
 }
 
 model::Result Session::set_history(const int32_t* tokens, int64_t n) {
+    prepared_ = {};
     hist_.assign(tokens, tokens + n);
     return {};
 }

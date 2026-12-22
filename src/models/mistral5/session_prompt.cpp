@@ -56,6 +56,24 @@ bool Session::prefill_step(const int32_t* tokens, const float* embeds, int& rows
             err = "cannot copy the picture's rows";
             return false;
         }
+        // Read the final token with the preceding text, but leave it out
+        // of the prompt length, checkpoints and history. Decode still owns
+        // its output projection and sampling. Never enlarge the KV backing.
+        const int64_t last = pos0 + rows;
+        if (solo && request->final_token >= 0 && request->final_token < g_.n_vocab &&
+            !request->more && !request->rows_after && !request->next_n &&
+            last == request->pos + request->n_tokens && rows > 0 && rows < kSoloRows &&
+            last <= 262144 && last < backed_ && !shared_end_ && segs_.empty() &&
+            m_.slots() == 1 && !m_.batch_rows() && m_.mtp() && g_.n_embd == 3072 &&
+            !m_.experts()->peer() && !m_.experts()->filling_limit() && keys_of(last) == keys_of(last - 1)) {
+            int32_t joined[kSoloRows];
+            std::copy_n(tokens, rows, joined);
+            joined[rows] = request->final_token;
+            if (!forward(joined, rows + 1, pos0, 0, nullptr, err, -1, rows + 1 <= kRows || rows + 1 == kSoloRows))
+                return false;
+            prepared_ = {last, rows};
+            return true;
+        }
         // Avoid retaining a graph for each of the fifteen possible suffix lengths.
         return forward(tokens, rows, pos0, 0, embeds ? w_.hn : nullptr, err, -1, !join);
     }
@@ -337,6 +355,7 @@ bool Session::prefill_mixed_images() const {
 // A prompt piece: passes of chunks (PromptPath::begin sizes them to the piece and the card's room), a short tail in
 // windows of kRows rows (each window's rows kept before the next one).
 model::Result Session::prefill_chunk(const model::PrefillRequest& r) {
+    prepared_ = {};
     if (stale_ && r.pos > 0) return stale();
     if (r.pos < 0 || r.n_tokens < 0 || r.pos > m_.context() - r.n_tokens)
         return {model::Status::Refused, "mistral5: the prompt runs past the context"};
@@ -439,6 +458,7 @@ int Session::image_group_limit() const {
 }
 
 model::Result Session::encode_images(model::ImageJob* jobs, int count) {
+    prepared_ = {};
     ImageEncoder& enc = m_.encoder();
     if (!enc.staged()) return {model::Status::NotImplemented, "mistral5: started without --vision"};
     if (std::string e; !prompt_end(e)) return {model::Status::Error, "mistral5: " + e};

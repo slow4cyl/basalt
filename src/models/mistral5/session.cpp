@@ -439,6 +439,7 @@ int64_t Session::keys_of(int64_t last) const {
 // The last window's first `kept` rows (its position says how many) into the kept DeltaProduct states, and the MTP
 // block's caches of the positions whose next token is now known.
 bool Session::settle(int64_t pos, std::string& err) {
+    if (pos != prepared_.pos) prepared_ = {};
     ds_.cached_anchor.clear();
     // This gate precedes the prompt, decode, batch and draft writes.
     // Finishing a pending window can write its predecessor in the MTP cache.
@@ -492,8 +493,11 @@ bool Session::settle(int64_t pos, std::string& err) {
     } else {
         gdp_scan_commit(rec_conv_, rec_ab_, gs_, g_.gdp_layers(), n, gs, stream_);
     }
-    const int record = win_rows_ > kRows ? kSoloRows : kRows;
-    gdp_conv_commit(rec_in_, cc, (int64_t) record * cc, gconv_, g_.gdp_layers(), n, gs, stream_);
+    // A prepared final token still occupies its original solo record.
+    // The batched case already provides its own base pointer.
+    const int offset = win_rows_ == 1 && m_.slots() == 1 && !m_.batch_rows() ? win_row0_ : 0;
+    const int record = offset + win_rows_ > kRows ? kSoloRows : kRows;
+    gdp_conv_commit(rec_in_ + (size_t) offset * cc, cc, (int64_t) record * cc, gconv_, g_.gdp_layers(), n, gs, stream_);
     if (m_.mtp()) {
         // the rows whose next token is known: the row before the window (h_last_) and the kept rows but the last
         const int64_t from = std::max(mtp_next_, win_pos_ - 1), to = win_pos_ + n - 1;   // [from, to)

@@ -184,6 +184,10 @@ Flow Request::read_prompt() {
             prefix_at = short_document_point(ids32, turn_at, runtime_.o.turn_token, bytes,
                                              runtime_.checks.size(), runtime_.o.prompt_cache);
         }
+        // Keep the question on its original boundary. The earlier state
+        // can be taken in the same pass that reads the short document.
+        if (!read_from && root_at < 0 && turn_at == n - 1 && turn_at < 4096 && split >= 2048)
+            prefix_at = note_edit_point(turn_at, split, runtime_.checks.size(), runtime_.o.prompt_cache);
         if (!read_from && root_at < 0 && !edit && runtime_.o.prompt_cache >= 6 &&
             turn_at >= 4096 && turn_at <= 49152) {
             prefix_at = split > 0 ? split : document_prefix(ids32, turn_at, runtime_.o.turn_token, bytes);
@@ -265,9 +269,21 @@ Flow Request::read_prompt() {
         // When a new document section extends a previously saved prefix,
         // reuse the staged pass without splitting the read or moving a root.
         if (read_from > 0 && turn_at == n - 1 && root_at < 0 && document_at < 0 &&
-            prefix_at < 0 && split < 0 && !mid)
+            prefix_at < 0 && split < 0 && !mid) {
             prefix_at = appended_document_point(ids32, read_from, turn_at, runtime_.o.turn_token, bytes,
                                                 runtime_.checks.size(), runtime_.o.prompt_cache);
+            // A new question about an edited note should be able to use
+            // the replacement, just as it could use the original note.
+            if (read_from == 1024 && turn_at >= 2048 && turn_at < 4096 &&
+                append_checkpoint(read_from, turn_at, runtime_.checks.size(), runtime_.o.prompt_cache) &&
+                std::any_of(runtime_.checks.begin(), runtime_.checks.end(), [](const ConvCheckpoint& c) {
+                    return c.source == ConvCheckpoint::kPeriodic && c.ids.size() == 1024;
+                })) {
+                const int64_t hint = short_document_point(ids32, turn_at, runtime_.o.turn_token, bytes,
+                                                          runtime_.checks.size(), runtime_.o.prompt_cache);
+                if (hint > read_from + 16) prefix_at = hint;
+            }
+        }
     }
     // A prompt with pictures also stops right after the last picture's rows before the new turn: another question
     // about the same pictures (a new chat, or the turn asked again) then finds them read, in a checkpoint that

@@ -235,6 +235,7 @@ struct PrefillRequest : PrefillCallbacks {
     PrefillCheckpoint* checkpoint = nullptr;
     bool adaptive_copies = false;        ///< a solo text prompt may continue pending decode transfers
     bool resumed_text = false;           ///< a plain solo suffix of a complete cached text prefix
+    int32_t final_token = -1;            ///< optional uncommitted token immediately following the final text read
 };
 
 /// Model-owned per-conversation state (recurrent state, KV, windows).

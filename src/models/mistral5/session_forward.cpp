@@ -129,6 +129,37 @@ bool Session::forward(const int32_t* tokens, int rows, int64_t pos0, int head, c
     return check(err) && !ex->failed(err);
 }
 
+// The prompt settled through the row before this one. Its last row is
+// already in KV, gs_win_, the convolution record and the last tap.
+// Rebase the tap and token for drafting. Keep the original row index
+// for expert accounting and the convolution commit on the next settle.
+bool Session::activate_anchor(int row, int rank, std::string& err) {
+    const int E = g_.n_embd;
+    if (row < 1 || row >= kSoloRows || win_rows_ || row + 1 != (int) win_tok_.size() ||
+        m_.slots() != 1 || m_.batch_rows()) {
+        err = "invalid prepared prompt row";
+        return false;
+    }
+    try {
+        const bk::PdlScope ordered(false);
+        if (cudaMemcpyAsync(tap_, tap_ + (size_t) row * E, (size_t) E * 4, cudaMemcpyDeviceToDevice, stream_) != cudaSuccess)
+            throw std::runtime_error("could not recover the last prompt tap");
+        bk::native_quantize_q8_1(tap_, w_.xq, E, 1, stream_);
+        if (rank >= 0)
+            bk::mx_head_bound(m_.output_norm(), m_.head().w, w_.xq, logits_, 1, rank, stream_);
+        else
+            mx8(w_, m_.head(), tap_, 1, logits_, false);
+    } catch (const std::exception& e) {
+        err = e.what();
+        return false;
+    }
+    win_tok_.front() = win_tok_.back();
+    win_tok_.resize(1);
+    win_rows_ = 1;
+    win_row0_ = row;
+    return check(err) && !m_.experts()->failed(err);
+}
+
 void Session::mx8(Work& w, const Mx8& m, const float* x, int rows, float* y, bool quantize) {
     if (prompt_rows(w, rows)) {   // a prompt chunk: the tensor cores
         prompt_->mx8(m, x, rows, y, stream_);

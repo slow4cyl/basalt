@@ -164,6 +164,7 @@ bool Session::release_cells(int64_t first) {
 }
 
 void Session::kv_trim(int64_t positions) {
+    prepared_ = {};
     ds_.cached_anchor.clear();
     positions = std::max<int64_t>(positions, 0);
     if (positions >= backed_) return;
@@ -193,6 +194,7 @@ size_t Session::running_bytes() const {
 }
 
 model::Result Session::running_state(int64_t pos, bool save, core::RunningState& st) {
+    if (!save || pos != prepared_.pos) prepared_ = {};
     ds_.cached_anchor.clear();
     if (pos < 0) return {model::Status::Error, "mistral5: a negative checkpoint position"};
     std::string err;
@@ -214,6 +216,7 @@ void Session::state_view(core::RunningState& st, float* state, float* conv, floa
 }
 
 model::Result Session::running_restored(int64_t pos, const uint8_t*) {
+    prepared_ = {};
     ds_.cached_anchor.clear();
     if (pos < 0) return {model::Status::Error, "mistral5: a negative restored position"};
     hist_.resize((size_t) std::min<int64_t>(pos, (int64_t) hist_.size()));
@@ -345,6 +348,7 @@ model::Result Session::save_branch_cells(std::vector<core::ConversationKv>& kv, 
 }
 
 model::Result Session::restore_cells(const std::vector<core::ConversationKv>& kv, int64_t positions) {
+    prepared_ = {};
     if (positions < 0 || positions > m_.context()) return {model::Status::Error, "mistral5: positions past the context"};
     const size_t bytes = cells_bytes(positions);
     const bool host = kv.size() == 1 && kv[0].format == kHostBranch;

@@ -295,6 +295,9 @@ Flow SessionRequest::read_to(int64_t to) {
             pr.adaptive_copies = solo_text && (n <= 1025 || resumed_tail);
             pr.resumed_text = solo_text && !resumed_partial && at == read_from &&
                               runtime_.live_imgs.empty() && (last_part || renewing);
+            if (pr.adaptive_copies && !pr.more && !gs.next_n && !gridded && !batch_running &&
+                end == n - 1 && (size_t) end < ids32.size())
+                pr.final_token = ids32[(size_t) end];
             if (gs.next_n > 0) {
                 pr.next_tokens = ids32.data() + end;
                 pr.next_n = gs.next_n;
@@ -334,7 +337,10 @@ Flow SessionRequest::read_to(int64_t to) {
             const int64_t distant = appended ? -1 : separate ? prefix_at : prior_document_point(prefix_at, end, limit);
             const bool room = runtime_.o.prompt_cache >= 6 &&
                               runtime_.checks.size() + 4 <= (size_t) runtime_.o.prompt_cache;
-            const int64_t near = room && distant > at
+            // Only the added short-document split needs the 1024-token
+            // checkpoint alone. Leave existing larger roots unchanged.
+            const bool note = !at && separate && end == root_at && turn_at < 4096 && prefix_at == 1024;
+            const int64_t near = room && distant > at && !note
                 ? near_document_point(distant, separate ? end : prefix_at, limit) : -1;
             const int64_t last = separate && near > at ? near : prefix_at;
             // A second spare slot can cover an edit to the last few lines.
@@ -345,7 +351,9 @@ Flow SessionRequest::read_to(int64_t to) {
                                                     : near_document_point(small ? 1024 : at, prefix_at, kDeepDocumentLimit);
             }
             int64_t mid = -1;
-            if (near > prior && prior > at) {
+            if (small && prior > at)
+                mid = note_edit_point(end, prior, runtime_.checks.size(), runtime_.o.prompt_cache);
+            else if (near > prior && prior > at) {
                 if ((!at || restart) && end > 262144 && (separate || end == turn_at))
                     mid = deep_edit_point(end, prior, runtime_.checks.size(), runtime_.o.prompt_cache);
                 else if (!at && !separate && end == turn_at)
