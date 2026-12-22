@@ -10,6 +10,7 @@
 #pragma once
 
 #include "models/mistral5/model.hpp"
+#include "models/mistral5/prompt_refill.hpp"
 
 #include <cuda_runtime.h>
 
@@ -28,16 +29,22 @@ namespace basalt::models::mistral5 {
 
 class Session;
 struct Work;
+struct PromptHost;
+struct PromptLayers;
 
 /// The device buffers of a run of routed-expert products over up to max_pairs (row, slot) pairs.
 struct ExpertBufs {
     void* sort_scr = nullptr;
-    int32_t *bounds = nullptr, *tok = nullptr, *dst = nullptr, *exp = nullptr, *blk = nullptr;   // [n_expert + 1], [max_pairs] x 3, [n_expert + 1]
+    int32_t *bounds = nullptr, *tok = nullptr, *dst = nullptr, *blk = nullptr;   // [n_expert + 1], [max_pairs] x 2, [n_expert + 1]
+    int32_t* split_plan = nullptr;   // ready and late block offsets [2][n_expert + 1]
     void* xq_h = nullptr;   // MXFP8 planes of H [max_pairs][n_ff_exp]
+    bool aligned_up = false;
     /// The MXFP8 hidden planes shared with the dense MLP and the mixer's projection.
     static size_t hidden_bytes(const Geometry& g, int rows);
 };
 
+/// With null ids, staging has sorted the rows. A supplied block count selects b.blk's
+/// subset of whole experts, with all pair positions and activation strides unchanged.
 /// The routed experts of `rows` rows' choices ids [rows][n_used] (a negative id: a pair another card computes, left out)
 /// over the layer's blobs (device tables [n_expert] of the up and down matrices' addresses): the pairs sorted by expert,
 /// the up product (W4A8) on the rows of xq_lat (MXFP8 planes of lat_rows latent rows, gathered by token) with the
@@ -45,13 +52,14 @@ struct ExpertBufs {
 /// [n_latent]. The buffers hold max_pairs pairs (rows * n_used at least) and size the products' grids.
 void expert_products(const Geometry& g, const ExpertBufs& b, const unsigned long long* up_blobs,
                      const unsigned long long* dn_blobs, const void* xq_lat, int64_t lat_rows, const int32_t* ids, int rows,
-                     int64_t max_pairs, float* out, cudaStream_t st);
+                     int64_t max_pairs, float* out, cudaStream_t st, int blocks = -1, bool down_sectors = false);
 
 class PromptPath {
 public:
     static constexpr int kMaxChunk = 16384;
     static constexpr int kHomeChunk = 8192;   // the chunk held beside the tier and elastic KV (as DeepSeek/ERNIE hold 8192)
     static constexpr int kMinChunk = 512;
+    static constexpr int kStagedRows = 4096;
 
     explicit PromptPath(Mistral5Model& m);
     ~PromptPath();
@@ -59,28 +67,31 @@ public:
     /// The device bytes it keeps for good (the rest is borrowed while prompts are read).
     static uint64_t bytes(const Geometry&, int64_t) { return 0; }
     /// The device bytes of the prompt path's work buffers for a chunk of `rows` rows, beside its margin.
-    static uint64_t buffer_bytes(const Geometry& g, int64_t context, int rows);
-    /// The free device bytes held for at least kHomeChunk rows' buffers and margin (wider chunks use extra room).
-    static uint64_t reserve_bytes(const Geometry& g, int64_t context);
+    static uint64_t buffer_bytes(const Geometry& g, int64_t context, int rows, bool joined = false);
+    /// The free device bytes held for the guaranteed chunk's buffers and margin (wider chunks use extra room).
+    static uint64_t reserve_bytes(const Geometry& g, int64_t context, bool solo);
 
     /// Before a read of `rows` more rows: the tier lends the room, the buffers (for up to kMaxChunk of them) and the
     /// staging open and the experts' tables are written. Nothing when already begun with buffers that wide.
     /// On a memory shortage, restore the tier and set windows for the rest of this read.
-    bool begin(cudaStream_t st, int rows, bool& windows, std::string& err);
+    bool begin(cudaStream_t st, int rows, bool& windows, std::string& err, bool text);
     /// The rows a chunk of the open buffers takes.
     int chunk_rows() const { return rows_; }
     /// A pass: up to pass_cap() chunks of chunk_rows() rows, each with its own streams and rows (use), run block by
     /// block, so every chunk of the pass reads each layer's staged experts and those off the card are copied in once a
-    /// pass rather than once a chunk. 1 when no expert is off the card or there is no room beside the buffers.
+    /// pass. A solo text chunk may omit the experts whose sorted intervals are empty. 1 when no expert is off the card or there is no room beside the buffers.
     int pass_cap() const { return (int) pass_streams_.size(); }
     /// The most chunks of a read handed to the path at once, so at most that many rows (times kMaxChunk) to begin().
     int pass_limit() const;
+    int pass_rows(int offered) const;
     /// The work's streams and rows to chunk `s` of the pass.
     void use(int s);
     /// Keep each layer's staging after its experts run: every chunk of a pass but its last.
     void hold(bool h) { hold_ = h; }
     /// The room back to the tier (its copies refilled); before a window decodes.
     bool end(cudaStream_t st, std::string& err);
+    /// Restore the tier and refresh its tables after borrowing slots for a picture.
+    bool restore_tier(cudaStream_t st, std::string& err);
     bool began() const { return began_; }
     /// The device bytes the open buffers and staging hold (0 when not begun): room the prompt already took.
     uint64_t held_bytes() const;
@@ -88,40 +99,63 @@ public:
 
     /// The chunk's tokens (null: picture rows) and positions pos0.. to the work's io.
     void stage(const int32_t* tokens, int rows, int64_t pos0, cudaStream_t st);
-    /// The first two MoE layers' staging copies, at a chunk's start.
-    void start(cudaStream_t st);
+    /// Prepare the staging banks. A positive solo_rows denotes one independent text chunk.
+    void start(cudaStream_t st, int solo_rows, bool last, bool final_text = false);
+    bool retained_copies() const { return !copies_.empty(); }
     /// y [rows][m.rows] = x [rows][m.K] . m^T on the FP8 tensor cores.
     void mx8(const Mx8& m, const float* x, int rows, float* y, cudaStream_t st);
     /// y [rows][down.rows] = relu2(x . up^T) . down^T (the squared ReLU with the model's soft clamp): H goes from the up
     /// product's epilogue to MXFP8 planes, never to FP32 rows.
     void mlp(const Mx8& up, const Mx8& down, const float* x, int rows, float* y, cudaStream_t st);
+    /// Commit pending streams and feed a single 3072-wide read directly to the first product.
+    void feed(const Mx8& up, const Mx8& down, float* streams, const float* update, const float* update2,
+              const float* write, const float* retain, const float* logit, const float* norm, int rows,
+              float* y, cudaStream_t st);
     /// y [rows][ld_y] = x [rows][K] . w^T (w BF16 [n_out][K], K at most the model width) on the BF16 tensor cores.
     void bf16(const uint16_t* w, int64_t n_out, int64_t K, const float* x, int rows, float* y, int64_t ld_y, cudaStream_t st);
+    /// The recurrent mixer's BF16 coefficients and MXFP8 projection read the planes from stream_route.
+    void gdp_planes(const Mx8& projection, const float* planes, int rows, float* out, const uint16_t* weights,
+                    int64_t n_out, float* ab, int64_t ld, cudaStream_t st);
     /// The router and the latent projection of the rows' normed inputs `x` [rows][n_embd]: x rounded to BF16 once for
     /// both products (lat [rows][n_latent] = x . lat_down^T); the router's scores from x's BF16 split hi + lo (two
     /// products, near-FP32), then its choice (ids, rw) as kernels::router_select makes it.
+    /// With packed input, x already holds high and low BF16 planes in that order.
     void route(const float* x, int rows, const uint16_t* router, const float* bias, const basalt::kernels::RouterArgs& ra,
-               const uint16_t* lat_down, float* rlog, int32_t* ids, float* rw, float* lat, cudaStream_t st);
+               const uint16_t* lat_down, float* rlog, int32_t* ids, float* rw, float* lat, cudaStream_t st, bool packed);
+    /// A disjoint destination for routed products during a prompt scan, or null for the serial path.
+    float* scan_destination(int rows) const;
     /// A MoE layer's latent rows `lat` [rows][n_latent] rounded to its experts' MXFP8 input planes (lat_planes()).
     void latent(const float* lat, int rows, cudaStream_t st);
     const void* lat_planes() const { return xq_lat_; }
     /// The routed experts of MoE layer `l` on the planes latent() wrote: choices `ids` [rows][k] (expert_products) into
-    /// `out` [rows * k][n_latent] (row r * k + slot); then the layer's staging is free for the layer two after it.
+    /// `out` [rows * k][n_latent] (row r * k + slot). Finish any transferred subset before combining rows.
     void experts(int l, const int32_t* ids, int rows, float* out, cudaStream_t st);
+    void drain_host();
+    void finish_experts(int l, int rows, float* out, cudaStream_t st);
 
 private:
-    void gemm_xb(const uint16_t* w, int64_t n_out, int64_t K, int rows, float* y, int64_t ld_y, bool accumulate,
-                 cudaStream_t st);
+    void gemm_xb(const uint16_t* w, int64_t n_out, int64_t K, const uint16_t* x, int rows, float* y, int64_t ld_y,
+                 bool accumulate, cudaStream_t st);
+    void mlp_ready(const Mx8& up, const Mx8& down, int rows, float* y, cudaStream_t st);
     void plan_rows(int rows, cudaStream_t st);
     prefill::mxfp8::Product one(const Mx8& m, const void* act, int rows) const;
     void issue(int l);
+    void stage_selected(int l, const int32_t* bounds, bool retry = false);
+    int stage_active(int l, int rows, cudaStream_t st);
+    void run_group(int l, int rows, float* out, int32_t* plan, int blocks, cudaStream_t st);
     cudaError_t alloc_all();
-    bool restore_tier(cudaStream_t st, std::string& err);
     void free_all();
     uint64_t work_bytes(int R) const;
 
     Mistral5Model& m_;
     std::unique_ptr<Work> w_;
+    std::unique_ptr<PromptLayers> retained_;
+    std::unique_ptr<PromptHost> host_;
+    bool assisted_ = false;
+    bool final_text_ = false, submitted_ = false;
+    std::vector<core::ExpertTier::PromptCopy> copies_;
+    void retain_copies(int l, int rows, cudaStream_t st);
+    bool joined_ = false;
     cudaStream_t copy_ = nullptr;
     cudaEvent_t copied_[2] = {}, done_[2] = {}, staged_ = nullptr;
     int32_t* io_h_ = nullptr;           // pinned [2][kMaxChunk]
@@ -143,8 +177,17 @@ private:
     const void** dn_ptrs_ = nullptr;
     uint8_t* staging_ = nullptr;
     int stage_n_ = 0;
+    PromptRefill refill_;
+    uint8_t* draft_stage_ = nullptr;
+    bool refill_last_ = false, refill_done_ = false;
+    uint8_t* stage_ptr(int b, int k) const {
+        return refill_.ptr(draft_stage_, staging_, stage_n_, b, k, m_.stage_slot());
+    }
+    void refill_draft();
+    int selective_rows_ = 0;   // zero for the ordinary two-layer pipeline
+    int pending_ = -1, late_blocks_ = 0;
     struct Staged {
-        int k;
+        int k, expert;
         const uint8_t* host;      // null: homed on a second card (gpu-mode peer), copied in through bounce_
         uint64_t bytes;
         const uint8_t* peer = nullptr;

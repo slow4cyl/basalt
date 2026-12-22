@@ -2,7 +2,9 @@
 // batch window, and the image encoder's commands.
 #include "session_runtime.hpp"
 
+#include <algorithm>
 #include <cctype>
+#include <memory>
 #include <iomanip>
 
 namespace basalt::program::serve {
@@ -296,42 +298,68 @@ void SessionRuntime::enc_command(const std::string& cmd) {
             words.push_back(word);
         }
         if (words.empty() || words.size() % 2 != 0) fail = usage;
-        for (size_t i = 0; i + 1 < words.size() && fail.empty(); i += 2) {
-            std::vector<uint8_t> bytes;
-            if (std::FILE* fi = basalt::platform::open_file_utf8(words[i], "rb")) {
-                uint8_t buf[16384];
-                for (size_t got = 0; (got = std::fread(buf, 1, sizeof buf, fi)) > 0;)
-                    bytes.insert(bytes.end(), buf, buf + got);
-                std::fclose(fi);
+        const int limit = o.reproducible ? 1 : std::clamp(session().image_group_limit(), 1, 8);
+        // Only a single encoder command can share an upload. Keep no image bytes between commands.
+        try {
+            for (size_t i = 0; i + 1 < words.size() && fail.empty();) {
+                std::vector<std::vector<uint8_t>> input((size_t) limit);
+                std::vector<basalt::model::ImageJob> jobs((size_t) limit);
+                size_t buffered = 0;
+                int count = 0;
+                while (count < limit && buffered < (16u << 20) && i + 2 * count + 1 < words.size()) {
+                    const auto& path = words[i + 2 * count];
+                    auto& bytes = input[count];
+                    if (std::FILE* file = basalt::platform::open_file_utf8(path, "rb")) {
+                        const auto closer = [](std::FILE* f) { std::fclose(f); };
+                        std::unique_ptr<std::FILE, decltype(closer)> reader(file, closer);
+                        uint8_t buf[16384];
+                        for (size_t got = 0; (got = std::fread(buf, 1, sizeof buf, file)) > 0;)
+                            bytes.insert(bytes.end(), buf, buf + got);
+                        if (std::ferror(file)) bytes.clear();
+                    }
+                    if (bytes.empty()) { fail = "cannot read the image " + path; break; }
+                    jobs[count].data = bytes.data();
+                    jobs[count].bytes = bytes.size();
+                    buffered += bytes.size();
+                    ++count;
+                }
+                if (!fail.empty()) break;
+                const auto te = Clock::now();
+                const auto er = session().encode_images(jobs.data(), count);
+                if (!er.ok()) { fail = er.message.empty() ? "image encoding failed" : er.message; break; }
+                // Attribute a shared encode once across its replies. The sum is its elapsed time.
+                const int total_ms = ms_since(te);
+                for (int j = 0; j < count; ++j, i += 2) {
+                    auto& rows = jobs[j].rows;
+                    const int rows_n = jobs[j].n_rows;
+                    const auto grid = jobs[j].grid;
+                    const int elapsed = total_ms / count + (j < total_ms % count);
+                    if (basalt::core::diagnostics().decode_timing)
+                        basalt::log::info("basalt serve", "image %zu/%zu: grid %dx%d, %d rows, encoder %d ms",
+                                          i / 2 + 1, words.size() / 2, grid.nx, grid.ny, rows_n, elapsed);
+                    std::FILE* fo = basalt::platform::open_file_utf8(words[i + 1], "wb");
+                    const int we = errno;                           // the code from the failed open, before write_record/fclose touch it
+                    bool ok = fo && write_record(fo, rows, rows_n, grid);
+                    if (fo && std::fclose(fo) != 0) ok = false;
+                    if (!ok) { fail = "cannot write " + words[i + 1] + (fo ? "" : " (errno " + std::to_string(we) + ")"); break; }
+                    std::string handle;
+                    if (retain) {
+                        Block block;
+                        block.n_rows = rows_n;
+                        block.grid = grid;
+                        const int64_t dims[3] = {rows_n, grid.nx, grid.ny};
+                        block.hash = fnv1a(dims, sizeof dims);
+                        block.hash = fnv1a(rows.data(), rows.size() * sizeof(float), block.hash);
+                        block.rows = std::make_shared<const std::vector<float>>(std::move(rows));
+                        handle = media_cache.put(std::move(block));
+                    }
+                    replies.push_back("ENC OK " + std::to_string(rows_n) + " " + std::to_string(grid.nx) + " " + std::to_string(grid.ny) + " " +
+                                      std::to_string(count > 1 ? elapsed : ms_since(te)) + (handle.empty() ? "" : " media=" + handle));
+                }
             }
-            std::vector<float> rows;
-            int rows_n = 0;
-            basalt::model::ImageGrid grid;
-            const auto te = Clock::now();
-            const basalt::model::Result er = bytes.empty() ? basalt::model::Result{basalt::model::Status::Error, "cannot read the image " + words[i]}
-                                                           : session().encode_image(bytes.data(), bytes.size(), rows, rows_n, grid);
-            if (!er.ok()) { fail = er.message.empty() ? "image encoding failed" : er.message; break; }
-            if (basalt::core::diagnostics().decode_timing)
-                basalt::log::info("basalt serve", "image %zu/%zu: grid %dx%d, %d rows, encoder %d ms",
-                                  i / 2 + 1, words.size() / 2, grid.nx, grid.ny, rows_n, ms_since(te));
-            std::FILE* fo = basalt::platform::open_file_utf8(words[i + 1], "wb");
-            const int we = errno;                           // the code from the failed open, before write_record/fclose touch it
-            const bool ok = fo && write_record(fo, rows, rows_n, grid);
-            if (fo) std::fclose(fo);
-            if (!ok) { fail = "cannot write " + words[i + 1] + (fo ? "" : " (errno " + std::to_string(we) + ")"); break; }
-            std::string handle;
-            if (retain) {
-                Block block;
-                block.n_rows = rows_n;
-                block.grid = grid;
-                const int64_t dims[3] = {rows_n, grid.nx, grid.ny};
-                block.hash = fnv1a(dims, sizeof dims);
-                block.hash = fnv1a(rows.data(), rows.size() * sizeof(float), block.hash);
-                block.rows = std::make_shared<const std::vector<float>>(std::move(rows));
-                handle = media_cache.put(std::move(block));
-            }
-            replies.push_back("ENC OK " + std::to_string(rows_n) + " " + std::to_string(grid.nx) + " " + std::to_string(grid.ny) + " " +
-                              std::to_string(ms_since(te)) + (handle.empty() ? "" : " media=" + handle));
+        } catch (const std::exception& e) {
+            fail = e.what();
+            if (fail.empty()) fail = "image encoding failed";
         }
     }
     session().images_done();

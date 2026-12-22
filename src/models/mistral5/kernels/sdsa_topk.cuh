@@ -50,14 +50,7 @@ __device__ __forceinline__ void find_thr_bin_2048(TopRadixShared& sm, uint32_t w
     }
     if (lane == 0) sm.wsum[warp] = (int32_t) pair_above;
     __syncthreads();
-    uint32_t wv = (uint32_t) sm.wsum[lane];
-#pragma unroll
-    for (int o = 1; o < 32; o <<= 1) {
-        const uint32_t y = __shfl_down_sync(0xffffffffu, wv, o);
-        if (lane + o < 32) wv += y;
-    }
-    const uint32_t hi_val = __shfl_sync(0xffffffffu, wv, warp < 31 ? warp + 1 : 31);
-    const uint32_t hi_warps = warp < 31 ? hi_val : 0u;
+    const uint32_t hi_warps = __reduce_add_sync(0xffffffffu, lane > warp ? (uint32_t) sm.wsum[lane] : 0u);
     const uint32_t above_b0 = pair_above + hi_warps;
     const uint32_t above_b1 = above_b0 - c0;
     const uint32_t strict_b1 = above_b1 - c1;
@@ -86,14 +79,7 @@ __device__ __forceinline__ void find_thr_bin_1024(TopRadixShared& sm, uint32_t w
     }
     if (lane == 0) sm.wsum[warp] = (int32_t) above;
     __syncthreads();
-    uint32_t wv = (uint32_t) sm.wsum[lane];
-#pragma unroll
-    for (int o = 1; o < 32; o <<= 1) {
-        const uint32_t y = __shfl_down_sync(0xffffffffu, wv, o);
-        if (lane + o < 32) wv += y;
-    }
-    const uint32_t hi_val = __shfl_sync(0xffffffffu, wv, warp < 31 ? warp + 1 : 31);
-    const uint32_t hi_warps = warp < 31 ? hi_val : 0u;
+    const uint32_t hi_warps = __reduce_add_sync(0xffffffffu, lane > warp ? (uint32_t) sm.wsum[lane] : 0u);
     const uint32_t at_or_above = above + hi_warps;
     const uint32_t strict_above = at_or_above - c0;
     if (at_or_above >= want && strict_above < want) {
@@ -115,15 +101,9 @@ __device__ __forceinline__ int block_excl_scan(int32_t* scratch, int cnt, int& t
     }
     if (lane == 31) scratch[warp] = inc;
     __syncthreads();
-    int wv = scratch[lane];
-#pragma unroll
-    for (int o = 1; o < 32; o <<= 1) {
-        const int y = __shfl_up_sync(0xffffffffu, wv, o);
-        if (lane >= o) wv += y;
-    }
-    total = __shfl_sync(0xffffffffu, wv, 31);
-    const int prev = __shfl_sync(0xffffffffu, wv, warp > 0 ? warp - 1 : 0);
-    const int before = warp > 0 ? prev : 0;
+    const int wv = scratch[lane];
+    total = __reduce_add_sync(0xffffffffu, wv);
+    const int before = __reduce_add_sync(0xffffffffu, lane < warp ? wv : 0);
     return before + (inc - cnt);
 }
 
@@ -146,16 +126,21 @@ __device__ __forceinline__ void emit_4x_ordered(TopRadixShared& sm, const uint32
             }
         }
     }
-    int all_t = 0;
-    const int tie_off = block_excl_scan(sm.wt, n_tie, all_t);
+    // The boundary bin usually fits exactly. Only a partial tie needs the ordered tie scan.
     uint8_t keep_m = above_m;
-    int t_cur = ties_taken + tie_off;
+    if (want_ties == sm.eq_total) {
+        keep_m |= tie_m;
+    } else {
+        int all_t = 0;
+        int t_cur = ties_taken + block_excl_scan(sm.wt, n_tie, all_t);
 #pragma unroll
-    for (int q = 0; q < 4; ++q) {
-        if ((tie_m >> q) & 1u) {
-            if (t_cur < (int) want_ties) keep_m |= (uint8_t) (1u << q);
-            ++t_cur;
+        for (int q = 0; q < 4; ++q) {
+            if ((tie_m >> q) & 1u) {
+                if (t_cur < (int) want_ties) keep_m |= (uint8_t) (1u << q);
+                ++t_cur;
+            }
         }
+        ties_taken += all_t;
     }
     const int n_keep = __popc((unsigned) keep_m);
     int total_keep = 0;
@@ -165,7 +150,6 @@ __device__ __forceinline__ void emit_4x_ordered(TopRadixShared& sm, const uint32
     for (int q = 0; q < 4; ++q) {
         if ((keep_m >> q) & 1u) out(r_cur++, base_idx + q, ks[q]);
     }
-    ties_taken += all_t;
     out_base += total_keep;
     __syncthreads();
 }
@@ -279,7 +263,7 @@ __device__ void top_select_f32_reg8k_stage(TopRadixShared& sm, const float* __re
 // General 3-pass (11+11+10 bit) coalesced float4 top-k over arbitrary n scores s[0..n).
 template <class Out>
 __device__ void top_select_f32_stage(TopRadixShared& sm, const float* __restrict__ s, int64_t n, uint32_t take,
-                                     Out out) {
+                                     Out out, uint32_t known = 0) {
     if (take == 0u) return;
     const int tid = (int) threadIdx.x;
     const int lane = tid & 31;
@@ -311,14 +295,23 @@ __device__ void top_select_f32_stage(TopRadixShared& sm, const float* __restrict
         __syncthreads();
     };
 
-    sm.hist[tid] = 0u;
-    sm.hist[tid + kTopThreads] = 0u;
-    __syncthreads();
-    scan_hist(0u, 0u, 21, 0x7FFu);
-    find_thr_bin_2048(sm, take);
-    uint32_t pre = sm.thr_bin << 21;
-    uint32_t mask = 0xFFE00000u;
-    uint32_t want = sm.need;
+    // For a non-saturated coarse bin the high 14 bits and the tie
+    // quota are already known. Only 18 bits still require refinement.
+    uint32_t pre = known;
+    uint32_t mask = 0xFFFC0000u;
+    uint32_t want;
+    if (known) {
+        want = sm.need;
+    } else {
+        sm.hist[tid] = 0u;
+        sm.hist[tid + kTopThreads] = 0u;
+        __syncthreads();
+        scan_hist(0u, 0u, 21, 0x7FFu);
+        find_thr_bin_2048(sm, take);
+        pre = sm.thr_bin << 21;
+        mask = 0xFFE00000u;
+        want = sm.need;
+    }
 
     if (want < sm.eq_total) {
         sm.hist[tid] = 0u;
@@ -450,6 +443,336 @@ __device__ void top_select_cand_stage(TopRadixShared& sm, const uint64_t* __rest
         load4(i4, bidx, ks, vm);
         emit_4x_ordered(sm, ks, vm, bidx, pre, mask, want, ties_taken, out_base, out);
     }
+}
+
+// Merge one source-ordered list of (float order key, position) pairs.
+// Each input word participates in all radix passes from registers.
+// Zero padding trails every real key, even keys with order value zero.
+template <int N, class Out>
+__device__ __forceinline__ void top_select_cached_stage(TopRadixShared& sm, const uint64_t* __restrict__ src, int n,
+                                                        uint32_t take, Out out) {
+    static_assert(N == 4 || N == 8 || N == 10 || N == 16);
+    static_assert(kTopThreads == 1024 && kTopHistBins == 2048);
+    const int tid = threadIdx.x, lane = tid & 31, warp = tid >> 5;
+    uint32_t key[N];
+#pragma unroll
+    for (int j = 0; j < N; ++j) {
+        const int i = j * kTopThreads + tid;
+        key[j] = i < n ? uint32_t(src[i] >> 32) : 0;
+    }
+    sm.hist[tid] = sm.hist[tid + kTopThreads] = 0;
+    __syncthreads();
+#pragma unroll
+    for (int j = 0; j < N; ++j) hist_add_warp(sm.hist, true, key[j] >> 21, lane);
+    // Some histogram updates are from other warps of this same CTA.
+    __syncthreads();
+    find_thr_bin_2048(sm, take);
+    uint32_t thr = sm.thr_bin << 21, mask = 0xffe00000u, want = sm.need;
+    if (want < sm.eq_total) {
+        sm.hist[tid] = sm.hist[tid + kTopThreads] = 0;
+        __syncthreads();
+#pragma unroll
+        for (int j = 0; j < N; ++j)
+            hist_add_warp(sm.hist, (key[j] & mask) == thr, (key[j] >> 10) & 2047u, lane);
+        __syncthreads();
+        find_thr_bin_2048(sm, want);
+        thr |= sm.thr_bin << 10;
+        mask |= 0x001ffc00u;
+        want = sm.need;
+    }
+    if (want < sm.eq_total) {
+        sm.hist[tid] = 0;
+        __syncthreads();
+#pragma unroll
+        for (int j = 0; j < N; ++j)
+            hist_add_warp(sm.hist, (key[j] & mask) == thr, key[j] & 1023u, lane);
+        __syncthreads();
+        find_thr_bin_1024(sm, want);
+        thr |= sm.thr_bin;
+        mask = 0xffffffffu;
+        want = sm.need;
+    }
+    // Reuse the histogram for two bitmaps. Transpose the register stripes
+    // into consecutive N-bit groups without moving any score or position.
+    constexpr int words = N * 32;
+#pragma unroll
+    for (int j = 0; j < N; ++j) {
+        const uint32_t k = key[j] & mask;
+        const uint32_t hi = __ballot_sync(0xffffffffu, k > thr);
+        const uint32_t eq = __ballot_sync(0xffffffffu, k == thr);
+        if (lane == 0) {
+            sm.hist[32 * j + warp] = hi;
+            sm.hist[32 * j + warp + words] = eq;
+        }
+    }
+    __syncthreads();
+    const int start = tid * N, i = start >> 5, shift = start & 31;
+    const uint32_t bits = (1u << N) - 1;
+    auto extract = [&](int j) {
+        if constexpr (N == 10) {
+            // Ten-bit fields can cross a word. The final field ends at bit 31.
+            const int next = j + (i + 1 < words);
+            return __funnelshift_r(sm.hist[j], sm.hist[next], shift) & bits;
+        } else {
+            return (sm.hist[j] >> shift) & bits;
+        }
+    };
+    uint32_t keep = extract(i);
+    uint32_t ties = extract(i + words);
+    // The two fields are each bounded by 16384, so a single integer
+    // prefix scan gives exact counts of both higher and tied predecessors.
+    int total;
+    const int prefix = block_excl_scan(sm.wsum, __popc(keep) + (__popc(ties) << 16), total);
+    const int before = prefix >> 16;
+    int rank = (prefix & 65535) + min(before, int(want));
+    for (int left = int(want) - before; ties && left > 0; --left) {
+        keep |= ties & -ties;
+        ties &= ties - 1;
+    }
+    while (keep) {
+        const int index = start + __ffs(keep) - 1;
+        out(rank++, index, uint32_t(src[index] >> 32));
+        keep &= keep - 1;
+    }
+}
+
+template <bool Cached, class Out>
+__device__ __forceinline__ void top_select_list(TopRadixShared& sm, const uint64_t* src, int64_t n, uint32_t take, Out out) {
+    if constexpr (Cached) {
+        if (n <= 4096)
+            top_select_cached_stage<4>(sm, src, (int) n, take, out);
+        else if (n <= 8192)
+            top_select_cached_stage<8>(sm, src, (int) n, take, out);
+        else
+            top_select_cached_stage<16>(sm, src, (int) n, take, out);
+    } else {
+        top_select_cand_stage(sm, src, n, take, out);
+    }
+}
+
+// A monotone bucket of float order keys. Keep the original keys through all filtering.
+__device__ __forceinline__ uint32_t top_filter_bucket(uint32_t k) {
+    if (k == 0x7fffffffu || k == 0x80000000u) return k >> 21;
+    int bin = int((k >> 18) & 8191) - 3584;
+    return k >> 31 ? 1024 + min(1023, max(1, bin)) : min(1022, max(0, bin));
+}
+
+// A sample determines work only. We keep a prefix of descending (key,-position)
+// order and must count 2048..4096 members exactly before using it. Otherwise
+// rerun the existing full histogram path. Never compare scores as floats.
+struct TopCut {
+    uint32_t key;
+    int equal_end;
+};
+
+template <bool Panel = false>
+__device__ __forceinline__ TopCut top_sample_cut(TopRadixShared& sm, const float* s, int m) {
+    const unsigned t = threadIdx.x;
+    const int lane = t & 31;
+    // One 32-byte sector per stratum. The jitter avoids sampling the
+    // same position in every repeated record. No access beyond m.
+    const unsigned tick = t * 64u + ((t * 2654435761u) >> 26);
+    const unsigned offset = Panel ? t : (tick * (unsigned(m) >> 3)) >> 16;
+    uint32_t key[8];
+#pragma unroll
+    for (int j = 0; j < 2; ++j) {
+        const float4 q = reinterpret_cast<const float4*>(s)[offset * 2 + j];
+        key[j * 4] = order_key(q.x);
+        key[j * 4 + 1] = order_key(q.y);
+        key[j * 4 + 2] = order_key(q.z);
+        key[j * 4 + 3] = order_key(q.w);
+    }
+    // Aim between the two hard limits, using the observed order statistic.
+    // For a global cutoff, the 64 sampled panels are already contiguous.
+    // Aim above K to leave room for sampling error on the larger population.
+    uint32_t want = ((Panel ? 4800u : 3008u) * 8192u + m / 2) / m;
+    uint32_t cut = 0, mask = 0;
+    int equal_end = m;
+#pragma unroll
+    for (int pass = 0; pass < 3; ++pass) {
+        const int shift = pass == 0 ? 21 : pass == 1 ? 10 : 0;
+        const uint32_t bins = pass < 2 ? 2047u : 1023u;
+        sm.hist[t] = 0;
+        if (pass < 2) sm.hist[t + 1024] = 0;
+        __syncthreads();
+#pragma unroll
+        for (int j = 0; j < 8; ++j)
+            hist_add_warp(sm.hist, (key[j] & mask) == cut, (key[j] >> shift) & bins, lane);
+        __syncthreads();
+        if (pass < 2) find_thr_bin_2048(sm, want);
+        else find_thr_bin_1024(sm, want);
+        cut |= sm.thr_bin << shift;
+        mask |= bins << shift;
+        want = sm.need;
+        const unsigned equal = sm.eq_total;
+        __syncthreads();
+        if (want == equal) break;
+        if (pass == 2) {
+            if constexpr (Panel) equal_end = int(uint64_t(want) * m / equal);
+            else equal_end = int((want * m) / equal);
+        }
+    }
+    return {cut, equal_end};
+}
+
+// Compact one group of 128 consecutive positions per warp. Each group
+// reserves a contiguous run. The unused histogram maps that run back to its
+// stable position so all 4096 entries can be permuted in place from registers.
+__device__ __forceinline__ unsigned top_try_cut(TopRadixShared& sm, uint64_t* pool, const float* s,
+                                                   int m, TopCut cut) {
+    const int t = threadIdx.x, lane = t & 31;
+    if (t == 0) sm.eq_total = 0;
+    __syncthreads();
+    const int groups = (m + 127) / 128;
+    for (int g = t >> 5; g < groups; g += 32) {
+        const int i = 128 * g + 4 * lane;
+        uint32_t ks[4] = {};
+        if (i + 3 < m) {
+            const float4 v = reinterpret_cast<const float4*>(s)[i / 4];
+            ks[0] = order_key(v.x);
+            ks[1] = order_key(v.y);
+            ks[2] = order_key(v.z);
+            ks[3] = order_key(v.w);
+        } else {
+#pragma unroll
+            for (int j = 0; j < 4; ++j)
+                if (i + j < m) ks[j] = order_key(s[i + j]);
+        }
+        uint32_t keep = 0;
+#pragma unroll
+        for (int j = 0; j < 4; ++j)
+            if (i + j < m && (ks[j] > cut.key || (ks[j] == cut.key && i + j < cut.equal_end)))
+                keep |= 1u << j;
+        const unsigned count = __popc(keep);
+        const unsigned total = __reduce_add_sync(~0u, count);
+        unsigned start = 0;
+        if (!lane) {
+            if (total) start = atomicAdd(&sm.eq_total, total);
+            sm.hist[g] = (total << 16) | start;
+        }
+        if (!total) continue;
+        const unsigned prior = (1u << lane) - 1;
+        unsigned r = __shfl_sync(~0u, start, 0);
+#pragma unroll
+        for (int b = 0; b < 3; ++b)
+            r += __popc(__ballot_sync(~0u, count & (1u << b)) & prior) << b;
+#pragma unroll
+        for (int j = 0; j < 4; ++j)
+            if (r < 4096 && (keep & (1u << j))) pool[r++] = (uint64_t(ks[j]) << 32) | uint32_t(i + j);
+    }
+    __syncthreads();
+
+    const uint32_t size = sm.eq_total;
+    __syncthreads();
+    if (size < 2048 || size > 4096) return size;
+
+    // One ordered block scan of pairs of counts. The two deltas are
+    // applied only to valid positions. Unsigned subtraction wraps exactly.
+    const unsigned a = t * 2 < groups ? sm.hist[t * 2] : 0u;
+    const unsigned b = t * 2 + 1 < groups ? sm.hist[t * 2 + 1] : 0u;
+    int total;
+    const unsigned first_rank = block_excl_scan(sm.wsum, int((a >> 16) + (b >> 16)), total);
+    sm.hist[t * 2] = first_rank - (a & 65535);
+    sm.hist[t * 2 + 1] = first_rank + (a >> 16) - (b & 65535);
+    __syncthreads();
+    uint64_t tmp[4];
+    uint32_t dst[4];
+#pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        const unsigned i = t + j * 1024;
+        if (i < size) {
+            tmp[j] = pool[i];
+            dst[j] = i + sm.hist[uint32_t(tmp[j]) >> 7];
+        }
+    }
+    __syncthreads();
+#pragma unroll
+    for (int j = 0; j < 4; ++j)
+        if (t + j * 1024 < size) pool[dst[j]] = tmp[j];
+    __syncthreads();
+    return size;
+}
+
+template <class Out>
+__device__ __forceinline__ void top_select_filtered_stage(TopRadixShared& sm, uint64_t* pool, const float* s, int m,
+                                                          uint32_t take, Out out) {
+    const int t = threadIdx.x;
+    if (m >= 65536 && m <= 128 * kTopHistBins && take == 2048) {
+        const TopCut cut = top_sample_cut(sm, s, m);
+        const unsigned listed = top_try_cut(sm, pool, s, m, cut);
+        if (listed >= take && listed <= 4096) {
+            top_select_cached_stage<4>(sm, pool, int(listed), take,
+                [&](int rank, int64_t i, uint32_t k) { out(rank, uint32_t(pool[i]), k); });
+            return;
+        }
+    }
+    sm.hist[t] = sm.hist[t + 1024] = 0;
+    __syncthreads();
+    const int m4 = m / 4;
+    for (int i = t; i < m4; i += 1024) {
+        float4 v = reinterpret_cast<const float4*>(s)[i];
+        // All active lanes represent valid groups. The last warp can be partial.
+        atomicAdd(sm.hist + top_filter_bucket(order_key(v.x)), 1u);
+        atomicAdd(sm.hist + top_filter_bucket(order_key(v.y)), 1u);
+        atomicAdd(sm.hist + top_filter_bucket(order_key(v.z)), 1u);
+        atomicAdd(sm.hist + top_filter_bucket(order_key(v.w)), 1u);
+    }
+    if (4 * m4 + t < m) atomicAdd(sm.hist + top_filter_bucket(order_key(s[m4 * 4 + t])), 1u);
+    __syncthreads();
+    find_thr_bin_2048(sm, take);
+    const uint32_t b = sm.thr_bin;
+    const uint32_t size = take - sm.need + sm.eq_total;
+    const uint32_t lo = b & 1023u;
+    const bool zero = b == 1023 || b == 1024;
+    // Each zero has a singleton bucket. Another bucket includes all its ties, discarded only
+    // by the full-key selector after compaction. The coarse threshold alone cannot rank these.
+    const uint32_t first = zero        ? (b == 1024 ? 0x80000000u : 0x7fffffffu)
+                           : b == 1025 ? 0x80000001u
+                                       : ((b >> 10) << 31) | (lo ? ((lo + 3584u) << 18) : 0u);
+    __syncthreads();
+    if (!zero && size > 4096u) {
+        // The four outer buckets also contain clamped magnitudes. Only
+        // the interior buckets are a single power-of-two key interval.
+        const bool exact = (b >= 1 && b <= 1021) || (b >= 1026 && b <= 2046);
+        top_select_f32_stage(sm, s, m, take, out, exact ? first : 0u);
+        return;
+    }
+    int taken = 0, ties = 0;
+    for (int i = 0; i < m; i += 4096) {
+        const int p = i + 4 * t;
+        uint32_t ks[4] = {};
+        if (p + 3 < m) {
+            float4 v = reinterpret_cast<const float4*>(s)[p / 4];
+            ks[0] = order_key(v.x);
+            ks[1] = order_key(v.y);
+            ks[2] = order_key(v.z);
+            ks[3] = order_key(v.w);
+        } else {
+#pragma unroll
+            for (int j = 0; j < 4; j++)
+                if (p + j < m) ks[j] = order_key(s[p + j]);
+        }
+        if (zero) {
+            const uint8_t vm = (1u << min(4, max(0, m - p))) - 1u;
+            emit_4x_ordered(sm, ks, vm, p, first, ~0u, sm.need, ties, taken, out);
+            continue;
+        }
+        uint32_t keep = 0;
+#pragma unroll
+        for (int j = 0; j < 4; j++)
+            if (p + j < m && ks[j] >= first) keep |= 1u << j;
+        int total;
+        int rank = taken + block_excl_scan(sm.wsum, __popc(keep), total);
+#pragma unroll
+        for (int j = 0; j < 4; j++)
+            if (keep & (1u << j)) pool[rank++] = (uint64_t(ks[j]) << 32) | uint32_t(p + j);
+        taken += total;
+        __syncthreads();
+    }
+    // The block scan retains input order, so a tie still favors the lower position.
+    if (!zero)
+        top_select_cand_stage(sm, pool, size, take,
+                              [&](int rank, int64_t i, uint32_t k) { out(rank, uint32_t(pool[i]), k); });
 }
 
 }  // namespace

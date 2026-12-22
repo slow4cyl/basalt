@@ -32,6 +32,7 @@ constexpr int64_t kDraftCtxRows = 512, kDraftCtxPromptRows = 384, kDraftCtxMin =
 struct Mx8 {
     const uint8_t* w = nullptr;
     int64_t rows = 0, K = 0;
+    bool pairs = false;
 };
 /// A BF16 matrix [rows][K] on the card.
 struct Bf16 {
@@ -105,11 +106,15 @@ public:
     const Mx8& draft_head() const { return dmap_ ? dhead_ : head_; }
     const int32_t* draft_map() const { return dmap_; }
     const uint8_t* head_screen() const { return head_screen_; }
+    bool head_capable() const { return head_capable_; }
+    bool head_valid() const { return head_valid_; }
+    bool select_head(bool packed, std::string& err);
     /// The draft head's context rows (a subset head): a request's prompt (`prompt`, may be null) and the target's pick
     /// (`pick`, -1 none) noted, the tokens the subset lacks given spare rows (their head rows, their 2-bit copy and their
     /// map entries rewritten on `stream`). Rows only ever hold a token's own row, so a slot's draft read alongside picks
     /// from rows that are some token's.
-    void draft_ctx(const int32_t* prompt, int64_t n, int32_t pick, void* stream);
+    /// A single-slot screened head masks unused rows. Its batched picker requires ordinary IDs.
+    bool draft_ctx(const int32_t* prompt, int64_t n, int32_t pick, void* stream);
     const float* readout() const { return readout_; }
     const float* output_norm() const { return output_norm_; }
     KvFmt kv_fmt() const { return kv_; }
@@ -130,7 +135,7 @@ public:
     /// most kBatchCap); 0 with one slot. The experts' hand-off (TierExperts) and the peer's take this many rows.
     int batch_rows() const { return batch_rows_; }
     /// The rows a window of any kind holds at most: the hand-off's size.
-    int window_rows() const { return batch_rows_ > kRows ? batch_rows_ : kRows; }
+    int window_rows() const { return batch_rows_ ? batch_rows_ : kSoloRows; }
     /// What every session shares: one stream (so a slot's work never runs beside another's on the shared buffers), the
     /// prompt path, the batch window's scratch and graphs. Made with the first session.
     cudaStream_t stream() const { return stream_; }
@@ -144,9 +149,8 @@ public:
     /// The sessions' KV pool: one conversation of the whole context's cells and every slot's state (continuous.md).
     core::SharedKvPool& kv_pool() const { return kv_pool_; }
     int reserve_mib() const { return reserve_mib_; }
-    /// Device bytes KV growth leaves free for a prompt chunk: a full-width chunk's buffers and the staging of the experts
-    /// off the card, less what the open prompt path already holds; 0 when the card holds only copies, which a prompt
-    /// borrows instead.
+    /// Soft reserve for prompt buffers and staging, less the open workspace and releasable copies.
+    /// KV growth can use it after reclaiming copies. The configured VRAM floor still applies.
     uint64_t prompt_room() const;
 
 private:
@@ -158,6 +162,7 @@ private:
     bool moe(const std::string& b, int layer, core::LoadPlan& reads, int file, MoeWeights& w, std::string& err);
     void* device_buf(uint64_t bytes);
     bool draft_vocab(std::string& err);
+    bool resident_sectors(const model::LoadRequest& req) const;
     bool open_tier(const model::LoadRequest& req, uint64_t need, uint64_t free_b, core::LoadPlan& reads, std::string& err);
 
     Pack pack_;
@@ -171,6 +176,9 @@ private:
     uint16_t* embd_host_ = nullptr;
     uint16_t* embd_dev_ = nullptr;
     Mx8 head_;
+    // Only a solo session can change the layout. Short windows project
+    // outside the transformer graph so different modes share one capture.
+    bool head_capable_ = false, head_packed_ = false, head_valid_ = true;
     Mx8 dhead_;
     int32_t* dmap_ = nullptr;
     uint8_t* head_screen_ = nullptr;   // the draft head's 2-bit copy (mx_screen)
@@ -186,6 +194,7 @@ private:
     int64_t ctx_ = kDefaultContext;
     int reserve_mib_ = 0;
     uint64_t prompt_reserve_bytes_ = 0;
+    uint64_t prompt_loan_slot_ = 0;   // conservative bytes per releasable extension slot
     std::unique_ptr<core::ExpertTier> tier_;
     std::unique_ptr<TierExperts> experts_;
     float* tier_rows_ = nullptr;
@@ -206,7 +215,7 @@ std::string& draft_vocab_file();
 std::unique_ptr<model::ModelSession> make_session(Mistral5Model& model, std::string& err);
 /// The device bytes of a position's cells (every cache's, side by side) and of a slot's own state and graphs.
 uint64_t cell_bytes(const Geometry& g, KvFmt kv, bool mtp);
-uint64_t slot_bytes(const Geometry& g, bool mtp);
+uint64_t slot_bytes(const Geometry& g, bool mtp, int rows);
 /// The device bytes of the batch window's shared scratch for `rows` rows (0: none).
 uint64_t batch_bytes(const Geometry& g, int rows, int64_t context);
 

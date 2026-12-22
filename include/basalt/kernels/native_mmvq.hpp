@@ -170,6 +170,30 @@ void native_iq4_nl_mmvq(const void* weights, const void* x_q8_1, float* y,
 /// times d_x d_w into fp32, in one fixed order (src/kernels/cuda/native_mmvq_mx.cu). n_out a multiple of 16, any ncols;
 /// every column bitwise equal to a single-column call.
 void native_mxfp8_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream);
+
+// Optional solo 3072 x 262144 head. The conversion and its read-only preflight
+// use the idle score buffer, never a second permanent projection. Only switch
+// before a forward or before restoring the last window from its input rows.
+bool mx_head_layout(uint8_t* weights, const float* norm, void* scratch, size_t bytes, bool encode, bool dry,
+                    bool& supported, void* stream);
+void mx_head_take(const uint8_t* weights, const int32_t* ids, int n, uint8_t* out, void* stream);
+// 1..16 or 32 rows. Rank 0 uses the min_p floor, otherwise retain at least top
+// rank (1..64). Reserve 32 MiB at y (64 MiB for 32 rows), aligned to 128 bytes,
+// including the temporary lists. Other widths require the native projection.
+void mx_head_bound(const float* norm, const uint8_t* weights, const void* xq, float* y, int rows, int rank, void* stream);
+
+/// An unpaired 3072-input MXFP8 up projection followed by clamped squared ReLU and Q8_1.
+/// Input and output codes must be disjoint. Returns false without launching on unsupported shapes or devices.
+bool native_mxfp8_relu_q8_1(const uint8_t* w, const void* xq, void* yq, int rows, int cols, float cap, void* stream);
+/// Temporarily use idle device scratch to rearrange a private 3072 x (4096 or 12288)
+/// resident matrix. Leaves the original untouched when packed is false on success.
+bool native_mxfp8_pairs(uint8_t* weights, int n_in, void* scratch, size_t bytes, bool& packed);
+/// Try a compact 32-column layout for 17 to 32 input columns. Provide K * 36
+/// disjoint scratch bytes even for a tail. A false result leaves them untouched.
+bool native_mxfp8_full32(const uint8_t* w, const void* xq, float* y, int K, int rows, bool paired,
+                         void* scratch, std::size_t bytes, void* stream, int cols = 32);
+/// The same MMVQ over a matrix accepted by native_mxfp8_pairs. Up to 32 columns.
+void native_mxfp8_paired_mmvq(const uint8_t* w, const void* xq, float* y, int n_in, int ncols, void* stream);
 /// Two equal-shape MXFP8 matrices sharing one Q8_1 activation buffer in one launch: each output is bitwise equal to its
 /// own native_mxfp8_mmvq call.
 void native_mxfp8_mmvq_pair(const void* weights0, const void* weights1, const void* x_q8_1, float* y0, float* y1,

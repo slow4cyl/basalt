@@ -7,13 +7,50 @@
 
 #include <cuda_runtime.h>
 
+#include <array>
 #include <cstdint>
+#include <vector>
 #include <memory>
 #include <string>
 
 namespace basalt::models::mistral5 {
 
 class Mistral5Model;
+struct PromptRefill;
+
+// Sole owner while the prompt borrows complete layers from a drained decode plan.
+// Both streams drain before return. Each bank ends in a separate read-ahead pad.
+struct PromptLayers {
+    struct Bank {
+        uint8_t* data = nullptr;
+        std::array<const uint8_t*, 512> table{};
+    };
+    std::array<Bank, 2> bank{};
+    PromptLayers() = default;
+    PromptLayers(const PromptLayers&) = delete;
+    PromptLayers& operator=(const PromptLayers&) = delete;
+    ~PromptLayers() {
+        for (auto& b : bank) if (b.data) cudaFree(b.data);
+    }
+    bool any() const { return bank[0].data || bank[1].data; }
+    const uint8_t* get(int l, int e) const {
+        if (l < 1 || l > 2 || e < 0 || e >= 512 || !bank[l - 1].data) return nullptr;
+        return bank[l - 1].table[e];
+    }
+    bool trim(std::string& err) {
+        for (int i = 1; i >= 0; --i) {
+            auto& b = bank[i];
+            if (!b.data) continue;
+            if (cudaFree(b.data) != cudaSuccess) {
+                err = "cannot release a saved prompt layer";
+                return false;
+            }
+            b.data = nullptr;
+            break;
+        }
+        return true;
+    }
+};
 
 /// The placement is the tier's: each layer's device table holds the card address of every expert on the card and 0 for
 /// the others. A decode window's grouped kernel computes the pairs whose expert has an address (moe_plan leaves the others
@@ -23,18 +60,19 @@ class Mistral5Model;
 /// card (off_card() false) the windows hold no hand-off at all.
 ///
 /// The tables follow the placement a window late: a window's choices go through the tier's lookups and promotions once
-/// the next window is launched (issue_copies, on the host while that window runs), the promotions' copies go out behind
-/// each layer's experts in that window (after the layer's recorded event) and land before the one after it, so no copy
-/// sits between two windows and a window never reads a slot being written. A prompt settles every copy first
+/// the next window is launched. The tier can read immutable evictions into spare RAM early. Device writes wait
+/// for the last possible reader in that window and land before the following one. A prompt settles every copy first
 /// (prompt_begin).
 class TierExperts {
 public:
     ~TierExperts();
     /// `rows`: mapped host rows [m.window_rows() * n_used][n_latent] the host's pairs land in.
-    static std::unique_ptr<TierExperts> make(const Mistral5Model& m, core::ExpertTier& tier, float* rows, std::string& err);
+    static std::unique_ptr<TierExperts> make(const Mistral5Model& m, core::ExpertTier& tier, float* rows, bool automatic, std::string& err);
 
     /// Some expert is (or may be) off the card: windows hand those pairs off and prompts stage them.
     bool off_card() const;
+    /// A single GPU, validated host geometry and a matching activation index.
+    bool device_order() const;
     /// Layer l's device table: n_expert blob addresses on the card, 0 off it.
     const unsigned long long* tab(int l) const;
 
@@ -48,6 +86,23 @@ public:
     /// After layer l's router and latent projection (before the card's own experts): the choices and `x` (the latent rows)
     /// to the second card that holds layer l's experts, when the window runs card to card.
     void peer_send(int l, int rows, const float* x, const int32_t* ids, cudaStream_t stream);
+    /// Temporary copies of the drafter's RAM experts, hidden while staging and released on pressure.
+    bool begin_draft(cudaStream_t stream, std::string& err);
+    /// Settle promotions and stage the changed target rows while the draft runs.
+    bool prepare_target(cudaStream_t stream, std::string& err);
+    void retry_draft();
+    void new_request();
+    bool has_draft_copies() const;
+    bool has_saved_draft() const;
+    bool plan_refill(PromptRefill& plan, int bank) const;
+    void accept_refill(uint8_t*& device, const PromptRefill& plan);
+    bool drop_saved_draft(std::string& err);
+    bool priority_ready() const;
+    bool prepare_copies(cudaStream_t stream, std::string& err, PromptLayers* held = nullptr);
+    int filling_limit() const;
+    bool advance_prompt(std::string& err);
+    /// Temporary routed hits otherwise counted as RAM by the underlying tier.
+    int64_t routed_hits() const;
     /// After layer l's router: the rows and choices of the pairs off the card to the host (`x` the experts' latent input
     /// rows); and the window's choices into the log.
     void ring(int l, int rows, const float* x, const int32_t* ids, cudaStream_t stream);
@@ -61,8 +116,10 @@ public:
     void merge(int l, int rows, const int32_t* ids, float* out, cudaStream_t stream, const void* warm = nullptr,
                size_t warm_bytes = 0);
     /// Once the window is launched: the window before's choices through the tier's lookups and promotions, then each
-    /// layer's queued copies go out behind its event.
-    void issue_copies();
+    /// layer's writes wait for its own merge or a later group boundary.
+    void issue_copies(bool scored = false);
+    /// Stop reuse of an unfinished window after a failed launch.
+    void abort_window(const std::string& err);
     /// At the window's end (before its sync): the choices' log to the host, for the next window's issue_copies.
     void end_window(int rows, cudaStream_t stream);
     /// A session settled at a position: of the last window's rows, the `kept` from `row0` are tokens it kept. Only kept rows are learned (the tier's recency is a function of the accepted tokens, not of the window shapes);
@@ -70,7 +127,7 @@ public:
     void settle_rows(int row0, int kept);
     /// Before a prompt: every queued copy lands, the tables follow (the prompt reads the places as they are) and the last
     /// window's choices go through the lookups.
-    bool prompt_begin(cudaStream_t stream, std::string& err);
+    bool prompt_begin(cudaStream_t stream, std::string& err, bool save_draft = false, PromptLayers* keep = nullptr);
     /// Whether the doorbell's thread hit an error: the bell is aborted for good.
     bool failed(std::string& err) const;
 

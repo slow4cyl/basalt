@@ -2,6 +2,9 @@
 // See the header.  The activation quantizers and the row dot products here are ggml's (src/kernels/cpu/ggml), so an
 // IQ expert computes what llama.cpp's CPU backend computes for it.
 #include "basalt/kernels/cpu/native_expert.hpp"
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__)
+#include "sectors/down.hpp"
+#endif
 #include "basalt/kernels/cpu/exl3_cpu.hpp"
 #include "basalt/kernels/cpu/expert.hpp"
 #include "basalt/kernels/cpu/iq_avx512.hpp"
@@ -378,6 +381,7 @@ void native_gu_rows(const NativeFmt& f, const uint8_t* blob, const void* const* 
     if (f.relu2_cap > 0.f) {   // gateless: the up rows as a down product over n_embd, then the squared ReLU in place
         NativeFmt u = f;
         u.relu2_cap = 0.f;
+        u.down_sectors = false;
         u.d_type = f.up_type;
         u.d_act = f.gu_act;
         u.d_row = f.up_row;
@@ -389,7 +393,8 @@ void native_gu_rows(const NativeFmt& f, const uint8_t* blob, const void* const* 
         const float c = f.relu2_cap;
         for (int t = 0; t < nt; ++t)
             for (int r = r0; r < r1; ++r) {
-                const float v = std::max(c * std::tanh(ff[t][r] / c), 0.f);
+                const float x = ff[t][r];
+                const float v = f.down_sectors && x <= 0.f ? 0.f : std::max(c * std::tanh(x / c), 0.f);
                 ff[t][r] = v * v;
             }
         return;
@@ -510,6 +515,12 @@ void native_gu_rows(const NativeFmt& f, const uint8_t* blob, const void* const* 
 
 void native_down_rows(const NativeFmt& f, const uint8_t* blob, const void* const* hq, int nt, float* const* out,
                       int r0, int r1) {
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__)
+    if (f.down_sectors) {
+        for (int t = 0; t < nt; ++t) sectors::fallback(f, blob + f.down_off, hq[t], out[t], r0, r1);
+        return;
+    }
+#endif
     if (exl3_supported(f.d_type) || stq_pair_supported(f.d_type)) {
         if (stq_pair_supported(f.d_type)) stq_down_rows(exl3_isa(), f, blob, (const float* const*) hq, nt, out, r0, r1);
         else exl3_down_rows(exl3_isa(), f, blob, (const float* const*) hq, nt, out, r0, r1);

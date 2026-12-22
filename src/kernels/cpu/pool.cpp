@@ -11,12 +11,23 @@
 #include <algorithm>
 #include <cmath>
 #include <chrono>
+#include <new>
 #include "basalt/platform/compiler.hpp"
 #include "basalt/platform/cpu.hpp"
 
 #include <cstdio>
 #include <cstdlib>
 #include "basalt/log.hpp"
+
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__)
+#include "sectors/down.hpp"
+#if defined(__AVX512VBMI__)
+#include "sectors/matched.hpp"
+#define BASALT_VBMI_WORKER
+#endif
+#else
+namespace basalt::kernels::cpu::sectors { struct Plan {}; }
+#endif
 
 namespace basalt::kernels::cpu {
 
@@ -110,7 +121,8 @@ void ExpertPool::diag(std::FILE* f) const {
     const uint64_t h = head_.load();
     std::fprintf(f, "  expert pool: epoch %u, batch epoch %u: %u of %u jobs claimed, %u done; %u of %d workers parked, "
                     "%u sleeping; mode %d\n", epoch_.load(), (uint32_t) (h >> 32), (uint32_t) h & 0xffffu,
-                 (uint32_t) (h >> 16) & 0xffffu, done_.load(), parked_.load(), n_, sleepers_.load(), mode_);
+                 (uint32_t) (h >> 16) & 0xffffu, done_.load(), parked_.load(), n_, sleepers_.load(),
+                 mode_.load(std::memory_order_relaxed));
     std::fprintf(f, "  expert pool active workers: %d\n", active_.load());
     std::fprintf(f, "  expert pool threads:");
     for (int i = 0; i < n_; ++i) {
@@ -376,6 +388,34 @@ bool ExpertPool::split_by_groups(const std::vector<std::vector<int>>& groups) {
     return true;
 }
 
+bool ExpertPool::split_for_driver(std::thread& driver) {
+    // Recorded topology of this host. Respect inherited restrictions and the user's pool count.
+    if (n_ != 15 || topo_.is_hybrid || n_groups_ != 0) return false;
+    const std::vector<std::vector<int>> expected{
+        {0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23},
+        {8,9,10,11,12,13,14,15,24,25,26,27,28,29,30,31}};
+    if (platform::cpu_l3_groups(true) != expected) return false;
+    const auto cores = physical_cores(false, affinity_);
+    if (cores.size() != 16) return false;
+    for (int i = 0; i < 16; ++i)
+        if (cores[(size_t) i] != i) return false;
+    // Eight workers on the 96 MiB L3. The 32 MiB group has seven plus its preferred
+    // physical core for the driver. Separate queues share excess work by stealing.
+    constexpr int host = 9;
+    if (!platform::pin_thread_to_cpus(driver, {host})) return false;
+    if (!split_by_groups({{0,1,2,3,4,5,6,7}, {8,10,11,12,13,14,15}})) {
+        auto all = expected[0];
+        all.insert(all.end(), expected[1].begin(), expected[1].end());
+        (void) platform::pin_thread_to_cpus(driver, all);
+        const auto plan = plan_l3_worker_groups(n_, platform::current_cpu(), expected, cores);
+        for (size_t i = 0; i < plan.size(); ++i)
+            (void) platform::pin_thread_to_cpus(threads_[i], plan[i]);
+        return false;
+    }
+    cpu_group_[host] = 1;
+    return true;
+}
+
 int ExpertPool::group_here() const {
     const int c = basalt::platform::current_cpu();
     return c >= 0 && c < (int) cpu_group_.size() && cpu_group_[(size_t) c] >= 0 ? cpu_group_[(size_t) c] : 0;
@@ -472,8 +512,8 @@ void ExpertPool::run_group_task(int g, int i, uint32_t epoch) {
     const int k = i - n * pg, e = k / pd, part = k % pd;
     int lo = 0, hi = 0;
     group_rows(g, G, (int) nfmt_->n_embd, lo, hi);
-    const int r0 = lo + part_row_tail(part, pd, hi - lo, group_tail_);
-    const int r1 = lo + part_row_tail(part + 1, pd, hi - lo, group_tail_);
+    const int r0 = lo + (nfmt_->down_sectors ? (hi - lo) * part / pd : part_row_tail(part, pd, hi - lo, group_tail_));
+    const int r1 = lo + (nfmt_->down_sectors ? (hi - lo) * (part + 1) / pd : part_row_tail(part + 1, pd, hi - lo, group_tail_));
     const NativeFmt& jf = mjobs_[e].fmt ? *mjobs_[e].fmt : *nfmt_;
     if (fused_[(size_t) e].ready.load(std::memory_order_acquire) == 0)
         help_until_ready(e, epoch, mjobs_[e].blob + jf.down_off + (size_t) r0 * jf.d_row, (size_t) (r1 - r0) * jf.d_row);
@@ -509,7 +549,10 @@ void ExpertPool::help_until_ready(int e, uint32_t epoch, const uint8_t* down, si
 }
 
 void ExpertPool::drain(int id, uint32_t epoch) {
-    if (mode_ == 9) {
+    // A late worker can see a newer mode, but its old epoch cannot claim a new job.
+    // Acquire the group map too, since drain_groups reads it before the first claim.
+    const int mode = mode_.load(std::memory_order_acquire);
+    if (mode == 9) {
         drain_groups(id, epoch);
         return;
     }
@@ -519,7 +562,7 @@ void ExpertPool::drain(int id, uint32_t epoch) {
         const uint32_t i = (uint32_t) ci;
         if (id >= 0) wstate_[(size_t) id].store(ci, std::memory_order_relaxed);
         else { hstate_.store(ci, std::memory_order_relaxed); hstate_ms_.store(now_ms(), std::memory_order_relaxed); }
-        if (mode_ == 7) {
+        if (mode == 7) {
             idle_fn_(idle_ctx_, (int) i, active_.load(std::memory_order_relaxed), idle_halt_);
         } else {
             // a native layer in one batch: gate/up parts, then down parts, each down part after its expert's quantize
@@ -666,6 +709,17 @@ void ExpertPool::native_gu_range(int e, int r0, int r1) {
     }
     float* ff[MAXT];
     for (int t = 0; t < j.nt; ++t) ff[t] = sb.ff[t];
+#ifdef BASALT_VBMI_WORKER
+    if (jf.match_device && jf.down_sectors && sector_plans_) {
+        for (int t = 0; t < j.nt; ++t) {
+            sectors::sameorder::Inputs a[3];
+            sectors::sameorder::prep(static_cast<const uint8_t*>(j.nact[t]), a);
+            sectors::sameorder::project(j.blob, a, ff[t], r0, r1);
+            sectors::transfer::apply(ff[t], r0, r1, *jf.match_device);
+        }
+        return;
+    }
+#endif
     native_gu_rows(jf, j.blob, j.nact, j.nt, ff, r0, r1);
 }
 
@@ -692,6 +746,21 @@ void ExpertPool::native_down_range(int e, int r0, int r1) {
     }
     const void* hq[MAXT];
     for (int t = 0; t < j.nt; ++t) hq[t] = sb.hq[t];
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__)
+    if (jf.down_sectors && nfmt_->down_sectors && sector_plans_) {
+        const auto* plane = j.blob + jf.down_off;
+        for (int t = 0; t < j.nt; ++t) {
+            const auto& p = sector_plans_[e * MAXT + t];
+#ifdef BASALT_VBMI_WORKER
+            if (jf.match_device && p.valid) sectors::matched::apply(plane, p.device, j.out[t], r0, r1);
+            else
+#endif
+            if (p.valid) sectors::apply(plane, p, j.out[t], r0, r1);
+            else sectors::fallback(jf, plane, hq[t], j.out[t], r0, r1);
+        }
+        return;
+    }
+#endif
     native_down_rows(jf, j.blob, hq, j.nt, j.out, r0, r1);
 }
 
@@ -720,7 +789,33 @@ void ExpertPool::native_quantize(int e) {
     }
     for (int t = 0; t < mjobs_[e].nt; ++t)
         if (q2_native_kernels(jf.d_type) && jf.n_ff <= kActMaxWidth) act_quant_any(sb.ff[t], (int) jf.n_ff, sb.a2[t]);
+#ifdef BASALT_VBMI_WORKER
+        else if (jf.match_device && jf.down_sectors && sector_plans_) sectors::transfer::quant(sb.ff[t], sb.hq[t]);
+#endif
         else native_quant_h(jf, sb.ff[t], sb.hq[t]);
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__)
+    // This worker owns the quantized activation until the ready store.
+    if (jf.down_sectors && nfmt_->down_sectors && sector_plans_) {
+        // Validate once before the worker publishes this activation. The
+        // vector path uses aligned loads. A foreign buffer may only be 16B aligned.
+        const auto* plane = mjobs_[e].blob + jf.down_off;
+        if ((reinterpret_cast<std::uintptr_t>(plane) & 63u) == 0) {
+            for (int t = 0; t < mjobs_[e].nt; ++t) {
+                auto& p = sector_plans_[e * MAXT + t];
+#ifdef BASALT_VBMI_WORKER
+                if (jf.match_device) {
+                    ::new (static_cast<void*>(&p.device)) sectors::matched::Plan;
+                    p.valid = sectors::matched::prepare(sb.hq[t], p.device);
+                    continue;
+                }
+#endif
+                sectors::prepare(sb.hq[t], p);
+            }
+        } else {
+            for (int t = 0; t < mjobs_[e].nt; ++t) sector_plans_[e * MAXT + t].valid = false;
+        }
+    }
+#endif
 }
 
 int ExpertPool::set_active_workers(int k) {
@@ -772,21 +867,32 @@ void ExpertPool::tune_step(double ms, double bytes) {
 
 void ExpertPool::idle_start(IdleFn fn, void* ctx, int jobs) {
     if (n_ == 1 || fn == nullptr) return;
-    // The gate, because `mode_` is plain and a worker reads it after claiming: a native batch's producer holds the
-    // gate until its last job is done, so with the gate taken here the `mode_ = 7` write below can never race a
-    // worker's successful claim of a NATIVE index (which would then be dispatched through idle_fn_ as a worker
-    // index).  The previous batch's claims are dead when the gate is taken - its finish waited `done == n` before
-    // releasing - and `idle_stop` below kills a live idle batch the same way before the write.
+    // A native batch holds the gate until its last job completes. Drain a previous idle
+    // batch too, before switching to the new callback and publishing the epoch.
     batch_gate_.acquire();
     idle_stop();
     idle_fn_ = fn;
     idle_ctx_ = ctx;
     idle_halt_.store(false, std::memory_order_relaxed);
-    mode_ = 7;
+    mode_.store(7, std::memory_order_relaxed);
     njobs_ = jobs > 0 ? jobs : active_.load(std::memory_order_relaxed);
     begin_batch(njobs_);   // the host does not drain it
     idle_live_ = true;
     batch_gate_.release();
+}
+
+bool ExpertPool::idle_finish(const void* ctx) {
+    // A driver changing the batch first drains the claimed jobs under this gate.
+    batch_gate_.acquire();
+    const bool ours = idle_live_ && idle_ctx_ == ctx;
+    if (ours) {
+        wait_done(njobs_);
+        idle_stop();
+        hstate_.store(kIdle, std::memory_order_relaxed);
+        hstate_ms_.store(now_ms(), std::memory_order_relaxed);
+    }
+    batch_gate_.release();
+    return ours;
 }
 
 void ExpertPool::idle_stop() {
@@ -805,12 +911,12 @@ void ExpertPool::idle_stop() {
     }
     wait_done((int) claimed);
     idle_live_ = false;
-    mode_ = 0;
+    mode_.store(0, std::memory_order_relaxed);
 }
 
 void ExpertPool::run_phase(int mode, int n_tasks) {
     idle_stop();
-    mode_ = mode;
+    mode_.store(mode, std::memory_order_relaxed);
     njobs_ = n_tasks;
     const uint32_t e = begin_batch(n_tasks);
     drain(-1, e);
@@ -819,9 +925,30 @@ void ExpertPool::run_phase(int mode, int n_tasks) {
     hstate_ms_.store(now_ms(), std::memory_order_relaxed);
 }
 
+bool ExpertPool::reserve_sector_plans(uint64_t budget) {
+#ifdef BASALT_VBMI_WORKER
+    if (sector_plans_) return true;
+    constexpr size_t n = kMaxSplitMulti * MAXT;
+    if (budget < n * sizeof(sectors::Plan) || !cpu_avx512_ok()) return false;
+    sector_plans_.reset(new (std::nothrow) sectors::Plan[n]);
+    sector_plans_tried_ = bool(sector_plans_);
+    return sector_plans_tried_;
+#else
+    (void) budget;
+    return false;
+#endif
+}
+
 int ExpertPool::split_multi_batch(const NativeFmt& f, ExpertJobMulti* jobs, int nb, double& gu_share) {
     mjobs_ = jobs;
     nfmt_ = &f;
+#if defined(__AVX512VNNI__) && defined(__AVX512BW__)
+    if (f.down_sectors && !sector_plans_tried_ && cpu_avx512_ok()) {
+        sector_plans_tried_ = true;
+        // If memory is tight, native_down_rows can still read the resident layout directly.
+        sector_plans_.reset(new (std::nothrow) sectors::Plan[kMaxSplitMulti * MAXT]);
+    }
+#endif
     bool any_exl3 = exl3_supported(f.gu_type) || stq_pair_supported(f.gu_type) ||
                     exl3_supported(f.d_type) || stq_pair_supported(f.d_type);
     bool any_stq = stq_pair_supported(f.gu_type) || stq_pair_supported(f.d_type);
@@ -905,10 +1032,20 @@ bool ExpertPool::start_split_multi_native(const NativeFmt& f, ExpertJobMulti* jo
         group_gu_parts_ = (std::min)((int) f.n_ff / G, (std::max)(1, (fused_gu_parts_ + G - 1) / G));
         group_d_parts_ = (std::min)((int) f.n_embd / G, (std::max)(1, (fused_d_parts_ + G - 1) / G));
         group_tail_ = (std::max)(1, fused_tail_ / G);
+        // Three jobs use one output cache line per down task and larger up tasks.
+        // Longer queues use equal weight spans of 102 or 204 KiB for both projections.
+        if (G == 2 && n_ == 15 && n >= 3 && n <= 23 && f.n_embd == 768 && f.n_ff == 4096 &&
+            f.relu2_cap > 0.f && f.up_row == 408 && f.d_row == 2176) {
+            group_gu_parts_ = n == 3 ? 16 : n < 7 ? 8 : 4;
+            group_d_parts_ = n == 3 ? 24 : group_gu_parts_;
+            group_tail_ = 0;
+        }
+        // A 384-row CCD range splits into whole 32-row tiles.
+        if (f.down_sectors && G == 2) group_d_parts_ = n <= 4 ? 12 : n <= 6 ? 6 : 4;
         for (int e = 0; e < n; ++e) fused_[(size_t) e].gu_left.store(G * group_gu_parts_, std::memory_order_relaxed);
         const int per = n * (group_gu_parts_ + group_d_parts_);
         tasks = G * per;
-        mode_ = 9;
+        mode_.store(9, std::memory_order_release);
         njobs_ = tasks;
         done_.store(0, std::memory_order_relaxed);
         const uint32_t ep = epoch_.load(std::memory_order_relaxed) + 1;
@@ -920,7 +1057,7 @@ bool ExpertPool::start_split_multi_native(const NativeFmt& f, ExpertJobMulti* jo
         pend_n_ = n;
         return true;
     }
-    mode_ = 8;
+    mode_.store(8, std::memory_order_relaxed);
     njobs_ = tasks;
     pend_epoch_ = begin_batch(tasks);
     pend_tasks_ = tasks;
@@ -943,7 +1080,7 @@ void ExpertPool::finish_split_multi_native() {
         ms_multi_gu += ms * pend_gu_share_;
         ms_multi_down += ms * (1.0 - pend_gu_share_);
         multi_bytes += (int64_t) pend_n_ * (int64_t) nfmt_->bytes;
-        mode_ = 0;
+        mode_.store(0, std::memory_order_relaxed);
         pend_tasks_ = 0;
         if (tune_low_ > 0) tune_step(ms, (double) pend_n_ * (double) nfmt_->bytes);
     }
@@ -975,7 +1112,7 @@ void ExpertPool::run_split_multi_native_locked(const NativeFmt& f, ExpertJobMult
         ms_multi_down += ms * (1.0 - gu_share);
     }
     multi_bytes += (int64_t) n * (int64_t) f.bytes;
-    mode_ = 0;
+    mode_.store(0, std::memory_order_relaxed);
 }
 
 }  // namespace basalt::kernels::cpu

@@ -23,6 +23,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <span>
 #include <memory>
 #include <optional>
 #include <string>
@@ -34,6 +35,8 @@ class GgufFile;
 }
 namespace basalt::core {
 struct ConversationKv;
+struct ConversationPrefix;
+struct ConversationCharge;
 struct ConversationKvReuse;
 class ConversationSegmentPool;
 struct ConversationKvSource;
@@ -100,6 +103,7 @@ struct LoadRequest {
     int64_t max_context = 0;          ///< --max-context, or the default every model shares
     int sessions = 1;                 ///< sessions the model will be asked for (its slots)
     bool vision = false;              ///< --vision: requests may carry images (each slot keeps buffers for one)
+    bool vision_stream = false;       ///< --vision-stream: stream the image encoder's weights from the model file
     std::string expert_profile;       ///< the routing order of the experts (empty: the file's own order)
     int expert_cache = 0;             ///< VRAM expert slots over all layers (0 or -1: from the free memory)
     uint64_t resident_budget = 0;     ///< bytes the RAM tier may take (0: from the free memory)
@@ -146,11 +150,24 @@ struct DecodeRequest {
     /// Optional: if non-null and the session verified a draft tree, written with the accepted draft count (0..n_tokens-1),
     /// and row_tokens[0..*tree_accepted] holds the accepted tokens followed by the bonus token.
     int* tree_accepted = nullptr;
+    bool probe_first_draft = false;   ///< allow a sampled solo chain to stop after a weak first pick
+    /// Unconstrained solo requests only. With tree_accepted, allow the session to sample a prefix of its own
+    /// proposals. On success return the actual number of rows checked including the anchor, between 2 and n_tokens.
+    int* proposal_rows = nullptr;
 };
 
 /// The merged tokens of an encoded picture or video group: `nx` across, `ny` down (0: placed as a sequence).
 struct ImageGrid {
     int nx = 0, ny = 0;
+};
+
+/// One independently encoded picture. Input storage belongs to the caller, valid through encode_images.
+struct ImageJob {
+    const uint8_t* data = nullptr;
+    size_t bytes = 0;
+    std::vector<float> rows;
+    int n_rows = 0;
+    ImageGrid grid{};
 };
 
 /// One encoded picture or video block embedded inside a mixed text + image PrefillRequest.
@@ -168,11 +185,39 @@ struct PrefillCallbacks {
     std::function<bool()> stop;          ///< true ends the read at a chunk's end
 };
 
+/// A caller-owned destination for a complete state at a settled pass boundary.
+/// The caller may use the bytes only after a successful read and a positive saved position.
+struct PrefillPass {
+    int64_t pos = -1;
+    uint8_t* host = nullptr;
+    size_t bytes = 0;
+    int64_t saved = -1;
+};
+
+/// An intermediate state on a solo text read. Positions are exclusive.
+/// Up to three optional preceding states can be captured in the same read.
+/// The model may leave the view empty. A complete view is valid only after the
+/// full request succeeds and until the next operation on this session.
+struct PrefillCheckpoint {
+    int64_t pos;
+    core::RunningState& view;
+    PrefillCheckpoint* earlier = nullptr;   ///< optional preceding point, one level only
+    PrefillCheckpoint* nearby = nullptr;    ///< optional point strictly between earlier and pos
+    PrefillCheckpoint* interior = nullptr;  ///< optional position strictly before earlier
+    /// For the interior or boundary state, allow a later cut through this position.
+    /// On success pos is the actual exclusive position. Other cuts are exact.
+    int64_t latest = -1;
+    /// Optional settled pass before interior, in place of nearby. The two cannot be requested together.
+    PrefillCheckpoint* boundary = nullptr;
+    /// On a boundary request, optional later settled states for the active document.
+    std::span<PrefillPass> passes = {};
+};
+
 struct PrefillRequest : PrefillCallbacks {
     const int32_t* tokens = nullptr;
     int n_tokens = 0;
     int64_t pos = 0;
-    /// Positions between these tokens and the read's stop, -1 unknown. State is saved or resumed only at that stop: a model
+    /// Positions between these tokens and the read's stop, -1 unknown. Outside an explicit complete view, state is saved only there: a model
     /// may leave rows further back short of its last layers.
     int64_t rows_after = -1;
     int total_tokens = 0;                ///< what the whole prompt still has to read, this part included: sizes the workspaces
@@ -187,6 +232,9 @@ struct PrefillRequest : PrefillCallbacks {
     int next_n = 0;                      ///< count of tokens at next_tokens (0: none)
     const PrefillImageSpan* images = nullptr; ///< optional: sorted image blocks inside [pos, pos + n_tokens)
     int n_images = 0;                    ///< count of image blocks in `images`
+    PrefillCheckpoint* checkpoint = nullptr;
+    bool adaptive_copies = false;        ///< a solo text prompt may continue pending decode transfers
+    bool resumed_text = false;           ///< a plain solo suffix of a complete cached text prefix
 };
 
 /// Model-owned per-conversation state (recurrent state, KV, windows).
@@ -195,6 +243,8 @@ public:
     virtual ~ModelSession() = default;
     virtual Result decode_window(const DecodeRequest& r) = 0;
     virtual Result prefill_chunk(const PrefillRequest& r) = 0;
+    /// Can this solo text read offer a checkpoint inside the staged pass?
+    virtual bool prefill_checkpoint(int64_t, int64_t) const { return false; }
     /// The canonical prompt chunk: a batch admission reads its prompt in chunks that end at multiples of it (absolute
     /// positions) or at the read's end, each on a worker thread beside the other sessions' decode windows, so the model's
     /// prefill_chunk makes its card current itself and shares no scratch with decode windows; 0: reads stay exclusive.
@@ -216,6 +266,8 @@ public:
     virtual bool prefill_yieldable() const { return false; }
     /// True when prefill_chunk accepts mixed text + PrefillImageSpan blocks in a single call.
     virtual bool prefill_mixed_images() const { return false; }
+    /// Some sessions only benefit from coalescing reads above a given size.
+    virtual bool prefill_mixed_read(int64_t, bool) const { return prefill_mixed_images(); }
     /// Preferred token span when coalescing mixed text + image blocks (0: engine default).
     virtual int prefill_mixed_chunk_rows() const { return 0; }
     /// The rows a decode_batch call holds in all; 0: this model's sessions do not batch their windows.
@@ -237,6 +289,8 @@ public:
     /// False: the draft policies price a window's rows by a fixed model, not by the wall-clock time rounds took, so the window
     /// widths a request runs (and with them everything counted in windows) do not vary with timing. True: measured.
     virtual bool timed_windows() const { return true; }
+    /// How many proposals to request after a verified window in solo timed decoding.
+    virtual int next_drafts(int fallback, int /*rows*/, int /*accepted*/) const { return fallback; }
     /// True: the engine shapes this model's rounds by what they measured (serve's batch_plan.hpp). When routed_experts() is
     /// non-zero, DraftCost prices each draft row against a fitted single-window cost model (superseding group splitting and
     /// whole-round draft switching); otherwise GroupPolicy cuts rounds into groups and SpecPolicy toggles drafts per round.
@@ -408,6 +462,26 @@ public:
     virtual Result save_park_cells(std::vector<core::ConversationKv>& kv, int64_t positions, core::ConversationSegmentPool*) {
         return save_cells(kv, positions);
     }
+    /// For a single session with no disk spill. A funded segment pool
+    /// permits lending resident bytes until the first overwrite. A new
+    /// prefix made without a pool must own all its bytes on the host.
+    /// A funded host prefix must still cover the indicated bytes when
+    /// saving. Refuse the optional park before allocating a replacement.
+    virtual Result save_branch_cells(std::vector<core::ConversationKv>& kv, int64_t positions,
+                                     core::ConversationSegmentPool* pool, int64_t, bool,
+                                     const core::ConversationCharge* funded = nullptr) {
+        if (funded) return {Status::Refused, "cannot retain a funded branch prefix"};
+        return save_park_cells(kv, positions, pool);
+    }
+    /// Keep a materialized RAM prefix alive from admission through a branch capture.
+    /// Charge any unused tail as well. It remains allocated with the owner.
+    virtual std::shared_ptr<core::ConversationPrefix> park_prefix(int64_t, int64_t, size_t& unused) const {
+        unused = 0;
+        return {};
+    }
+    /// Already accounted full segments that can pass directly between
+    /// two consecutive images, over and above the optional warm reserve.
+    virtual size_t replaceable_segments(int64_t) const { return 0; }
     virtual bool reuses_restored_cells() const { return false; }
     /// Reuse only buffers physically restored into this session, bounded by the first subsequent rewrite.
     virtual Result save_reusing_cells(std::vector<core::ConversationKv>& kv, int64_t positions,
@@ -508,6 +582,16 @@ public:
     virtual Result encode_image(const uint8_t* data, size_t bytes, std::vector<float>& rows, int& n_rows, ImageGrid& grid) {
         (void) data; (void) bytes; (void) rows; (void) n_rows; (void) grid;
         return {Status::NotImplemented, "this model takes no images"};
+    }
+    /// How many separate images in the same command can share encoder loads. The default remains one.
+    virtual int image_group_limit() const { return 1; }
+    virtual Result encode_images(ImageJob* jobs, int count) {
+        for (int i = 0; i < count; ++i) {
+            ImageJob& j = jobs[i];
+            Result r = encode_image(j.data, j.bytes, j.rows, j.n_rows, j.grid);
+            if (!r.ok()) return r;
+        }
+        return {};
     }
     /// For a model whose encoder reads the shared preprocessor's patches (basalt/vision/preprocess.hpp and video.hpp):
     /// one picture's [n][768] or one two-frame video group's [n][1536] patch rows, in merge order, of a w x h canvas,

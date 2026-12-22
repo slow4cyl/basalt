@@ -87,6 +87,7 @@ private:
     static constexpr int kChanceBins = 9;
     static int bucket(int match);
     static int chance_bin(float chance);
+    double neural_rate(int t, double expected) const;  // rank near-tied neural widths with the last measured size
     double best_rate() const;              // the highest q any stated chance gets
     bool unmeasured(int t) const;          // a size measured too few times, or too long ago, to trust its cost
     bool recent(int t) const;              // measured within the last rounds

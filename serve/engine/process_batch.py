@@ -424,7 +424,12 @@ class EngineBatch:
                 beat = time.monotonic()
                 while True:
                     if not stop_sent and not going_solo and stop_soon is not None and stop_soon.is_set():
-                        self._send(f"BSTOP {slot}")             # the windows under way still come, then BDONE
+                        # The first slot can still be verifying a long copy when a budget closes.
+                        # Only the initial admission has exactly the caller's token numbering.
+                        keep = getattr(stop_soon, "keep", None)
+                        bounded = (slot == 0 and gen0 == 0 and keep is not None and len(out) < keep < cap_limit
+                                   and self.batch == 1)
+                        self._send(f"BSTOP {slot} keep={keep}" if bounded else f"BSTOP {slot}")
                         stop_sent = True
                     try:
                         line = pump.next()

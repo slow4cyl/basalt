@@ -51,7 +51,28 @@ The `mistral5` architecture (code in `src/models/mistral5`):
   beside a shared expert.
 - **Head:** the final norm and an untied output head.
 - **Drafter:** the release's MTP block: the anchor's embedding beside the model's last state, one attention and expert
-  layer of its own, the same head; it chains up to three drafts.
+  layer of its own and the same head. It chains up to three drafts. In a solo four-token session, a verified
+  window with a first miss asks for two drafts next. Accepting a draft requests three. Grammar windows and
+  reproducible runs keep the width-based rule. The verifier still tests each proposal against the target.
+  With one card, one slot and automatic expert placement, the engine can temporarily copy the drafter's remaining
+  pinned experts into spare device memory. During an eligible single-chunk read the engine hides
+  the copies and retains their storage when it can keep the full staging and KV reserves. It checks each
+  expert's residency and pinning before reuse. Memory pressure releases the storage before borrowing more. A fixed expert cache size disables these copies.
+  On sustained generation the same configuration can also fill whole routed layers from pinned RAM,
+  in order 1, 2, 4 and 0. Each serving request starts a fresh count until a transfer begins at draft chain 8.
+  Started transfers and published copies survive across requests until a staged read or memory pressure reclaims them.
+  The engine transfers up to 48 experts per draft chain. After covering all four layers, it can add
+  at least 32 copies to each of layers 3 and 5, increasing both allocations in steps of eight.
+  It ranks the remaining host experts by recent misses and halves the counts when it releases copies.
+  A layer can read a completed prefix once a full read-ahead margin separates it from the next transfer.
+  Once the whole layer is published, other experts in layers 3 and 5 can move through the regular cache again. With draft copies active and no file
+  spill, the engine can prepare changed target mappings during drafting. The mapped layers become visible to the
+  next window in stream order. Through the full-attention range the indexer saves keys and omits unused queries.
+  Once the four priority layers and any additional reservations are ready, the copy engine can read
+  an evicted home into its reserved RAM slot while a scored verification window runs. Each overwrite waits for
+  the outgoing read and the layer group's final merge. Up to six writes can wait for the final merge to overlap
+  the output head. The same experts move, with the destination table published before the next target.
+  CPU and GPU accumulation can round differently. The extra copies are logged separately from base tier slots.
 - **Vision:** Pixtral: 30 layers of 2,048 wide on 14 x 14 patches with 2D rotary positions; each 2 x 2 block of patches
   merged to one row and projected to the model's width. A picture's rows stand in for its `[IMG]` tokens, one row of
   `[IMG_BREAK]` closing each line and `[IMG_END]` closing the picture. Pictures keep their aspect ratio, up to 1,540
@@ -59,14 +80,41 @@ The `mistral5` architecture (code in `src/models/mistral5`):
 
 ## Prompt and decode
 
-- **Prompt:** a read longer than 320 rows with off-card experts or 32 rows with all experts on the card runs in chunks
-  of up to 16,384 rows. Up to three chunks share a pass (fewer when the card has no room for the extra chunks' residual
-  streams, about 0.56 GiB each, or when a full chunk cannot fit and smaller chunks share it). Each layer stages its experts
-  once for the pass while each chunk keeps its own residual streams and positions.
-  A final tail of up to 320 rows with off-card experts or 32 rows with all experts on the card stays on the decode windows.
-  The MXFP8 projections are W8A8 products on the FP8 block-scaled tensor cores (activations rounded to E4M3 per 32 values); the experts are grouped by expert on the
-  int8 tensor cores against their MXFP4 bytes in place; the DeltaProduct state is kept as the rows go. Shorter reads run
-  as decode windows.
+- **Prompt** reads normally switch from decode windows to chunks above 320 rows with off-card experts or
+  32 rows with all experts on the card. With draft copies active, a single-slot text read of up to 400 rows
+  can stay in decode windows when it ends within the first 1,024 positions. With all four priority
+  layers replicated, the same rule covers up to 768 rows. A resumed short tail can also keep ready tables
+  through position 262,144, subject to the copy plan. The chunk limit is 16,384 rows.
+  For single-slot text in one staged chunk of at most 10,240 rows ending by position 16,384, the 28-layer
+  layout can copy a subset of pinned host weights. The first transfers start during the initial dense blocks.
+  Through 8,192 rows they fill part or all of one bank. Above that width they fill both banks, one per layer.
+  The next layers start with a short batch in profile order.
+  The device sort returns 513 offsets. A nonempty interval that the first batch missed triggers an additional
+  transfer to the original staging slot unless the host computes its complete interval. The original sort order
+  and the destination of every pair stay fixed.
+  For the local SM 12.0 layout, an AVX-512 pool of 15 active workers can handle one- and two-row intervals
+  through 8,192 rows. It uses the packed weights in place and reads a pinned copy of the GPU's latent codes,
+  scales and sorted indices. The host takes at most 120 pairs per layer and only when enough other transfers
+  remain to overlap them. Each successful pair returns 3,072 bytes in place of copying a 3,342,336-byte
+  expert for its interval. An unsupported value sends that whole expert to the GPU. A preemption returns
+  the entire host batch to the GPU. Both transfers and results use the current bank's completion event.
+  Two lists of complete experts share those offsets. The first runs both products for weights already on the
+  card or in the completed initial batch. The mixer and shared expert run next. After the transfer event, the
+  other list completes both products before the residual combines their rows. The lists occupy retired sort
+  output and pinned input scratch. Multi-chunk reads, images, peer devices, file spill, frozen placement and
+  unsupported layouts keep the ordinary two-layer pipeline.
+  With automatic placement through 8,192 rows, one or two complete layers can pass directly from decode to the prompt.
+  The prompt owns their allocation until it releases its work buffers. Incomplete layers are discarded.
+  If space is tight, the engine drops these layers before using any draft, staging or KV reserves.
+  When a full chunk cannot fit, smaller chunks can share a pass.
+  Each layer stages its experts once for the pass while each chunk keeps its own residual streams and positions.
+  On a single slot with 8,192-row chunks, a text read can share staging across two consecutive 16,384-row pieces.
+  A final 81 to 8,192 rows can also join the preceding piece. At this width, up to six chunks can share a pass. Three available buffers can carry
+  three full chunks. With 4,096-row chunks, two full pieces can share eight buffers. It joins whole passes only when the extra sets fit in spare
+  memory after reserving room for the expert tier, work buffers and staging. Progress updates and cancellation
+  checks occur between passes.
+  Tails of up to 80 rows run separately under the usual read policy. A tail that shares staging runs with
+  [prompt precision](../precision/mistral5.md#where-each-stage-rounds), which can change the generated tokens.
 - **Decode:** windows of up to 16 rows. The projections read their weights once a window, the experts run grouped by
   expert, the attention splits each row's chosen keys in chunks and merges them, so a row's result does not depend on the
   rows beside it: drafting gives plain decoding's tokens.
@@ -81,17 +129,19 @@ If the startup log shows expert homes on the main card and long prompts fall bac
 `--expert-cache` can leave room for prompt staging. This can move more experts to the file tier and slow decode.
 
 - **Decode:** the card computes its resident experts from a table of their weights. Rows routed to the CPU pool go
-  through mapped memory while the card computes its own. When there is room for copies, experts a conversation keeps
+  through mapped memory while the card computes its own. With one slot and no peer, the expert stream sends
+  the host signal after the router finishes, letting the mixer start concurrently. The next residual waits for
+  both streams. When there is room for copies, experts a conversation keeps
   routing to can replace cached copies of experts it stopped using.
-- **Prompt:** a chunk reads every expert on the card. Each layer's off-card experts are copied to staging on the card
-  two layers ahead of the products. Experts on a second card travel directly when peer access and a test copy succeed,
+- **Prompt** computes all routed pairs on the GPU. Eligible one-chunk reads use the selective transfers above.
+  Otherwise the ordinary two-layer pipeline stages the off-card experts. Experts on a second card travel directly when peer access and a test copy succeed,
   otherwise through a page-locked host buffer. The expert hidden rows reuse the mixer's projection buffer, and DeltaProduct and
   sparse attention share scratch because only one runs in each block. The buffers and staging can borrow VRAM from
   cached copies until decode starts. Expert homes stay in place. If even a 512-row chunk cannot fit, the engine
   returns the borrowed memory and reads the remaining rows in smaller decode windows. This is slower and logs a warning.
-  When experts keep homes on the main card, the tier reserves room for at least an 8,192-row chunk plus the staging of
-  the experts off the card (two layers' copies ahead), as DeepSeek41 and ERNIE55 do for their homes, and
-  elastic KV growth leaves that room free above `--vram-reserve-mib`, less what an open prompt's buffers already hold;
+  When experts keep homes on the main card, the tier sets aside space for a prompt chunk and two layers of staged
+  experts. As the KV cache grows, the engine first releases available expert copies. If the cache still needs room,
+  it can use the prompt reserve while keeping `--vram-reserve-mib` free. The next prompt may use smaller chunks.
   16,384-row chunks run when more free memory is available. On a card where the reserve does not fit beside every
   expert, fewer experts keep VRAM homes and the rest move to RAM or the file tier; `--expert-cache` still caps the homes
   exactly. A card holding only copies keeps no such room: a prompt borrows the copies.
@@ -125,9 +175,13 @@ apart. A user turn of text and then one picture is rendered with the picture fir
 
 ## Vision
 
-`--vision dynamic` is the one image mode: the encoder runs in the engine, on the main card, with its weights (3.1 GiB) staged in
-page-locked RAM; a picture borrows up to 0.85 GiB of the card from the expert copies while it is encoded and gives them back
-when the answer starts. `--vision cpu` and a GPU number (the sidecar) are refused; without `--vision` a request with an image
+`--vision dynamic` enables image input on the main GPU. By default the engine pins 3.1 GiB of encoder weights in host RAM
+at startup. To read the weights from the model file one layer at a time, use `--vision dynamic --vision-stream` or set
+`"vision": "dynamic", "vision-stream": true` in the model entry. Streaming uses about 0.2 GiB of host staging buffers
+during encoding. Each new encode reads the weights again, so storage speed affects image latency.
+
+In either mode a picture borrows up to 0.85 GiB of the card from the expert copies while it is encoded and gives it back when
+the answer starts. `--vision cpu` and a GPU number (the sidecar) are refused. Without `--vision` a request with an image
 gets a 400. A picture is read at its own aspect ratio, up to 1,540 pixels a side, one row of the model's width for each 28 x 28
 pixel cell, so a 448 x 336 picture is 192 rows plus 12 line breaks, and a 1,316 x 1,080 one about 1,900.
 

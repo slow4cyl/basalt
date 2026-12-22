@@ -2,6 +2,7 @@
 // Mini expert shapes (E=2304, F=1152), the MXFP4-weight product (W4A8) against the same reference over its E2M1 codes,
 // and --bench TOP/s (the MXFP4 product at Mistral 5 Nano's expert shapes too). Exit 77 without a GPU.
 #include "basalt/prefill/moe_mxfp8.hpp"
+#include "../../src/kernels/cpu/sectors/planes.hpp"
 #define GGML_COMMON_DECL_CPP
 #include "basalt/ggml/ggml_common.h"
 
@@ -250,8 +251,165 @@ int mxfp4_section() {
     return worst < 2e-5 && worst_n < 2e-5 && same && relu2_ok ? 0 : 1;
 }
 
+// The resident down product must give the same bits as the ordinary W4 product
+// after the CPU restores the disk layout. Cover a short tile and a one-row tail.
+bool resident_down() {
+    namespace sectors = basalt::kernels::cpu::sectors;
+    constexpr int R = 768, C = 4096, n = 2, rows = 17 + 97;
+    static_assert(R * (C / 32) * sizeof(block_mxfp4) == sectors::kPlane);
+    std::mt19937 rng(351);
+    std::vector<uint8_t> w(n * sectors::kPlane);
+    for (auto& byte : w) byte = (uint8_t) rng();
+    for (size_t off = 0; off < w.size(); off += sectors::kParity) {
+        for (int i = 0; i < 4096; ++i) w[off + i] = (uint8_t) (118 + rng() % 5);
+        for (int i = 0; i < 4; ++i) w[off + i * 65] = 255;   // reserved scale
+    }
+    std::vector<float> x(rows * C);
+    for (auto& v : x) v = (float) (int(rng() % 4097) - 2048) / 2048.f;
+    const int32_t bounds[n + 1] = {0, 17, rows};
+    int32_t *db, *blocks;
+    uint8_t* dw;
+    void* act;
+    float *dx, *out;
+    ck(cudaMalloc(&db, sizeof(bounds)), "sector bounds");
+    ck(cudaMalloc(&blocks, sizeof(bounds)), "sector blocks");
+    ck(cudaMalloc(&dw, w.size()), "sector weights");
+    ck(cudaMalloc(&dx, x.size() * sizeof(float)), "sector inputs");
+    ck(cudaMalloc(&act, mx::act_bytes(rows, C)), "sector planes");
+    ck(cudaMalloc(&out, rows * R * sizeof(float)), "sector outputs");
+    ck(cudaMemcpy(db, bounds, sizeof(bounds), cudaMemcpyHostToDevice), "sector bounds");
+    ck(cudaMemcpy(dx, x.data(), x.size() * sizeof(float), cudaMemcpyHostToDevice), "sector inputs");
+    mx::plan_blocks_w4(db, n, blocks, nullptr);
+    mx::quantize_tokens(dx, rows, C, C, act, nullptr);
+    mx::Product p{};
+    p.base = dw; p.stride = sectors::kPlane; p.w_rows = R; p.w_cols = C; p.n = n; p.act = act; p.act_rows = rows;
+    p.bounds = db; p.blk_off = blocks; p.blocks = mx::max_blocks_w4(rows, n); p.dst = out; p.ld_dst = R; p.w_mxfp4 = true;
+    const auto run = [&](bool resident) {
+        p.down_sectors = resident;
+        std::vector<float> y(rows * R);
+        ck(cudaMemcpy(dw, w.data(), w.size(), cudaMemcpyHostToDevice), "sector weights");
+        ck(cudaMemset(out, 0xff, y.size() * sizeof(float)), "clear sector result");
+        mx::run(p, nullptr);
+        ck(cudaMemcpy(y.data(), out, y.size() * sizeof(float), cudaMemcpyDeviceToHost), "sector result");
+        return y;
+    };
+    const auto got = run(true);
+    for (int j = 0; j < n; ++j) sectors::revert(w.data() + j * sectors::kPlane);
+    const auto ref = run(false);
+    for (void* q : {(void*) db, (void*) blocks, (void*) dw, (void*) dx, act, (void*) out}) cudaFree(q);
+    const bool ok = std::all_of(got.begin(), got.end(), [](float v) { return std::isfinite(v); }) &&
+                    !std::memcmp(got.data(), ref.data(), got.size() * sizeof(float));
+    std::printf("moe_mxfp8 MXFP4 resident down: %s\n", ok ? "bitwise equal" : "FAILED");
+    return ok;
+}
+
+// Pack the same logical [output, input] matrix as the device packer.
+// A 32-byte sector holds all 32 outputs for one input. The four rows
+// sharing an output lane are consecutive, including in the scale plane.
+std::vector<uint8_t> dense_tiles(const std::vector<uint8_t>& w, int f, int k) {
+    const size_t pitch = (size_t) k / 128 * 132;
+    std::vector<uint8_t> tiles(w.size());
+    for (int r = 0; r < f; ++r) {
+        uint8_t* tile = tiles.data() + (r / 32) * 32 * pitch;
+        const int out = 4 * (r % 8) + (r / 8) % 4;
+        for (int j = 0; j < k; j += 32) {
+            const auto* b = w.data() + r * pitch + (j / 128) * 132;
+            tile[32 * k + j + out] = b[j / 32 % 4];
+            for (int i = 0; i < 32; ++i) {
+                const int sector = (i / 16) * 16 + (i % 4) * 4 + (i / 4) % 4;
+                tile[(j + sector) * 32 + out] = b[4 + j % 128 + i];
+            }
+        }
+    }
+    return tiles;
+}
+
 // The MXFP4 product at Mistral 5 Nano's shapes: 8,192 tokens x 10 experts over 512 experts, up [4096 x 768] and down
 // [768 x 4096].
+// Check full accumulator or activation planes against the ordinary product.
+// Dyadic inputs keep the independent CPU dot products exactly representable.
+bool dense_prompt(int f, int k, bool paired, bool activate) {
+    constexpr int rows = 897;
+    constexpr float cap = 16.f;
+    const size_t pitch = (size_t) k / 128 * 132;
+    std::vector<uint8_t> a(mx::act_bytes(rows, k)), w(f * pitch);
+    std::mt19937 rng(f + 7 * k);
+    auto code = [&]() {
+        const auto u = rng();
+        return (uint8_t) ((u & 15) ? 0x38 | ((u >> 4) & 7) | ((u >> 8) & 128) : 0);
+    };
+    for (size_t i = 0; i < a.size(); ++i) a[i] = i < (size_t) rows * k ? code() : 122 + (rng() & 1);
+    for (size_t i = 0; i < w.size(); ++i) w[i] = i % 132 < 4 ? 126 + (rng() & 1) : code();
+    const auto weight = [&](int r, int j) { return w.data() + r * pitch + (j / 128) * 132; };
+    std::vector<uint8_t> tiles;
+    if (paired) tiles = dense_tiles(w, f, k);
+
+    const int32_t bounds[] = {0, rows};
+    const size_t size = activate ? mx::act_bytes(rows, f) : (size_t) rows * f * sizeof(float);
+    int32_t *db, *blk;
+    uint8_t *dw, *da, *dy;
+    ck(cudaMalloc(&db, sizeof(bounds)), "dense bounds");
+    ck(cudaMalloc(&blk, sizeof(bounds)), "dense plan");
+    ck(cudaMalloc(&dw, w.size()), "dense weights");
+    ck(cudaMalloc(&da, a.size()), "dense act");
+    ck(cudaMalloc(&dy, size), "dense result");
+    ck(cudaMemcpy(db, bounds, sizeof(bounds), cudaMemcpyHostToDevice), "dense bounds");
+    ck(cudaMemcpy(dw, paired ? tiles.data() : w.data(), w.size(), cudaMemcpyHostToDevice), "dense weights");
+    ck(cudaMemcpy(da, a.data(), a.size(), cudaMemcpyHostToDevice), "dense act");
+    mx::plan_blocks(db, 1, blk, nullptr);
+    mx::Product p;
+    p.base = dw; p.w_rows = f; p.w_cols = k; p.n = 1; p.act = da; p.act_rows = rows;
+    p.bounds = db; p.blk_off = blk; p.blocks = mx::max_blocks(rows, 1); p.pairs = paired;
+    if (activate) {
+        p.relu2_act = dy; p.relu2_rows = rows; p.relu2_cap = cap;
+    } else {
+        p.dst = reinterpret_cast<float*>(dy); p.ld_dst = f;
+    }
+    std::vector<uint8_t> ref(size), got(size);
+    mx::run(p, nullptr);
+    ck(cudaMemcpy(ref.data(), dy, size, cudaMemcpyDeviceToHost), "ordinary dense");
+    ck(cudaMemset(dy, 0xff, size), "dense poison");
+    mx::run_dense(p, nullptr);
+    ck(cudaMemcpy(got.data(), dy, size, cudaMemcpyDeviceToHost), "prompt dense");
+    cudaFree(dy); cudaFree(da); cudaFree(dw); cudaFree(blk); cudaFree(db);
+    if (ref != got) return false;
+
+    // Sample full scale groups on both sides of a token tile and at the final partial tile.
+    for (int t : {0, 191, 192, rows - 1}) {
+        for (int base : {0, f / 2, f - 32}) {
+            double val[32], high = 0;
+            for (int i = 0; i < 32; ++i) {
+                double sum = 0;
+                for (int j = 0; j < k; ++j) {
+                    const uint8_t* b = weight(base + i, j);
+                    const double x = e4m3_d(a[t * k + j]) * ue8m0_d(a[rows * k + (t * k + j) / 32]);
+                    sum += x * e4m3_d(b[4 + j % 128]) * ue8m0_d(b[j / 32 % 4]);
+                }
+                const double v = std::max(0., cap * std::tanh(sum / cap));
+                val[i] = activate ? v * v : sum;
+                high = std::max(high, val[i]);
+            }
+            const double scale = high > 0 ? std::exp2(std::ceil(std::log2(high / 448.))) : 0;
+            for (int i = 0; i < 32; ++i) {
+                const int at = t * f + base + i;
+                if (activate) {
+                    const uint8_t s = got[rows * f + at / 32];
+                    if ((s ? ue8m0_d(s) : 0.) != scale) return false;
+                    const int q = scale ? __nv_cvt_double_to_fp8(val[i] / scale, __NV_SATFINITE, __NV_E4M3) : 0;
+                    if (std::abs(q - int(got[at])) > 1) return false;
+                } else {
+                    float v;
+                    std::memcpy(&v, got.data() + at * sizeof(float), sizeof(v));
+                    if (double(v) != val[i]) return false;
+                }
+            }
+        }
+    }
+    std::printf("prompt dense %d x %d, %s: identical bytes and CPU samples passed\n", f, k,
+                paired ? "paired" : activate ? "ReLU2" : "plain");
+    return true;
+}
+
 void mxfp4_bench() {
     const int n = 512, rows = 8192, pairs = rows * 10, L = 768, F = 4096;
     const size_t up = (size_t) F * (L / 32) * 17, dn = (size_t) L * (F / 32) * 17, stride = (up + dn + 15) / 16 * 16;
@@ -466,8 +624,14 @@ int main(int argc, char** argv) {
         std::printf("FAIL parity!\n");
         return 1;
     }
-    if (mxfp4_section() != 0) {
+    if (mxfp4_section() != 0 || !resident_down()) {
         std::printf("FAIL MXFP4 weights!\n");
+        return 1;
+    }
+    if (!dense_prompt(18432, 3072, false, false) || !dense_prompt(3072, 1536, false, false) ||
+        !dense_prompt(4096, 3072, false, true) || !dense_prompt(12288, 3072, false, true) ||
+        !dense_prompt(3072, 4096, true, false) || !dense_prompt(3072, 12288, true, false)) {
+        std::printf("FAIL dense prompt parity!\n");
         return 1;
     }
     mxfp4_bench();

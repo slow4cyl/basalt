@@ -32,6 +32,11 @@ from serve.service_finish import ServiceFinish
 DEBUG = False            # --debug: one line per request plus the raw model text
 
 
+class _PassStop(threading.Event):
+    """Optional last usable token, counted from the start of this engine pass."""
+    keep: int | None = None
+
+
 class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn, ServiceFinish, ServiceThink,
               ServiceSleep, ServiceCore):
     def share_model_state(self, primary: Service) -> None:
@@ -134,8 +139,6 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
         emb = getattr(self.embeddings, "path", None)
         # identity token: only a DONE line replaces engine.last, so a request without one records no stale figures
         engine_last0 = getattr(self.engine, "last", None)
-        counted_last = engine_last0                     # the `last` whose windows are in st: a pass without a DONE adds none
-        timed_last = engine_last0                       # the `last` whose decode time is in st
         path = getattr(self.request_ctx, "path", None)   # the API path serving this request
         # parallel requests keep their own status and rate window; otherwise self.status / self.rate
         par = bool(getattr(self.engine, "batch", 0))
@@ -210,7 +213,7 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
                     while True:
                         # answer now stops the engine at its own pace: the tokens it still writes are kept, so the
                         # next pass extends exactly what it holds and reads only the close
-                        soft = threading.Event() if soft_stops else None
+                        soft = _PassStop() if soft_stops else None
                         more = {"stop_soon": soft} if soft is not None else {}
                         # A thinking budget caps the pass itself, so the engine stops on the budget's token and holds
                         # exactly what was kept: the next pass extends its live state instead of reading the overshoot
@@ -389,6 +392,8 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
                                             break
                                         # the pass goes on past the budget: the engine stops at its own pace and the
                                         # tokens it still writes are kept, so the next pass extends what it holds
+                                        if not soft.is_set():
+                                            soft.keep = n - n_pass0 + budget + WRAP_SOFT_MAX - thought
                                         soft.set()
                                         over = True
                                     elif over and thought >= budget + WRAP_SOFT_MAX and not parser.buf and not detok.pending():
@@ -436,13 +441,13 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
                                 self._say_died(e)
                                 if not leaving and not cancel.is_set():
                                     raise
-                        run_last = getattr(self.engine, "last", None)
+                            run_last = getattr(self.engine, "last", None)
+                            self._count_pass(st, run_last, pass_last0, n - n_pass0)
                         rest_of_ctx = is_rest_of_ctx()
                         pass_cap, room_left, pass_hit_cap = pass_effective(
                             self.engine, pass_last0, cap, max_new, n, len(seg),
                             rest_of_ctx=rest_of_ctx, drained=drained,
                         )
-                        counted_last, timed_last = self._count_pass(st, run_last, counted_last, timed_last, n - n_pass0)
                         if isinstance(run_last, dict) and run_last is not engine_last0 and run_last.get("finish") in ("error", "room"):
                             finish = "error"          # the engine ended the request itself
                             if run_last.get("finish") == "room":

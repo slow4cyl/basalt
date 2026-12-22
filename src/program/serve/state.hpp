@@ -1,6 +1,8 @@
 // src/program/serve/state.hpp - the server's state every model shares, and what a model answers.
 #pragma once
 
+#include <cstdio>
+
 #include "../cli/tokens.hpp"
 #include "batch_plan.hpp"
 #include "console_stats.hpp"
@@ -130,6 +132,8 @@ public:
     }
     // the stdin reader thread and split-pipeline worker use this object's state: they end before the object does
     virtual ~Runtime();
+    /// The request header, initial draw and slot windows must share one buffered file.
+    static std::FILE* draft_log();
     int execute();
     Flow dispatch();
     int run_requests();
@@ -185,7 +189,7 @@ public:
     /// sheds parked conversations first, as capture_admit_shedding does, and refuses only if that frees too little.
     bool admit_parking(uint64_t need, uint64_t floor, const char* what, size_t tokens, uint64_t snapshot_bytes,
                        bool shed = false);
-    virtual bool park_current(size_t held, int64_t kept) = 0;
+    virtual bool park_current(basalt::core::ConversationCharge held, int64_t kept) = 0;
     virtual bool copy_from_slot(int b, const ConvCheckpoint* at, std::string& e) = 0;
     /// Waits for the checkpoint save still on its way to the host, if any; a save that failed drops its checkpoint.  Every
     /// reader of a checkpoint's bytes (a restore, a copy, a park) calls it first.
@@ -337,7 +341,7 @@ public:
     /// Session `s`'s running state at `to` (the conversation `ids[0..to)`, its pictures `imgs`) into `c`: snapshotted on
     /// the device now, it moves to the host while the work goes on (ckd).
     bool capture_check(basalt::model::ModelSession& s, int64_t to, ConvCheckpoint::Source source, const int32_t* ids,
-                       std::vector<ImgKey> imgs, ConvCheckpoint& c);
+                       std::vector<ImgKey> imgs, ConvCheckpoint& c, const basalt::core::RunningState* ready = nullptr);
     /// The session's running state was refused (a model that keeps no checkpoint, or none at that position) by the last
     /// capture_check or conversation capture: the caller goes on without that checkpoint or parked copy instead of
     /// failing the request, and the conversation is read again when it returns.

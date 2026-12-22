@@ -2,15 +2,33 @@
 #pragma once
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <deque>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace basalt::program::serve {
+
+/// A soft budget stop can arrive after dispatch while the next copy is being verified.
+/// Consume only the leading command and only when the requested prefix ends inside
+/// this window. Every other command retains its ordinary between-round handling.
+inline int bounded_stop_rows(std::deque<std::string>& lines, int64_t produced, int rows) {
+    if (lines.empty() || produced < 0 || rows < 2) return rows;
+    constexpr std::string_view prefix = "BSTOP 0 keep=";
+    const std::string_view cmd(lines.front());
+    if (cmd.size() <= prefix.size() || cmd.substr(0, prefix.size()) != prefix) return rows;
+    int64_t keep{};
+    const char* const end = cmd.data() + cmd.size();
+    const auto n = std::from_chars(cmd.data() + prefix.size(), end, keep);
+    if (n.ec != std::errc{} || n.ptr != end || keep <= produced || keep - produced >= rows) return rows;
+    lines.pop_front();
+    return (int) (keep - produced);
+}
 
 /// A prompt may release control without consuming the serving loop's other commands.
 inline bool prompt_yield_queue(std::deque<std::string>& lines, int slot) {

@@ -422,6 +422,7 @@ bool Runtime::touch_check(int64_t to, ConvCheckpoint::Source source) {
         if ((int64_t) c.ids.size() == to) {   // a turn end or the root outranks a stride that landed on it
             c.used = ++check_clock;
             if (source > c.source) c.source = source;
+            if (source != ConvCheckpoint::kPeriodic) c.live_pass = false;
             return true;
         }
     return false;
@@ -445,17 +446,20 @@ void Runtime::keep_check(ConvCheckpoint&& c) {
 }
 
 bool Runtime::capture_check(basalt::model::ModelSession& s, int64_t to, ConvCheckpoint::Source source, const int32_t* ids,
-                            std::vector<ImgKey> imgs, ConvCheckpoint& c) {
+                            std::vector<ImgKey> imgs, ConvCheckpoint& c, const basalt::core::RunningState* ready) {
     c.source = source;
     c.ids.assign(ids, ids + to);
     c.imgs = std::move(imgs);
-    basalt::core::RunningState rs;
+    basalt::core::RunningState current;
     state_refused = false;
-    if (const basalt::model::Result r = s.running_state(to, true, rs); !r.ok()) {
-        err = r.message;
-        state_refused = true;
-        return false;
+    if (!ready) {
+        if (const basalt::model::Result r = s.running_state(to, true, current); !r.ok()) {
+            err = r.message;
+            state_refused = true;
+            return false;
+        }
     }
+    const auto& rs = ready ? *ready : current;
     c.state_a.resize(rs.bytes());
     std::memcpy(c.state_a.data(), rs.head.data(), rs.head.size());
     // each card's part on its own device

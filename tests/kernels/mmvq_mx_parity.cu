@@ -163,6 +163,57 @@ double cold_us(F&& call, cudaStream_t s, int reps = 15) {
     return t[t.size() / 2];
 }
 
+__global__ void reference_relu(float* y) {
+    const int i = int(blockIdx.x) * 256 + int(threadIdx.x);
+    const float u = fmaxf(16.f * tanhf(y[i] / 16.f), 0.f);
+    y[i] = u * u;
+}
+
+// The full output code, including its half-precision sum and scale, must match the separate operations.
+void activation_case(int rows) {
+    using namespace basalt::kernels;
+    constexpr int k = 3072;
+    int dev_id = -1, sms = 0;
+    ck(cudaGetDevice(&dev_id), "device");
+    ck(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev_id), "SM count");
+    if (sms != 170) return;
+    std::mt19937 rng(46 + rows);
+    std::vector<float> x(k * 4);
+    for (int i = 0; i < k * 3; ++i) x[i] = float(int(rng() % 4097) - 2048) / (i < k ? 32.f : 1024.f);
+    auto* w = dev(make_matrix(46, rows, k, 28).bytes);
+    float* input = dev(x);
+    uint8_t *q, *actual, *ref;
+    float* y;
+    const size_t size = native_q8_1_bytes(rows, 4) + 128;
+    ck(cudaMalloc(&q, native_q8_1_bytes(k, 4)), "input code");
+    ck(cudaMalloc(&actual, size), "activation code");
+    ck(cudaMalloc(&ref, size), "reference code");
+    ck(cudaMalloc(&y, sizeof(float) * rows * 4), "activation");
+    cudaStream_t s;
+    ck(cudaStreamCreate(&s), "stream");
+    native_quantize_q8_1(input, q, k, 4, s);
+    check(!native_mxfp8_relu_q8_1(w, q, q, rows, 2, 16.f, s) &&
+          !native_mxfp8_relu_q8_1(w, q, actual, rows, 5, 16.f, s), "activation fallback and alias guards");
+    for (int cols = 1; cols <= 4; ++cols) {
+        ck(cudaMemsetAsync(actual, 0x9a, size, s), "activation guard");
+        ck(cudaMemsetAsync(ref, 0x9a, size, s), "reference guard");
+        native_mxfp8_mmvq(w, q, y, k, rows, cols, s);
+        reference_relu<<<rows * cols / 256, 256, 0, s>>>(y);
+        native_quantize_q8_1(y, ref, rows, cols, s);
+        const bool launched = native_mxfp8_relu_q8_1(w, q, actual, rows, cols, 16.f, s);
+        ck(cudaStreamSynchronize(s), "activation code");
+        check(launched && host(actual, size) == host(ref, size),
+              "MXFP8 clamped squared ReLU Q8_1 " + std::to_string(rows) + "x" + std::to_string(cols));
+    }
+    cudaStreamDestroy(s);
+    cudaFree(y);
+    cudaFree(ref);
+    cudaFree(actual);
+    cudaFree(q);
+    cudaFree(input);
+    cudaFree(w);
+}
+
 void native_case(const Matrix& m, int max_cols, bool bench) {
     const int n_in = m.cols, n_out = m.rows;
     if (bench) max_cols = std::max(max_cols, 8);
@@ -764,6 +815,9 @@ int main(int argc, char** argv) {
     // DeepSeek-V4.1's projections: q_a [1280 x 5120], kv [512 x 5120], sh_down [5120 x 2304], q_b [32768 x 1280],
     // o_b [5120 x 8192], and multi-wave long-K [6144 x 5120] covering 8/16/32-warp and 8/16-row dispatches.
     edge_scale_case();
+    activation_case(4096);
+    activation_case(12288);
+    native_case(make_matrix(46, 512, 3072, 35), 8, false);  // Mistral index, including the width-four boundary
     native_case(make_matrix(46, 1280, 5120, 1), 40, bench);
     native_case(make_matrix(46, 512, 5120, 2), 17, bench);
     native_case(make_matrix(46, 5120, 2304, 11), 17, bench);     // 16-warp single-wave path with non-multiple-of-16 nb tail

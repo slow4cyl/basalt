@@ -430,6 +430,64 @@ void test_idx_topk_parity(cudaStream_t st) {
 
 // Rows of different depths in one call (each row's chunks used differ), random and with only 40 distinct values (a tie
 // at the boundary of the selection hundreds of keys deep), all against the CPU selection.
+// Exercise both the fast selector and dense recovery in the same 32-row panel.
+// All keys are identical except the scale of stripe 7. It alone owns the
+// highest 2048 keys, more than fit in one stripe. Zero weights instead give
+// a flat tie over the whole prefix. Both have simple exact, ascending IDs.
+void test_panel_recovery(cudaStream_t st) {
+    int device = 0, sms = 0;
+    ck(cudaGetDevice(&device), "panel device");
+    ck(cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, device), "panel SMs");
+    if (sms / 32 != 5) return;
+    constexpr int top = 2048;
+    for (int pass = 0; pass < 3; ++pass) {
+        const int rows = pass == 2 ? 32 : 128;
+        const int ld = pass == 0 ? 524288 : 1048576;
+        const int live = ld / 2 + rows;
+        constexpr uint32_t ones = 0x38383838u;  // four E4M3 +1 values
+        std::vector<uint32_t> panels((live + 127) / 128 * 4224, ones);
+        for (int b = 0; b * 128 < live; ++b)
+            for (int j = 0; j < 128; ++j)
+                panels[b * 4224 + 4096 + j] = b % 16 == 7 ? 0x40000000u : 0x3f800000u;
+        std::vector<float> weights(rows * 4);
+        std::vector<int32_t> positions(rows);
+        for (int r = 0; r < rows; ++r) {
+            positions[r] = live - rows + r;
+            // Include the last row of each panel in the recovery mask.
+            for (int h = 0; h < 4; ++h) weights[r * 4 + h] = (r % 32) % 3 ? 1.f : 0.f;
+        }
+        auto* q = dev(std::vector<uint32_t>(rows * 128, ones));
+        auto* w = dev(weights);
+        auto* p = dev(positions);
+        auto* keys = dev(panels);
+        auto* scores = zeros<float>(size_t(32) * ld);
+        auto* sel = zeros<int32_t>(size_t(rows) * top);
+        auto* scratch = zeros<uint8_t>(idx_topk_scratch_bytes(32, top, ld));
+        const auto run = [&](int n, int end, int stride, void* tmp) {
+            return idx_panel_select(reinterpret_cast<const float*>(q), w, p, keys, n, end, scores,
+                                    stride, sel, tmp, st);
+        };
+        expect(!run(64, live, ld, scratch), "panel count guard");
+        expect(!run(rows, live, ld, nullptr), "panel scratch guard");
+        expect(!run(rows, live, ld, scratch + 4), "panel alignment guard");
+        expect(!run(rows, live, 262144, scratch), "panel bucket guard");
+        expect(!run(rows, live - 32, ld, scratch), "panel first group guard");
+        expect(run(rows, live, ld, scratch), "panel selection");
+        ck(cudaStreamSynchronize(st), "panel recovery");
+        const auto got = host(sel, size_t(rows) * top);
+        bool ok = true;
+        for (int r = 0; r < rows; ++r)
+            for (int i = 0; i < top; ++i) {
+                const int ref = weights[r * 4] ? ((i / 128) * 16 + 7) * 128 + i % 128 : i;
+                ok &= got[r * top + i] == ref;
+            }
+        expect(ok, "panel mixed ties and recovery");
+        std::printf("PANEL rows=%d stride=%d exact=%d\n", rows, ld, int(ok));
+        for (void* buf : {(void*) q, (void*) w, (void*) p, (void*) keys, (void*) scores, (void*) sel, (void*) scratch})
+            cudaFree(buf);
+    }
+}
+
 void test_idx_topk_mixed_depth(cudaStream_t st) {
     constexpr int kRows = 4, kTop = 2048;
     constexpr int64_t kMaxKeys = 500000;
@@ -781,6 +839,7 @@ int main(int argc, char** argv) {
     test_idx_scores_depth(st, do_bench);
     test_idx_topk_parity(st);
     test_idx_topk_mixed_depth(st);
+    test_panel_recovery(st);
     test_attend_and_q8_parity(st);
     if (do_bench) {
         run_microbenches(st);

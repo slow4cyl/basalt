@@ -16,6 +16,8 @@
 #include <string>
 #include <vector>
 
+namespace basalt::model { struct ImageJob; }
+
 namespace basalt::models::mistral5 {
 
 struct Pack;
@@ -34,8 +36,9 @@ ImagePlan plan_image(int w, int h, int image_size);
 /// 0-255 values, then (v / 255 - mean) / std with the CLIP statistics.
 void preprocess(const vision::Image& src, const ImagePlan& p, std::vector<float>& planar);
 
-/// --vision: the encoder's BF16 weights staged in page-locked RAM once; an encode streams them through the card a layer at
-/// a time and takes its work buffers for the picture, then gives them back.
+/// --vision: the encoder's BF16 weights are staged once, pinned in page-locked RAM by default or with --vision-stream
+/// left in the model file and streamed a layer at a time through transient pinned staging; an encode takes its work
+/// buffers for the picture, then gives them back.
 class ImageEncoder {
 public:
     ImageEncoder();
@@ -43,21 +46,27 @@ public:
     ImageEncoder(const ImageEncoder&) = delete;
     ImageEncoder& operator=(const ImageEncoder&) = delete;
 
-    /// Stages the pack's v.* tensors (read from `fd`).
-    bool stage(const Pack& pack, int fd, std::string& err);
+    /// Validates the pack's v.* tensors and records `fd` and their file offsets.  `stream == false` pins all the
+    /// weights in page-locked RAM at stage and reads them from `fd` (the original path); `stream == true` keeps
+    /// only the metadata. The model keeps its descriptor open while the encoder reads the weights from the
+    /// model file during run().
+    bool stage(const Pack& pack, int fd, bool stream, std::string& err);
     bool staged() const { return impl_ != nullptr; }
+    /// The encoder's total weight bytes, in both modes.
     uint64_t weights_bytes() const;
     /// The device bytes an encode of the largest picture takes.
     uint64_t region_bytes() const;
 
+    static constexpr int kMaxGroup = 8;
     /// A picture file's prompt block rows [block_rows][text width]: the [IMG] rows the encoder's, the [IMG_BREAK] and
     /// [IMG_END] rows `brk` and `end` (those tokens' embeddings).
-    bool encode(const uint8_t* data, size_t bytes, const float* brk, const float* end, std::vector<float>& rows, int& n_rows,
-                std::string& err);
+    bool encode_images(model::ImageJob* jobs, int count, const float* brk, const float* end, std::string& err);
     /// The encoder's rows of a planar picture at a plan's size ([rows * cols][text width], cells in raster order).
     bool run(const std::vector<float>& planar, const ImagePlan& p, std::vector<float>& rows, std::string& err);
 
 private:
+    struct Picture;
+    bool run_group(Picture* pics, int count, std::string& err);
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

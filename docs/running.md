@@ -135,6 +135,8 @@ The API's `timings` object and the matching `done`-line values are request-level
 
 When the engine reports decode windows, `timings.decode_windows` counts them and `timings.decode_window_tokens` counts output tokens from those passes. Dividing the latter by the former gives the server log's `dl` before rounding. The counts include prompt-lookup windows and are independent of draft acceptance.
 
+`timings.draft_n` and `timings.draft_n_accepted` count drafts offered and accepted across all engine passes of a reply, including thinking and the answer. The log and request history compute expert hit and transfer rates from pooled counts. An optional counter is available only when every pass that returned a completion record reported it. A reported zero counts. Engine work can differ from the client token total when a pass stops early or the server closes a thinking block.
+
 When the engine reports its net read time, `timings.read_ms` is the prompt read from the engine's RESUME to the read's end, the conversation restore's time left out, summed over the request's engine runs, and `timings.read_per_second` counts the newly read tokens per second of it. An engine that reports no read time leaves both out.
 
 The engine's own `basalt ...` lines go to `~/.cache/basalt/<id>/engine.log`, one folder per model file (`<id>` is 16 hex digits
@@ -430,7 +432,9 @@ layer split (`gpu-mode split`) it lends the main card's slots and the later card
 then go through the split prompt path. Hy4-flash reads images with `dynamic` only: its main-card expert slots go back for the request's pictures and fill again as after a
 prompt. Gemma 4
 reads images with `dynamic` only, from the room it keeps free beside its caches. Mistral 5 Nano reads images with `dynamic` only, from
-the expert copies it lends while a picture is encoded. Muse Glimmer 1.5 30B reads images and video with `dynamic` only: the tower's
+the expert copies it lends while a picture is encoded. For [Mistral 5 Nano](models/mistral5.md#vision), add `--vision-stream`
+to read the encoder weights on each encode and save 3.1 GiB of pinned RAM at startup.
+Muse Glimmer 1.5 30B reads images and video with `dynamic` only: the tower's
 weights stay in page-locked RAM, and a request's pictures take the prompt path's buffers and the room it keeps free beside its caches. Which
 images a request may name: [image sources](configuration/image-sources.md). An image may not sit in a system prompt.
 

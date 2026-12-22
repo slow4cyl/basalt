@@ -156,11 +156,17 @@ protected:
     /// The turn checkpoint at `turn_at` becomes the chain's anchor (ConversationCheckpoint::anchor): this request did
     /// not continue the conversation it found token for token (it resumed from a checkpoint, or read from the start).
     bool turn_anchor{};
+    int64_t edit_at{-1};   // earlier checkpoint, pinned as the shortest prefix
+    int64_t pre_root_at{-1};   // one additional complete chunk before the root
+    int64_t prefix_at{-1};   // optional state inside an otherwise unsplit text read
     int64_t root_at{};
+    bool renew_root{};   // a late edit restores the earlier point and replaces the document root
+    int64_t parked_document{-1};   // a candidate split found before the incoming read displaces another chat
+    int64_t document_at{-1};   // repeated document after the system checkpoint
     int64_t media_at{};
     int64_t media_prefix_at{};
     /// Whether the read stops at `to` with a conversation checkpoint: the root, either edge of the last picture, the turn.
-    bool part_checkpoint(int64_t to) const { return to == turn_at || to == root_at || to == media_at || to == media_prefix_at; }
+    bool part_checkpoint(int64_t to) const { return to == turn_at || to == edit_at || to == pre_root_at || to == root_at || to == document_at || to == media_at || to == media_prefix_at; }
     int64_t at{};
     int64_t fold_p0{};
     /// A batch admission's short prompt part that its slot reads in the batch windows (BSlot::pend): its first position,
