@@ -12,8 +12,8 @@ add_library(model_mistral5 STATIC src/models/mistral5/adapter.cpp src/models/mis
   src/models/mistral5/session_prompt.cpp
   src/models/mistral5/vision.cpp)
 if(NOT BASALT_ARM64)
-  target_sources(model_mistral5 PRIVATE src/models/mistral5/prompt_mixed.cpp)
-  set_source_files_properties(src/models/mistral5/prompt_mixed.cpp PROPERTIES COMPILE_OPTIONS "${_isa_avx512_flags}")
+  target_sources(model_mistral5 PRIVATE src/models/mistral5/prompt_mixed_avx512.cpp)
+  set_source_files_properties(src/models/mistral5/prompt_mixed_avx512.cpp PROPERTIES COMPILE_OPTIONS "${_isa_avx512_flags}")
 endif()
 target_include_directories(model_mistral5 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src
   PRIVATE ${_gpu_include_directories} ${CMAKE_CURRENT_SOURCE_DIR}/src/program/tokenizer)
