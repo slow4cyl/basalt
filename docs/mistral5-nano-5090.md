@@ -4,11 +4,22 @@ This is a source preview for running one request at a time with MXFP4 experts sp
 It includes adaptive speculation, lookup verification up to 32 positions, prompt reuse, sparse attention kernels
 and CPU expert scheduling. The usual four positions include the anchor. The engine checks each draft.
 
-The [installed source snapshot](https://github.com/slow4cyl/basalt/commit/1e4b259972c3f90d2b09aabfad3ea1b62eed6106)
-uses [this Basalt revision](https://github.com/jesdga95/basalt/commit/a6fe1b60616c838cd158c242befae42fd6df29f6).
-The preview also checks more CPU features before AVX-512 dispatch and includes the optional build settings from
+The [updated engine](https://github.com/slow4cyl/basalt/commit/1dbff089001eaae5c4e8839ccb7d1688f729ab6f)
+keeps the [original Basalt base](https://github.com/jesdga95/basalt/commit/a6fe1b60616c838cd158c242befae42fd6df29f6),
+the preview's AVX-512 dispatch checks and the optional build settings from
 [PR 3861](https://github.com/jesdga95/basalt/pull/3861).
 [PR 3678](https://github.com/jesdga95/basalt/pull/3678) tracks a separate port onto newer upstream code.
+
+## Changes in v0.1.1
+
+- Short text requests can process the final token with the prompt. Decode checks that the saved row still
+  matches the token and position before using it. Sampling stays in decode.
+- A first message of 2,048–4,095 tokens can keep a checkpoint at token 1,024 for later edits.
+  This needs at least six prompt cache entries and enough free space. The server checks the full prefix before reuse.
+- During prompt processing, the GPU scores each attention panel in two groups. The CPU reuses vector loads
+  across four output rows and adjusts its share of small expert groups as it measures worker time.
+- For one to four verification rows in the 32K, 64K and 128K attention buckets, the GPU collects the best
+  keys using a shared cutoff. The existing selector handles other sizes and the fallback cases.
 
 ## Build and try it
 
@@ -39,6 +50,9 @@ If GPU memory is tight, start with a smaller context.
 
 For the API server, enable `-DBASALT_PYTHON_ENV=ON` and build the default target with `cmake --build build -j4`
 to prepare the Python environment and helpers. See [building](building.md) and [running](running.md).
+To exercise the prompt changes, send a short text request, then open and edit a document in the same running
+server. The local checks used one slot with `--prompt-cache 9 --prompt-cache-root 256 --checkpoint-pool-mib 304`.
+The benchmark above runs fresh requests and does not measure reuse between edits.
 
 ## Optional Zen 5 build
 
@@ -73,6 +87,9 @@ require [local training](building.md). No compiler profiles or model weights are
   Historical performance and precision tables in the general Basalt guides describe upstream runs.
 
 ## Credits
+
+Thanks to [Pascal Börner](https://github.com/jesdga95/basalt/pull/4095) for the cutoff selection algorithm
+adapted here for narrow verification windows.
 
 Based on [Basalt](https://github.com/jesdga95/basalt) by jesdga95 and contributors. Thanks to
 [7catdev](https://github.com/jesdga95/basalt/pull/3827) for the kernel work, including paired projections
