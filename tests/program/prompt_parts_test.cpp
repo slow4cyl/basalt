@@ -28,6 +28,17 @@ void turn(std::vector<int64_t>& ids, int64_t role, int len) {
 
 int run_prompt_parts_test() {
     {
+        using basalt::program::serve::note_edit_point;
+        check(note_edit_point(2048, 1536, 1, 6) == 1024 && note_edit_point(4095, 4094, 4, 9) == 1024,
+              "a short document can keep an early checkpoint alongside the question boundary");
+        check(note_edit_point(2047, 1600, 0, 9) < 0 && note_edit_point(4096, 3500, 0, 9) < 0,
+              "leave shorter prompts and longer documents unchanged");
+        check(note_edit_point(2048, 1535, 0, 9) < 0 && note_edit_point(2048, 2048, 0, 9) < 0,
+              "the question boundary must leave enough document text on both sides of the checkpoint");
+        check(note_edit_point(2048, 1600, 0, 5) < 0 && note_edit_point(2048, 1600, 5, 9) < 0,
+              "skip the early checkpoint when the cache is small or busy");
+    }
+    {
         using basalt::program::serve::document_prefix;
         std::vector<int32_t> ids(50000, kText);
         const auto bytes = [](int32_t t) -> std::string_view { return t == 28 ? "data\n" : t == 27 ? "\nabc" : "x"; };
