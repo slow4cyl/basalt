@@ -482,6 +482,18 @@ Flow SessionRequest::read_to(int64_t to) {
         if (image && at < to && can_yield && n - 1 - at > kWindowReadMax && yield_requested()) return park_prompt(0);
     }
     mark_first_phase(FirstTokenTiming::Other);
+    // One optional checkpoint for a late correction to a long tool result.
+    // Use only the session's retained ring positions, without splitting the
+    // prompt or taking a normal turn slot. Periodic entries leave first.
+    if (ck_to > 0 && ck_to == turn_at && ck_to != root_at && at == to && runtime_.o.batch == 1 &&
+        runtime_.o.kv_host_vmm && runtime_.o.prompt_cache > 0 && runtime_.check_pool > (size_t) runtime_.o.prompt_cache &&
+        !runtime_.o.reproducible && !geni && !ppl && req_score < 0 && runtime_.req_imgs.empty() && runtime_.live_imgs.empty()) {
+        const int64_t earlier = late_edit_checkpoint(read_from, at, ck_to, rt_.session().checkpoint_lag_rows());
+        if (earlier > root_at && earlier > 0 && !rt_.checkpoint_at(earlier, ConvCheckpoint::kPeriodic, ids)) {
+            std::printf("ERR saving a conversation checkpoint failed: %s\n", runtime_.err.c_str());
+            return Flow::error;
+        }
+    }
     if (ck_to >= 0 &&
         !rt_.checkpoint_at(ck_to, ck_to == root_at ? ConvCheckpoint::kRoot
                                   : stride_checkpoint(ck_to) ? ConvCheckpoint::kPeriodic : ConvCheckpoint::kTurnEnd, ids)) {

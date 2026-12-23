@@ -36,10 +36,33 @@ const Kernel& bf16(int nt) {
     return nt > 4 ? k8 : nt > 2 ? k4 : nt > 1 ? k2 : k1;
 }
 
+template <int M> const Kernel& column_kernel(int nt) {
+    constexpr int Q = (int) Format::Q8, R = RS / M;
+    // Double the output tile for solo windows. One code map and four scale loads per matrix.
+    static const Kernel k1 = make_kernel<Q, 2 * R, M, CH, ST, 1, MW, 1, true, true>(),
+                        k2 = make_kernel<Q, 2 * R, M, CH, ST, 2, MW, 1, true, true>(),
+                        k4 = make_kernel<Q, R, M, CH, ST, 2, MW, 2, false, true>(),
+                        k8 = make_kernel<Q, R, M, CH, ST, 2, MW, 4, false, true>();
+    return nt > 4 ? k8 : nt > 2 ? k4 : nt > 1 ? k2 : k1;
+}
+
+const Kernel& q8_columns(int nt, bool pair) {
+    return pair ? column_kernel<2>(nt) : column_kernel<1>(nt);
+}
+
 const Kernel& q8(int nt) {
     constexpr int Q = (int) Format::Q8;
     static const Kernel k1 = make_kernel<Q, RS, 1, CH, ST, 1, MW>(), k2 = make_kernel<Q, RS, 1, CH, ST, 2, MW>(),
                         k4 = make_kernel<Q, RS, 1, CH, ST, 2, MW, 2>(), k8 = make_kernel<Q, RS, 1, CH, ST, 2, MW, 4>();
+    return nt > 4 ? k8 : nt > 2 ? k4 : nt > 1 ? k2 : k1;
+}
+
+// a SwiGLU pair of Q8 matrices: 32 rows of each a block (two warps a matrix), the epilogue the NVFP4 pair's (window_gemm.cuh);
+// the slices come from the call's shapes alone, so a column's sums are the same at every nt
+const Kernel& q8_swiglu(int nt) {
+    constexpr int Q = (int) Format::Q8, RSG = 32;
+    static const Kernel k1 = make_kernel<Q, RSG, 2, CH, ST, 1, MW>(), k2 = make_kernel<Q, RSG, 2, CH, ST, 2, MW>(),
+                        k4 = make_kernel<Q, RSG, 2, CH, ST, 2, MW, 2>(), k8 = make_kernel<Q, RSG, 2, CH, ST, 2, MW, 4>();
     return nt > 4 ? k8 : nt > 2 ? k4 : nt > 1 ? k2 : k1;
 }
 

@@ -78,15 +78,22 @@ __device__ __forceinline__ void warm_keys(const Prep& p, int rows) {
     const int64_t len = kv_cell_bytes(p.kv_type, p.sh.n_kv, kHeadDim);
     const int64_t codes = p.kv_type == KvType::N4 ? len : (int64_t) p.sh.n_kv * kHeadDim * (p.kv_type == KvType::F16 ? 2 : 1);
     const int64_t ks = c.cs ? c.cs : codes, vs = c.vcs ? c.vcs : codes;
-    const int L = (int) ((len + 127) / 128) + 1;   // a cell's lines, one more for a cell across a line
-    const int64_t n = (pos - lo) * 2 * L;
-    for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (int64_t) gridDim.x * blockDim.x) {
-        const int64_t key = lo + i / (2 * L);
-        const int kind = (int) (i / L) & 1, j = (int) (i % L);
-        const int64_t cell = key % c.cap;
-        const int64_t off = (int64_t) j * 128 < len ? (int64_t) j * 128 : len - 1;
-        const uint8_t* a = static_cast<const uint8_t*>(kind ? c.v : c.k) + cell * (kind ? vs : ks) + off;
-        asm volatile("prefetch.global.L2 [%0];" ::"l"(a));
+    // A key and its value share the cell index. Walk the ring once from lo.
+    const int64_t first = lo % c.cap;
+    const int64_t count = min(pos - lo, c.cap);
+    for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < count; i += (int64_t) gridDim.x * blockDim.x) {
+        int64_t cell = first + i;
+        if (cell >= c.cap) cell -= c.cap;
+        const auto* k = static_cast<const uint8_t*>(c.k) + cell * ks;
+        const auto* v = static_cast<const uint8_t*>(c.v) + cell * vs;
+        for (int64_t off = 0; off < len; off += 128) {
+            asm volatile("prefetch.global.L2 [%0];" ::"l"(k + off));
+            asm volatile("prefetch.global.L2 [%0];" ::"l"(v + off));
+        }
+        // The final byte can straddle one additional line for an unaligned cell.
+        const int tail = (int) ((len - 1) & 127);
+        if (((uintptr_t) k & 127) + tail >= 128) asm volatile("prefetch.global.L2 [%0];" ::"l"(k + len - 1));
+        if (((uintptr_t) v & 127) + tail >= 128) asm volatile("prefetch.global.L2 [%0];" ::"l"(v + len - 1));
     }
 }
 
@@ -99,8 +106,6 @@ __global__ void __launch_bounds__(128) prep_kernel(Prep p, int rows) {
     const LayerShape& sh = p.sh;
     if (item >= sh.n_head + 2 * sh.n_kv || r >= rows) return;
     const int pos = p.pos[r];
-    const SegKv& c = seg_kv(p.kv, r);
-    const int64_t cell = tree_cell(p.tree ? p.tree + (size_t) r * kTreeSlots : nullptr, pos) % c.cap;
     float x[D];
     const float* src;
     int kind;   // 0 q, 1 k, 2 v
@@ -129,6 +134,9 @@ __global__ void __launch_bounds__(128) prep_kernel(Prep p, int rows) {
         *reinterpret_cast<float4*>(o) = make_float4(x[0], x[1], x[2], x[3]);
         return;
     }
+    const SegKv& c = seg_kv(p.kv, r);
+    const int64_t key = tree_cell(p.tree ? p.tree + (size_t) r * kTreeSlots : nullptr, pos);
+    const int64_t cell = key < c.cap ? key : key % c.cap;
     const int64_t cs = kind == 2 ? c.vcs : c.cs;
     uint8_t* base = static_cast<uint8_t*>(kind == 2 ? c.v : c.k);
     if (p.kv_type == KvType::F16) {
@@ -259,6 +267,64 @@ __global__ void __launch_bounds__(256) tree_compact_kernel(TreeCompact t) {
     }
 }
 
+// Coalesced host NUMA VMM -> VRAM copy of global KV keys and values into device staging so attention reads from VRAM
+// instead of issuing uncached/repeated PCIe loads. Prefix copies `[0..first-1]` before attn_prep; Tail copies
+// `[first..last]` written by attn_prep; Full copies `[0..last]` (or `[0..max_cells-1]` when pos and tree are null).
+__device__ __forceinline__ void stage_host_kv_body(const StageHostKv& s) {
+    int64_t c0 = 0, c1 = 0;
+    if (!s.pos && !s.tree) {
+        c1 = s.max_cells;
+    } else {
+        int64_t first = 0, last = 0;
+        if (s.tree) {
+            first = (int64_t) s.tree[0];
+            last = first + s.rows - 1;
+        } else {
+            first = last = (int64_t) s.pos[0];
+            for (int r = 1; r < s.rows; ++r) {
+                const int64_t p = (int64_t) s.pos[r];
+                if (p < first) first = p;
+                if (p > last) last = p;
+            }
+        }
+        if (s.mode == StageHostMode::Prefix) {
+            c0 = 0;
+            c1 = first < s.max_cells ? first : s.max_cells;
+        } else if (s.mode == StageHostMode::Tail || s.mode == StageHostMode::Refresh) {
+            c0 = s.mode == StageHostMode::Refresh ? (first > kRows ? first - kRows : 0) :
+                 s.from_cell >= 0 ? s.from_cell : (first > 0 ? first : 0);
+            c1 = last + 1 < s.max_cells ? last + 1 : s.max_cells;
+        } else {
+            c0 = 0;
+            c1 = last + 1 < s.max_cells ? last + 1 : s.max_cells;
+        }
+    }
+    if (c1 <= c0) return;
+    const uint4* src = static_cast<const uint4*>(blockIdx.y ? s.v_src : s.k_src);
+    uint4* dst = static_cast<uint4*>(blockIdx.y ? s.v_dst : s.k_dst);
+    const size_t epc = (size_t) (s.cell_bytes / 16);
+    const size_t n4 = (size_t) c1 * epc;
+    const size_t stride = (size_t) gridDim.x * blockDim.x;
+    size_t i = (size_t) c0 * epc + (size_t) blockIdx.x * blockDim.x + threadIdx.x;
+    for (; i + 3 * stride < n4; i += 4 * stride) {
+        const uint4 a0 = __ldg(src + i);
+        const uint4 a1 = __ldg(src + i + stride);
+        const uint4 a2 = __ldg(src + i + 2 * stride);
+        const uint4 a3 = __ldg(src + i + 3 * stride);
+        dst[i] = a0;
+        dst[i + stride] = a1;
+        dst[i + 2 * stride] = a2;
+        dst[i + 3 * stride] = a3;
+    }
+    for (; i < n4; i += stride) dst[i] = __ldg(src + i);
+}
+
+__global__ void __launch_bounds__(256) stage_host_kv_kernel(StageHostKv s) {
+    bk::pdl_wait();
+    bk::pdl_launch_dependents();
+    stage_host_kv_body(s);
+}
+
 void check_shape(const LayerShape& sh) {
     if (sh.hd != kHeadDim || sh.n_kv < 1 || sh.n_head % sh.n_kv || sh.n_head > kMaxHeads || sh.n_head / sh.n_kv > kMaxGroup ||
         sh.rot < 0 || sh.rot > sh.hd / 2)
@@ -297,6 +363,16 @@ void tree_compact(const TreeCompact& t, void* stream) {
         if (t.cell_bytes[l] <= 0 || t.cell_bytes[l] % 4) throw std::invalid_argument("museglimmer tree_compact: unsupported caches");
     tree_compact_kernel<<<dim3((unsigned) t.n, 2), 256, 0, (cudaStream_t) stream>>>(t);
     check("tree_compact");
+}
+
+void stage_host_kv(const StageHostKv& s, void* stream) {
+    if (!s.k_src || !s.v_src || !s.k_dst || !s.v_dst || s.cell_bytes <= 0 || s.cell_bytes % 16 != 0 ||
+        ((s.pos || s.tree) && s.rows <= 0))
+        throw std::invalid_argument("museglimmer stage_host_kv: invalid staging parameters");
+    const unsigned gx = s.sm_blocks > 0 ? (unsigned) s.sm_blocks
+                                        : (s.mode == StageHostMode::Tail ? 32u : s.mode == StageHostMode::Prefix ? 64u : 256u);
+    bk::launch_pdl(stage_host_kv_kernel, dim3(gx, 2), dim3(256), 0, (cudaStream_t) stream, s);
+    check("stage_host_kv");
 }
 
 size_t attn_scratch_floats(int rows, int n_head, int hd) { return (size_t) rows * n_head * kMaxChunks * (hd + 2); }

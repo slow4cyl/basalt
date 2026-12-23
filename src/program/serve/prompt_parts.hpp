@@ -26,6 +26,15 @@ inline bool lag_turn_checkpoint(int64_t to, int64_t turn, int64_t last, int64_t 
     return to == turn && turn > 0 && turn < last && last - turn <= lag;
 }
 
+/// At the completion of a long text read, the model can still save the
+/// state up to lag positions behind. Retain the earliest such point only
+/// when it covers a substantial amount of new input before the turn end.
+inline int64_t late_edit_checkpoint(int64_t from, int64_t at, int64_t turn, int64_t lag) {
+    if (lag <= 0 || from < 0 || turn <= from || at < turn || lag >= at) return -1;
+    const int64_t earlier = at - lag;
+    return earlier < turn && earlier - from >= 8192 ? earlier : -1;
+}
+
 /// Forced rows stop exactly at the turn checkpoint, then go on up to the last prompt token.
 inline int folded_prompt_rows(int64_t pos, int64_t pending, int64_t checkpoint, int width) {
     if (checkpoint > pos) pending = std::min(pending, checkpoint - pos);

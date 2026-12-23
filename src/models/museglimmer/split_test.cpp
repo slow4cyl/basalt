@@ -84,6 +84,8 @@ int main() {
     const basalt::model::SplitSpec s = split_spec_of(p, 4096, KvType::F16, c, 3000, 200, kSplitMargin);
     check(s.layer.size() == 4 && s.layer[0] == 1500 + 2 * cell * 2208, "a window layer: its tensors and its ring (128 + 2048, whole 96s)");
     check(s.layer[3] == 1500 + 2 * cell * 4096, "a global layer: its tensors and its cells at the context");
+    const basalt::model::SplitSpec sh = split_spec_of(p, 4096, KvType::F16, c, 3000, 200, kSplitMargin, /*kv_host_vmm=*/true);
+    check(sh.layer[0] == s.layer[0] && sh.layer[3] == 1500, "host-VMM split excludes global KV from VRAM layer bytes while keeping SWA rings");
     check(s.fixed.size() == 2 && s.fixed[0] == 3200 && s.fixed[1] == 200, "the main card's fixed part and each card's own");
     check(s.room[0] == 100000 && s.room[1] == 50000, "rooms past the reserve and the margin");
     CardCut cut;
@@ -94,6 +96,14 @@ int main() {
     CardCut one;
     one.n_layers = 4;
     check(!one.split() && one.card_of(3) == 0 && one.end(0) == 4, "one card runs every layer");
+
+    {
+        Geometry text{};
+        text.window = 128;
+        check(prompt_chunk(text) == 2048 && ring_cells(text) == 2208, "native prompt grid and ring");
+        text.q8 = true;
+        check(prompt_chunk(text) == 1024 && ring_cells(text) == 1152, "Q8 prompt grid and ring");
+    }
 
     // STQ dense split & scratch sizing checks (CPU only).
     {
@@ -140,6 +150,14 @@ int main() {
         // plan_split_memory queries window-GEMM residency, so run this check only when a CUDA device is present.
         int ndev = 0;
         if (cudaGetDeviceCount(&ndev) == cudaSuccess && ndev > 0) {
+            const auto staging = [&](int sessions, int buffers) {
+                return attach_bytes(ps, 196608, KvType::N4, sessions, false, kRows, true, buffers) -
+                       attach_bytes(ps, 196608, KvType::N4, sessions, false, kRows, true, 0);
+            };
+            // Each N4 plane takes 27 MiB per window, rounded once per allocation to 2 MiB pages.
+            check(staging(2, 2) == 4 * (54ull << 20), "each ping-pong buffer holds both 192K windows");
+            check(staging(1, 2) == 4 * (28ull << 20), "a single session needs one window per buffer");
+            check(staging(2, 1) == 2 * (28ull << 20), "the low-memory path keeps its one-window footprint");
             basalt::model::MemoryAsk ask;
             ask.req.gpus = c;
             ask.req.draft = false;

@@ -656,7 +656,29 @@ def _tool_list(value, wrapper: str | None) -> list[dict]:
     return tools
 
 
-def _order_chat_tool_results(messages: list[dict]) -> None:
+def name_tool_results(prev: dict, replies: list[dict]) -> None:
+    """Resolve results that came back alone before the template loses the call IDs.
+
+    Some templates label each result by function name. Partial responses can
+    arrive out of order, so only infer by position for histories without IDs.
+    """
+    calls = prev.get("tool_calls") if prev.get("role") == "assistant" else None
+    if not calls:
+        return
+    names = {}
+    for call in calls:
+        cid = call.get("_call_id")
+        if isinstance(cid, str) and cid:
+            names[cid] = call["function"]["name"] if cid not in names else "tool"
+    if not names:
+        return
+    for item in replies:
+        cid = item.get("_call_id")
+        if isinstance(cid, str) and cid:
+            item["name"] = names.get(cid, "tool")
+
+
+def _order_chat_tool_results(messages: list[dict], named_results: bool = False) -> None:
     """Restore a complete, unambiguous run of tool results to its assistant's call order."""
     i = 0
     while i < len(messages):
@@ -668,6 +690,8 @@ def _order_chat_tool_results(messages: list[dict]) -> None:
             j += 1
         prev = messages[i - 1] if i else {}
         calls = [c.get("_call_id") for c in prev.get("tool_calls") or []] if prev.get("role") == "assistant" else []
+        if named_results:
+            name_tool_results(prev, messages[i:j])
         results = [m.get("_call_id") for m in messages[i:j]]
         if len(calls) == len(results) and all(isinstance(cid, str) and cid for cid in calls + results):
             if len(set(calls)) == len(calls) and len(set(results)) == len(results) and set(calls) == set(results):
@@ -694,7 +718,7 @@ def _checked_tool_call(call: dict, label: str = "each tool call") -> dict:
     return {**call, "function": {"name": name, "arguments": args}}
 
 
-def openai_to_messages(req: dict, late_system: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
+def openai_to_messages(req: dict, late_system: bool = False, *, named_results: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
     """OpenAI Chat Completions -> (template messages, template tools, template kwargs). `late_system`: the template takes
     a system turn after the first message (place_late_system)."""
     messages = []
@@ -732,7 +756,7 @@ def openai_to_messages(req: dict, late_system: bool = False) -> tuple[list[dict]
                     "each tool call"))
             out["tool_calls"] = calls
         messages.append(out)
-    _order_chat_tool_results(messages)
+    _order_chat_tool_results(messages, named_results)
     functions = [t.get("function", t) if t.get("type") == "function" else t
                  for t in _tool_list(req.get("tools"), "function")]
     tools = stable_tool_order(functions, lambda t: t["name"]) or None
@@ -833,7 +857,7 @@ class ToolsWithDeferred(list):
 
 
 def anthropic_to_messages(req: dict, think_unasked: bool = True,
-                          late_system: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
+                          late_system: bool = False, *, named_results: bool = False) -> tuple[list[dict], list[dict] | None, dict]:
     """Anthropic Messages -> (template messages, tools, kwargs). `think_unasked`: a request that asks nothing about
     thinking gets the template default; False renders it without thinking. `late_system`: as in openai_to_messages."""
     eager, deferred = [], []
@@ -902,5 +926,5 @@ def anthropic_to_messages(req: dict, think_unasked: bool = True,
     elif thinking is None and not (req.get("reasoning_budget_tokens") or req.get("thinking_budget_tokens")) and not think_unasked:
         # opt-in thinking: short helper calls that ask for none would otherwise spend their tokens thinking
         kwargs["enable_thinking"] = False
-    _order_chat_tool_results(messages)
+    _order_chat_tool_results(messages, named_results)
     return place_late_system(messages, late_system), tools, kwargs

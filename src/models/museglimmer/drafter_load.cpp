@@ -5,6 +5,7 @@
 
 #include "basalt/core/device_copy.hpp"
 #include "basalt/core/loader.hpp"
+#include "basalt/core/mapped_table.hpp"
 #include "basalt/log.hpp"
 #include "basalt/platform/file.hpp"
 
@@ -40,30 +41,40 @@ float* MuseGlimmerModel::f32_of_bf16(const std::string& name, int64_t n, std::st
 }
 
 const uint16_t* MuseGlimmerModel::bf16_as_stored(const std::string& name, int64_t rows, int64_t cols, core::LoadPlan& reads, int file,
-                                                 std::string& err) {
+                                                 std::string& err, void** mapped) {
     const TensorRef* t = pack_.find(name);
     if (!t || t->type != kTypeBF16 || t->bytes != (uint64_t) rows * cols * 2 || t->shape.size() != 2 || (int64_t) t->shape[0] != cols ||
         (int64_t) t->shape[1] != rows) {
         err = name + (t ? " is not BF16 [" + std::to_string(rows) + "][" + std::to_string(cols) + "]" : " is missing");
         return nullptr;
     }
-    void* p = device_buf(t->bytes);
-    if (!p) {
-        err = "out of device memory loading " + name;
-        return nullptr;
-    }
     core::LoadItem it;
     it.file = file;
     it.off = t->offset;
     it.bytes = t->bytes;
-    it.dev = p;
-    it.device = device_;
+    void* p = nullptr;
+    if (mapped) {
+        core::MappedTable table;
+        if (!core::alloc_mapped_or_vram(t->bytes, it, "basalt museglimmer", name.c_str(),
+                                        [&](uint64_t b) { return device_buf(b); }, table, err)) return nullptr;
+        p = table.dev;
+        *mapped = table.host;
+        if (table.host) selector_bytes_ += t->bytes;
+    } else {
+        p = device_buf(t->bytes);
+        if (!p) {
+            err = "out of device memory loading " + name;
+            return nullptr;
+        }
+        it.dev = p;
+        it.device = device_;
+    }
     reads.add(it);
-    weight_bytes_ += t->bytes;
+    if (!mapped || !*mapped) weight_bytes_ += t->bytes;
     return static_cast<const uint16_t*>(p);
 }
 
-bool MuseGlimmerModel::load_drafter(core::LoadPlan& reads, int file, std::string& err) {
+bool MuseGlimmerModel::load_drafter(core::LoadPlan& reads, int file, std::string& err, bool map_tables) {
     const Geometry& g = pack_.geo;
     const DraftGeometry& d = g.draft;
     auto w = std::make_unique<DraftWeights>();
@@ -74,8 +85,8 @@ bool MuseGlimmerModel::load_drafter(core::LoadPlan& reads, int file, std::string
         if (!mat("dflash.fc." + std::to_string(j), E, E, reads, file, w->fc[j], err)) return false;
     if (!(w->hidden_norm = f32_of_bf16("dflash.hidden_norm.weight", E, err)) || !(w->norm = f32_of_bf16("dflash.norm.weight", E, err)) ||
         !(w->sel_h = bf16_as_stored("dflash.selector.hidden.weight", d.rank, E, reads, file, err)) ||
-        !(w->pred = bf16_as_stored("dflash.selector.pred", g.n_vocab, d.rank, reads, file, err)) ||
-        !(w->succ = bf16_as_stored("dflash.selector.succ", g.n_vocab, d.rank, reads, file, err)))
+        !(w->pred = bf16_as_stored("dflash.selector.pred", g.n_vocab, d.rank, reads, file, err, map_tables ? &selector_host_[0] : nullptr)) ||
+        !(w->succ = bf16_as_stored("dflash.selector.succ", g.n_vocab, d.rank, reads, file, err, map_tables ? &selector_host_[1] : nullptr)))
         return false;
     w->layers.assign((size_t) d.layers, DraftLayer{});
     for (int l = 0; l < d.layers; ++l) {
@@ -94,6 +105,8 @@ bool MuseGlimmerModel::load_drafter(core::LoadPlan& reads, int file, std::string
             return false;
     }
     w->bytes = weight_bytes_ - before;
+    if (selector_bytes_)
+        basalt::log::info("basalt museglimmer", "selector tables in mapped RAM: %.1f MiB", (double) selector_bytes_ / (1ull << 20));
     basalt::log::info("basalt museglimmer", "drafter: DFlash 2, %d layers, blocks of %d, %.2f GiB on the card as the release stores it",
                       d.layers, d.block, (double) w->bytes / (double) (1ull << 30));
     draft_ = std::move(w);

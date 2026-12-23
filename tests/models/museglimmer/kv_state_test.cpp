@@ -4,10 +4,12 @@
 // within 12 positions of the context end, fewer than a drafter block, the drafter offers nothing and the last positions
 // still decode. Needs a Muse Glimmer pack (argument or BASALT_MUSEGLIMMER_PACK) and a GPU; exits 77 without either; the
 // drafter's checks need a pack that carries it. The cases follow PierpaoloPernici's community port (its kv_state_test).
+#include "basalt/platform/memory.hpp"
 #include "models/museglimmer/adapter.hpp"
 
 #include "basalt/core/checkpoint_transfer.hpp"
 #include "basalt/core/conversation_cache.hpp"
+#include "basalt/core/vmm.hpp"
 #include "basalt/program/options.hpp"
 
 #include <cuda_runtime.h>
@@ -72,7 +74,7 @@ bool restore(model::ModelSession& s, const std::vector<uint8_t>& bytes, int64_t 
 
 int32_t token_at(int64_t i) { return 1000 + (int32_t) ((i * 7919) % 100000); }
 
-void run(const std::string& pack, const char* kv, bool drafter) {
+void run(const std::string& pack, const char* kv, bool drafter, bool kv_host_vmm = false) {
     const std::unique_ptr<model::ModelAdapter> a = models::museglimmer::make_adapter();
     constexpr int kContext = 8192, kPrompt = 6600;   // past a window layer's ring of 4128 cells: the prompt wraps it
     model::LoadRequest req;
@@ -80,14 +82,22 @@ void run(const std::string& pack, const char* kv, bool drafter) {
     req.max_context = kContext;
     req.sessions = 1;
     req.kv = kv;
+    req.kv_host_vmm = kv_host_vmm;
     req.draft = drafter;
     req.spec = drafter ? 16 : 0;
     model::Started started;
     need(a->start(req, started), "start");
     model::ModelSession& s = *started.sessions.front();
     need(s.prepare(), "prepare");
+    if (kv_host_vmm) {
+        const uint64_t saved = platform::ram_reserve();
+        platform::set_ram_reserve(UINT64_MAX);
+        const auto denied = s.kv_back(kContext);
+        platform::set_ram_reserve(saved);
+        check(!denied.ok(), "global KV respects the host RAM reserve before mapping");
+    }
     need(s.kv_back(kContext), "kv_back");
-    const std::string at_kv = std::string(" (--kv ") + kv + ")";
+    const std::string at_kv = std::string(" (--kv ") + kv + (kv_host_vmm ? " --kv-resident host)" : ")");
     std::vector<int32_t> prompt(kPrompt);
     for (int i = 0; i < kPrompt; ++i) prompt[(size_t) i] = token_at(i);
     model::PrefillRequest p;
@@ -155,7 +165,14 @@ int main(int argc, char** argv) {
     o.model = pack;
     const bool drafter = models::museglimmer::make_adapter()->planned_spec(o) > 0;
     if (!drafter) std::printf("note: %s carries no drafter; its checks are left out\n", pack.c_str());
+    if (argc > 2 && std::string(argv[2]) == "--host-int8") {
+        run(pack, "int8", drafter, true);
+        std::printf("%s\n", g_failures ? "FAILED" : "all ok");
+        return g_failures ? 1 : 0;
+    }
     for (const char* kv : {"int8", "fp16", "nvfp4"}) run(pack, kv, drafter);
+    if (core::vmm::host_granularity() > 0)
+        for (const char* kv : {"fp16", "nvfp4"}) run(pack, kv, drafter, true);
     std::printf("%s\n", g_failures ? "FAILED" : "all ok");
     return g_failures ? 1 : 0;
 }

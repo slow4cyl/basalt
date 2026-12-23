@@ -319,7 +319,14 @@ bool SessionRuntime::park_current(size_t held, int64_t kept) {
                           "is offered to the RAM tier and the writer's queue instead", live.size(),
                           se.empty() ? "the disk tier or RAM would not take the write" : se.c_str());
     }
-    const bool ram_room = !to_disk && conversations->make_room(estimate, held, warm_credit);
+    // The retained buffers count in both the current cache and the capture
+    // peak. If the incremental allocation fits without any eviction, consume
+    // them in place. Keep the full estimate for physical RAM admission.
+    const auto* retained = conversations->peek_reuse(&session());
+    const size_t backing = retained ? retained->bytes() : 0;
+    const bool in_place = !disk.enabled() && !warm_credit && backing && backing <= cell_peak &&
+                          conversations->can_fit(estimate - backing, held);
+    const bool ram_room = !to_disk && (in_place || conversations->make_room(estimate, held, warm_credit));
     release_park_heap();
     if (!to_disk && !ram_room && disk_wants) to_disk = true;
     size_t disk_estimate = estimate + (o.conversation_cache_prefault_mib > 0

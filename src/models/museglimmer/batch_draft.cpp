@@ -58,6 +58,18 @@ model::Result Session::draft_blocks(Session* const* ss, const int32_t* anchors, 
     for (size_t a = 1; a < act.size(); ++a)
         if (cudaStreamSynchronize(ss[act[a].slot]->stream_) != cudaSuccess) return {model::Status::Error, "museglimmer: a session's stream failed"};
     cudaStreamWaitEvent(s, sh.draft_done, 0);
+    const bool solo = tree && ss[0] == this && alone();
+    select_prefix(solo ? pos[0] : -1);
+    const int64_t bucket = solo ? transfer_end(pos[0]) : 0;
+    const bool early = bucket && can_stage(bucket);
+    const unsigned old = early && staged_bucket_ == bucket ? staged_parts_ & kDuringHead : 0;
+    if (early) staged_parts_ = 0;
+    // Keep asynchronous reads from surviving exceptional exits. On
+    // success the event join below is the only dependency we add.
+    struct Pending {
+        cudaStream_t stream = nullptr;
+        ~Pending() { if (stream) cudaStreamSynchronize(stream); }
+    } pending;
     const int per = std::max(1, std::min(sh.R / B, kernels::kWindowSegsMax));
     // The layers need B rows per block, but the head and selector only need the chosen prefixes.
     // Keep them in the context projection's idle BF16 buffer across passes when they fit one window.
@@ -85,6 +97,11 @@ model::Result Session::draft_blocks(Session* const* ss, const int32_t* anchors, 
         {
             bk::PdlScope pdl(true, true);
             embed_tokens(m_, d.tok, R, d.x, s, false);
+            if (early) {
+                pending.stream = sh.kv_copy;
+                if (!start_first(staged_until(bucket, old), staged_until(bucket, old | kWithDraft), false))
+                    return {model::Status::Error, "museglimmer: could not stage the first KV during the draft"};
+            }
             spec::dflash2::Scratch<float> sc;
             sc.x = d.x, sc.xn = d.xn, sc.dyn = d.dyn, sc.bq = d.bq, sc.bk = d.bk, sc.bv = d.bv, sc.bqo = d.bqo;
             sc.battn = d.battn, sc.tmp = d.tmp, sc.bpos = d.bpos;
@@ -125,8 +142,11 @@ model::Result Session::draft_blocks(Session* const* ss, const int32_t* anchors, 
                              d.lp_scratch, s, m_.head().rows);
             if (tree) {
                 // draft_end offers the tree's nodes directly. Only a batch or a split needs the separate path.
+                // The block and its head have finished using tmp. The loader
+                // checked that the compact selector rows fit in this buffer.
+                auto* local = m_.host_selector_bytes() ? reinterpret_cast<uint16_t*>(d.tmp) : nullptr;
                 bk::candidate_tree(d.lp, bk::kLogprobStride, dg.top_k, d.sel, w.pred, w.succ, dg.rank, ds.anchor, depth,
-                                   std::min(B, kTreeNodes), ds.tree, s, ds.tree_scale, ds.tree_scale + kTreeNodes, d.pairs);
+                                   std::min(B, kTreeNodes), ds.tree, s, ds.tree_scale, ds.tree_scale + kTreeNodes, d.pairs, local);
                 cudaMemcpyAsync(ds.tree_h, ds.tree, sizeof(bk::DraftTree), cudaMemcpyDeviceToHost, s);
             } else {
                 bk::candidate_path(d.lp, bk::kLogprobStride, dg.top_k, d.sel + (size_t) row * dg.rank, w.pred, w.succ, dg.rank,
@@ -138,11 +158,18 @@ model::Result Session::draft_blocks(Session* const* ss, const int32_t* anchors, 
             ds.tree_ready = tree;
         }
     }
+    if (early && !finish_first())
+        return {model::Status::Error, "museglimmer: could not join the first KV transfer"};
+    pending.stream = nullptr;
     cudaEventRecord(sh.draft_done, s);
     // each session's draft_end syncs its own stream: it waits for the passes
     for (size_t a = 1; a < act.size(); ++a) cudaStreamWaitEvent(ss[act[a].slot]->stream_, sh.draft_done, 0);
     std::string err;
     if (!check(err)) return {model::Status::Error, "museglimmer: the drafter: " + err};
+    if (early) {
+        staged_bucket_ = bucket;
+        staged_parts_ = old | kWithDraft;
+    }
     return {};
 }
 

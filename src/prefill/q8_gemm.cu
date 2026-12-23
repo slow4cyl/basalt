@@ -18,6 +18,7 @@
 #include <cstring>
 
 #include "basalt/log.hpp"
+#include "basalt/kernels/bf16_bits.hpp"
 
 namespace basalt::prefill::q8 {
 namespace {
@@ -27,7 +28,7 @@ constexpr int MAX_SEG = 3;
 
 template <int BT, int BR>
 constexpr int smem_bytes() {
-    return ST * BT * BK + ST * BR * BK + ST * 4 * BT * (int) sizeof(float) + ST * 4 * BR * (int) sizeof(__half) + 3 * ST * 8;
+    return ST * BT * BK + ST * BR * BK + ST * 4 * BT * (int) sizeof(float) + ST * 4 * BR * (int) sizeof(__half) + 2 * ST * 8;
 }
 
 void ck(const char* what) {
@@ -43,6 +44,10 @@ struct alignas(64) TmaDesc {
 };
 static_assert(sizeof(TmaDesc) == sizeof(CUtensorMap), "a descriptor argument is the descriptor size");
 static_assert(alignof(CUtensorMap) >= 64, "CUtensorMap lost its alignas: the build needs /Zc:__cplusplus");
+
+struct ScaleMaps {
+    TmaDesc act, weight[MAX_SEG];
+};
 
 struct Seg {
     const __half* w_scale;
@@ -90,12 +95,6 @@ __device__ __forceinline__ void mb_arrive(unsigned long long* b) {
 __device__ __forceinline__ void mb_expect(unsigned long long* b, unsigned bytes) {
     asm volatile("mbarrier.arrive.expect_tx.shared::cta.b64 _, [%0], %1;" ::"r"(su(b)), "r"(bytes) : "memory");
 }
-__device__ __forceinline__ void cp_mb_arrive(unsigned long long* b) {
-    asm volatile("cp.async.mbarrier.arrive.noinc.shared::cta.b64 [%0];" ::"r"(su(b)) : "memory");
-}
-__device__ __forceinline__ void cp16(void* dst, const void* src) {
-    asm volatile("cp.async.ca.shared.global [%0], [%1], 16;" ::"r"(su(dst)), "l"(src) : "memory");
-}
 __device__ __forceinline__ void tma2d(void* dst, const TmaDesc* m, int k, int r, unsigned long long* b) {
     asm volatile("cp.async.bulk.tensor.2d.shared::cta.global.tile.mbarrier::complete_tx::bytes [%0], [%1, {%2, %3}], [%4];"
                  ::"r"(su(dst)), "l"(m), "r"(k), "r"(r), "r"(su(b)) : "memory");
@@ -141,7 +140,7 @@ __device__ __forceinline__ void store_tile(const Args& p, const Seg& seg, const 
 }
 
 __global__ __launch_bounds__(160, 2)
-void gemm_64x64_ws_kernel(const __grid_constant__ Args p) {
+void gemm_64x64_ws_kernel(const __grid_constant__ Args p, const __grid_constant__ ScaleMaps scales) {
     constexpr int BT = 64, BR = 64, WT = 2, WR = 2;
     constexpr int WTOK = 32, WROW = 32, MT = 2, MR = 4;
     constexpr int ACT_B = ST * BT * BK, W_B = ST * BR * BK;
@@ -152,14 +151,12 @@ void gemm_64x64_ws_kernel(const __grid_constant__ Args p) {
     float* asc = reinterpret_cast<float*>(wt + W_B);
     __half* wsc = reinterpret_cast<__half*>(asc + ST * 4 * BT);
     unsigned long long* full = reinterpret_cast<unsigned long long*>(wsc + ST * 4 * BR);
-    unsigned long long* full_sc = full + ST;
-    unsigned long long* empty = full_sc + ST;
+    unsigned long long* empty = full + ST;
 
     if (threadIdx.x == 0) {
         for (int s = 0; s < ST; ++s) {
             mb_init(full + s, 1);
-            mb_init(full_sc + s, 32);
-            mb_init(empty + s, WT * WR);
+            mb_init(empty + s, 32 * WT * WR);
         }
         asm volatile("fence.mbarrier_init.release.cluster;" ::: "memory");
     }
@@ -180,33 +177,18 @@ void gemm_64x64_ws_kernel(const __grid_constant__ Args p) {
     const int full_kt = p.k_blocks >> 2;
 
     if (threadIdx.x < 32) {
-        const int lane = (int) threadIdx.x;
-        const int ks_a0 = lane >> 4, off_a0 = (lane & 15) * 4;
-        const int ks_w = lane >> 3, off_w = (lane & 7) * 8;
-        for (int kt = 0; kt < p.k_tiles; ++kt) {
-            const int st = kt & 1;
-            mb_wait(empty + st, 1u ^ ((kt >> 1) & 1u));
-            if (lane == 0) {
-                mb_expect(full + st, (BT + BR) * BK);
+        // The same completion event covers the code panels and every scale
+        // used with them. The maps zero-fill the incomplete final K group.
+        if (threadIdx.x == 0) {
+            for (int kt = 0; kt < p.k_tiles; ++kt) {
+                const int st = kt & 1;
+                mb_wait(empty + st, 1u ^ ((kt >> 1) & 1u));
+                mb_expect(full + st, (BT + BR) * BK + 4 * (BT * sizeof(float) + BR * sizeof(__half)));
                 tma2d(act + st * BT * BK, &p.tm[0], kt * BK, tok0, full + st);
                 tma2d(wt + st * BR * BK, &p.tm[1 + si], kt * BK, row0, full + st);
+                tma2d(asc + st * 4 * BT, &scales.act, tok0 * sizeof(float), kt * 4, full + st);
+                tma2d(wsc + st * 4 * BR, &scales.weight[si], row0 * sizeof(__half), kt * 4, full + st);
             }
-            const int kb = kt * 4;
-            float* ad = asc + st * 4 * BT;
-            __half* wd = wsc + st * 4 * BR;
-            if (kt < full_kt) {
-                cp16(ad + ks_a0 * BT + off_a0, p.a_scale + (int64_t) (kb + ks_a0) * p.a_sc_ld + tok0 + off_a0);
-                cp16(ad + (ks_a0 + 2) * BT + off_a0, p.a_scale + (int64_t) (kb + ks_a0 + 2) * p.a_sc_ld + tok0 + off_a0);
-                cp16(wd + ks_w * BR + off_w, seg.w_scale + (int64_t) (kb + ks_w) * seg.w_sc_ld + row0 + off_w);
-            } else {
-                if (kb + ks_a0 < p.k_blocks)
-                    cp16(ad + ks_a0 * BT + off_a0, p.a_scale + (int64_t) (kb + ks_a0) * p.a_sc_ld + tok0 + off_a0);
-                if (kb + ks_a0 + 2 < p.k_blocks)
-                    cp16(ad + (ks_a0 + 2) * BT + off_a0, p.a_scale + (int64_t) (kb + ks_a0 + 2) * p.a_sc_ld + tok0 + off_a0);
-                if (kb + ks_w < p.k_blocks)
-                    cp16(wd + ks_w * BR + off_w, seg.w_scale + (int64_t) (kb + ks_w) * seg.w_sc_ld + row0 + off_w);
-            }
-            cp_mb_arrive(full_sc + st);
         }
         return;
     }
@@ -226,7 +208,6 @@ void gemm_64x64_ws_kernel(const __grid_constant__ Args p) {
 
     const auto stage = [&]<int NKS>(int st, unsigned ph) {
         mb_wait(full + st, ph);
-        mb_wait(full_sc + st, ph);
         const unsigned char* as = act + st * BT * BK;
         const unsigned char* ws = wt + st * BR * BK;
         const float* a_sc = asc + st * 4 * BT;
@@ -266,8 +247,8 @@ void gemm_64x64_ws_kernel(const __grid_constant__ Args p) {
             }
         }
         asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
-        __syncwarp();
-        if (lane == 0) mb_arrive(empty + st);
+        // Return a credit from every reader before the producer reuses the scale planes.
+        mb_arrive(empty + st);
     };
 
     for (int kt = 0; kt < full_kt; kt += 2) {
@@ -292,7 +273,7 @@ void gemm_64x64_ws_kernel(const __grid_constant__ Args p) {
 // instructions an mma, so a row of mmas waits for the scaling three rows back (Args::zero): the tensor pipe runs while
 // the warp scales the rows before.
 constexpr int PBK = 64, PST = 5, PBT = 128, PBR = 128;
-constexpr int PWT = 2, PWR = 4, P_THREADS = PWT * PWR * 32 + 32;   // 2 x 4 consumer warps and the producer warp
+constexpr int P_THREADS = (8 + 1) * 32;   // eight consumer warps and the producer warp
 constexpr int P_ACT = PBT * PBK, P_WGT = PBR * PBK;
 constexpr int P_STAGE = P_ACT + P_WGT + 2 * (PBT + PBR) * (int) sizeof(float);   // codes, then two blocks' scales
 constexpr int P_SMEM = PST * P_STAGE + 2 * PST * 8;
@@ -319,10 +300,51 @@ __device__ __forceinline__ void mma_s8_m(int (&c)[4], const unsigned (&a)[4], un
 }
 __device__ __forceinline__ float block_sum(int c) { return __int_as_float(c) - __int_as_float(kMmaBias); }
 
+// With paired weights the eight warps are 4 x 2. A warp computes 32
+// tokens by 32 gate and 32 up columns. Four consecutive lanes own a full
+// 32-element quantization block for one token. The rounded BF16 values
+// never leave registers. Use the same operation order as pack_bf16.
+__device__ __forceinline__ void store_swiglu(const Args& p, const float (&acc)[2][8][4], int tok0,
+                                             int row0, int lane) {
+    const int cols = p.seg[0].rows, stride = (p.ntok + 127) & ~127;
+    const unsigned mask = 15u << (lane & ~3);
+    auto* codes = reinterpret_cast<int8_t*>(p.seg[0].dst);
+    auto* scales = reinterpret_cast<float*>(codes + (int64_t) p.ntok * cols);
+#pragma unroll
+    for (int mt = 0; mt < 2; ++mt) {
+#pragma unroll
+        for (int h = 0; h < 2; ++h) {
+            const int tk = tok0 + (lane >> 2) + mt * 16 + h * 8;
+            if (tk >= p.ntok) continue;
+            float m = 0.f, v[4][2];
+#pragma unroll
+            for (int j = 0; j < 4; ++j) {
+#pragma unroll
+                for (int u = 0; u < 2; ++u) {
+                    const float g = acc[mt][j][2 * h + u], y = acc[mt][j + 4][2 * h + u];
+                    v[j][u] = kernels::f32_from_bf16(kernels::bf16_from_f32(g / (1.f + expf(-g)) * y));
+                    m = fmaxf(m, fabsf(v[j][u]));
+                }
+            }
+            m = fmaxf(m, __shfl_xor_sync(mask, m, 2));
+            m = fmaxf(m, __shfl_xor_sync(mask, m, 1));
+            const float d = m * (1.f / 127.f), id = m > 0.f ? 127.f / m : 0.f;
+            store_act_scale<4>(scales + (int64_t) (row0 / 32) * stride, tk, p.ntok, stride, d);
+#pragma unroll
+            for (int j = 0; j < 4; ++j) {
+                auto* pair = reinterpret_cast<char2*>(codes + (int64_t) tk * cols + row0 + j * 8 + 2 * (lane & 3));
+                *pair = make_char2((signed char) __float2int_rn(v[j][0] * id), (signed char) __float2int_rn(v[j][1] * id));
+            }
+        }
+    }
+}
+
 // CTA `cta` of `ncta` over the tiles cta, cta + ncta, ...; P_THREADS threads, `raw` the CTA's P_SMEM bytes of shared
 // memory
+template <bool Swi>
 __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, unsigned char* raw) {
     const int tid = (int) threadIdx.x;
+    constexpr int PWT = Swi ? 4 : 2, PWR = Swi ? 2 : 4;
     constexpr int WTOK = PBT / PWT, WROW = PBR / PWR, MT = WTOK / 16, MR = WROW / 8;
     constexpr int NJ = WTOK / 32, NJJ = WROW / 16;   // a lane's float4s of token scales, of row scales, a block
     static_assert(MT % 2 == 0 && MR % 2 == 0);
@@ -333,7 +355,7 @@ __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, 
     if (tid == 0) {
         for (int s = 0; s < PST; ++s) {
             mb_init(full + s, 1 + 32);   // the producer's expect_tx, then every producer lane once its scales are in
-            mb_init(empty + s, PWT * PWR);
+            mb_init(empty + s, 32 * PWT * PWR);
         }
         asm volatile("fence.mbarrier_init.release.cluster;" ::: "memory");
     }
@@ -349,6 +371,7 @@ __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, 
         const int gsz = G * p.tok_tiles, grp = b / gsz, rem = b - grp * gsz;
         const int rg = (grp + 1) * G <= p.total_tiles ? G : (p.total_tiles - grp * G);
         const int rt = grp * G + rem % rg, tt = rem / rg;
+        if constexpr (Swi) return Tile{0, rt * (PBR / 2), tt * PBT};
         int si = 0;
         for (int i = 1; i < p.nseg; ++i) if (rt >= p.seg[i].tile0) si = i;
         return Tile{si, (rt - p.seg[si].tile0) * PBR, tt * PBT};
@@ -365,8 +388,9 @@ __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, 
             for (int kb = 0; kb < 2; ++kb) {
                 const int64_t k = 2 * s + kb;
                 ra[kb] = *reinterpret_cast<const float4*>(p.a_scale + k * p.a_sc_ld + t.tok0 + 4 * lane);
-                rw[kb] = *reinterpret_cast<const uint2*>(p.seg[t.si].w_scale + k * p.seg[t.si].w_sc_ld + t.row0 +
-                                                         4 * lane);
+                const int si = Swi ? lane / 16 : t.si;
+                rw[kb] = *reinterpret_cast<const uint2*>(p.seg[si].w_scale + k * p.seg[si].w_sc_ld + t.row0 +
+                                                         4 * (Swi ? (lane & 15) : lane));
             }
         };
         int b = cta, s = 0;
@@ -383,6 +407,7 @@ __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, 
                 mb_expect(full + st, P_ACT + P_WGT);
                 tma2d(stage, &p.tm[0], s * PBK, t.tok0, full + st);
                 tma2d(stage + P_ACT, &p.tm[1 + t.si], s * PBK, t.row0, full + st);
+                if constexpr (Swi) tma2d(stage + P_ACT + P_WGT / 2, &p.tm[2], s * PBK, t.row0, full + st);
             }
             // token tk of block kb at float ((((kb * PWT + tk / WTOK) * NJ + tk % WTOK / 32) * 8 + tk % 8) * 4 +
             // tk / 8 % 4): a consumer lane's tokens (g + 16 mt + 8 h) of a block are NJ float4s. Row r at float
@@ -445,15 +470,20 @@ __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, 
                     ldsm4(af[mt][0], af[mt][1], af[mt][2], af[mt][3],
                           su(as + sw64(wtk * WTOK + mt * 16 + a_row, kb * 32 + a_col)));
 #pragma unroll
-                for (int m2 = 0; m2 < MR; m2 += 2)
+                for (int m2 = 0; m2 < MR; m2 += 2) {
+                    const int r = Swi ? wrw * 32 + (m2 / 4) * 64 + (m2 % 4) * 8 : wrw * WROW + m2 * 8;
                     ldsm4(bf[m2][0], bf[m2][1], bf[m2 + 1][0], bf[m2 + 1][1],
-                          su(ws + sw64(wrw * WROW + m2 * 8 + b_row, kb * 32 + b_col)));
+                          su(ws + sw64(r + b_row, kb * 32 + b_col)));
+                }
                 // da[j]: tokens g + 32 j + (0, 8, 16, 24); db[j]: rows 2 q + 16 j + (0, 1, 8, 9)
                 float4 da[NJ], db[NJJ];
 #pragma unroll
                 for (int j = 0; j < NJ; ++j) da[j] = sa4[((kb * PWT + wtk) * NJ + j) * 8 + g];
 #pragma unroll
-                for (int j = 0; j < NJJ; ++j) db[j] = sw4[((kb * PWR + wrw) * NJJ + j) * 4 + q];
+                for (int j = 0; j < NJJ; ++j) {
+                    const int r = Swi ? (kb * 2 + j / 2) * PWR * 2 + wrw * 2 + (j & 1) : (kb * PWR + wrw) * NJJ + j;
+                    db[j] = sw4[r * 4 + q];
+                }
 #pragma unroll
                 for (int mt = 0; mt < MT; ++mt) {
                     const float da0 = (mt & 1) ? da[mt >> 1].z : da[mt >> 1].x;
@@ -462,9 +492,14 @@ __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, 
                     // cannot see), so a warp scales the last rows' sums while the next row's mmas run, rather than
                     // issuing every mma of the step first and then idling the tensor pipe through the scaling
                     unsigned a[4] = {af[mt][0], af[mt][1], af[mt][2], af[mt][3]};
-                    a[0] += __float_as_uint(acc[(mt + MT - 3) % MT][MR - 1][3]) * (unsigned) p.zero;
+                    // The paired warp has two token rows. Carry the dependency from
+                    // the other row, then from gate to up, without changing the input.
+                    a[0] += __float_as_uint(acc[(mt + 1) % MT][MR - 1][3]) * (unsigned) p.zero;
 #pragma unroll
                     for (int mr = 0; mr < MR; ++mr) {
+                        if constexpr (Swi) {
+                            if (mr == 4) a[0] += __float_as_uint(acc[mt][0][0]) * (unsigned) p.zero;
+                        }
                         const float dbx = (mr & 1) ? db[mr >> 1].z : db[mr >> 1].x;
                         const float dby = (mr & 1) ? db[mr >> 1].w : db[mr >> 1].y;
                         int c[4];
@@ -478,25 +513,36 @@ __device__ __forceinline__ void persist_stage(const Args& p, int cta, int ncta, 
             }
             // the stage's reads (generic proxy) are ordered before the producer's async-proxy refill
             asm volatile("fence.proxy.async.shared::cta;" ::: "memory");
-            __syncwarp();
-            if (lane == 0) mb_arrive(empty + st);
+            // Return a credit from every reader before the producer reuses the scale planes.
+            mb_arrive(empty + st);
         }
         // the lane's place in the tile from the thread index read afresh, so no register holds it across the stages
         const int el = (int) sreg_tid() - 32, ew = el >> 5;
         const Tile t = tile_of(b);
-        store_tile(p, p.seg[t.si], acc, t.tok0, t.row0, (ew / PWR) * WTOK + ((el & 31) >> 2),
-                   (ew % PWR) * WROW + 2 * (el & 3));
+        if constexpr (Swi)
+            store_swiglu(p, acc, t.tok0 + (ew / PWR) * WTOK, t.row0 + (ew % PWR) * 32, el & 31);
+        else
+            store_tile(p, p.seg[t.si], acc, t.tok0, t.row0, (ew / PWR) * WTOK + ((el & 31) >> 2),
+                       (ew % PWR) * WROW + 2 * (el & 3));
     }
 }
 
 __global__ __launch_bounds__(P_THREADS, 1)
 void gemm_persist_kernel(const __grid_constant__ Args p) {
     extern __shared__ __align__(1024) unsigned char raw[];
-    persist_stage(p, (int) blockIdx.x, (int) gridDim.x, raw);
+    persist_stage<false>(p, (int) blockIdx.x, (int) gridDim.x, raw);
 }
 
+__global__ __launch_bounds__(P_THREADS, 1)
+void gemm_swiglu_kernel(const __grid_constant__ Args p) {
+    extern __shared__ __align__(1024) unsigned char raw[];
+    persist_stage<true>(p, (int) blockIdx.x, (int) gridDim.x, raw);
+}
+
+template <bool Pad, bool Bf16 = false, bool Swi = false>
 __global__ void quantize_q8_planes_vec4_kernel(const float* __restrict__ x, int64_t rows, int64_t cols, int64_t ld,
-                                               int64_t sc_ld, int8_t* __restrict__ codes, float* __restrict__ scales) {
+                                               int64_t sc_ld, int8_t* __restrict__ codes, float* __restrict__ scales,
+                                               const float* __restrict__ up) {
     const int64_t nb = cols >> 5;
     const int64_t b0 = (((int64_t) blockIdx.x * blockDim.x + threadIdx.x) >> 5) * 4;
     const int lane = (int) (threadIdx.x & 31);
@@ -504,7 +550,17 @@ __global__ void quantize_q8_planes_vec4_kernel(const float* __restrict__ x, int6
     const int64_t b = b0 + sub;
     if (b >= rows * nb) return;
     const int64_t r = b / nb, k = b - r * nb;
-    const float4 v = *reinterpret_cast<const float4*>(x + r * ld + (k << 5) + idx);
+    const int64_t i = r * ld + (k << 5) + idx;
+    float4 v = *reinterpret_cast<const float4*>(x + i);
+    if constexpr (Bf16) {
+        float4 u{};
+        if constexpr (Swi) u = *reinterpret_cast<const float4*>(up + i);
+        const auto rounded = [](float g, float y) {
+            if constexpr (Swi) g = g / (1.0f + expf(-g)) * y;
+            return kernels::f32_from_bf16(kernels::bf16_from_f32(g));
+        };
+        v = {rounded(v.x, u.x), rounded(v.y, u.y), rounded(v.z, u.z), rounded(v.w, u.w)};
+    }
     const unsigned mask = 0xffu << (sub * 8);
     float amax = fmaxf(fmaxf(fabsf(v.x), fabsf(v.y)), fmaxf(fabsf(v.z), fabsf(v.w)));
 #pragma unroll
@@ -513,7 +569,8 @@ __global__ void quantize_q8_planes_vec4_kernel(const float* __restrict__ x, int6
     char4 q{(signed char) __float2int_rn(v.x * id), (signed char) __float2int_rn(v.y * id),
             (signed char) __float2int_rn(v.z * id), (signed char) __float2int_rn(v.w * id)};
     *reinterpret_cast<char4*>(codes + r * cols + (k << 5) + idx) = q;
-    if ((lane & 7) == 0) scales[k * sc_ld + r] = d;
+    if constexpr (Pad) store_act_scale<8>(scales + k * sc_ld, r, rows, sc_ld, d);
+    else if ((lane & 7) == 0) scales[k * sc_ld + r] = d;
 }
 
 __global__ void quantize_q8_planes_scalar_kernel(const float* __restrict__ x, int64_t rows, int64_t cols, int64_t ld,
@@ -529,7 +586,7 @@ __global__ void quantize_q8_planes_scalar_kernel(const float* __restrict__ x, in
     for (int o = 16; o > 0; o >>= 1) amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, o));
     const float d = amax * (1.0f / 127.0f), id = amax > 0.0f ? (127.0f / amax) : 0.0f;
     codes[r * cols + (k << 5) + lane] = (int8_t) __float2int_rn(v * id);
-    if (lane == 0) scales[k * sc_ld + r] = d;
+    store_act_scale<32>(scales + k * sc_ld, r, rows, sc_ld, d);
 }
 
 // quantize_q8_planes_vec4_kernel over 16-bit rows: a warp takes four blocks of 32, a lane four values (8 bytes)
@@ -556,7 +613,7 @@ __global__ void quantize_q8_planes_h4_kernel(const uint16_t* __restrict__ x, boo
     char4 q{(signed char) __float2int_rn(v0 * id), (signed char) __float2int_rn(v1 * id),
             (signed char) __float2int_rn(v2 * id), (signed char) __float2int_rn(v3 * id)};
     *reinterpret_cast<char4*>(codes + r * cols + (k << 5) + idx) = q;
-    if ((lane & 7) == 0) scales[k * sc_ld + r] = d;
+    store_act_scale<8>(scales + k * sc_ld, r, rows, sc_ld, d);
 }
 
 // quantize_q8_planes_scalar_kernel over 16-bit rows (one warp a block of 32)
@@ -575,7 +632,7 @@ __global__ void quantize_q8_planes_h_kernel(const uint16_t* __restrict__ x, bool
     for (int o = 16; o > 0; o >>= 1) amax = fmaxf(amax, __shfl_xor_sync(0xffffffffu, amax, o));
     const float d = amax * (1.0f / 127.0f), id = amax > 0.0f ? (127.0f / amax) : 0.0f;
     codes[r * cols + (k << 5) + lane] = (int8_t) __float2int_rn(v * id);
-    if (lane == 0) scales[k * sc_ld + r] = d;
+    store_act_scale<32>(scales + k * sc_ld, r, rows, sc_ld, d);
 }
 
 // one Q8_0 block a warp: lane l moves code l; lane 0 the scale, into the transposed plane (row r's block k at
@@ -624,13 +681,15 @@ EncodeFn encode_fn() {
     return f;
 }
 
-void tmap(TmaDesc* out, const void* base, int64_t rows, int64_t cols, int box_rows, int box_k) {
+void tmap(TmaDesc* out, const void* base, int64_t rows, int64_t cols, int box_rows, int box_k, int64_t pitch = 0) {
     const EncodeFn f = encode_fn();
     CUtensorMap m{};
-    const cuuint64_t dim[2] = {(cuuint64_t) cols, (cuuint64_t) rows}, str[1] = {(cuuint64_t) cols};
+    const cuuint64_t dim[2] = {(cuuint64_t) cols, (cuuint64_t) rows}, str[1] = {(cuuint64_t) (pitch ? pitch : cols)};
     const cuuint32_t box[2] = {(cuuint32_t) box_k, (cuuint32_t) box_rows}, es[2] = {1, 1};
-    // the swizzle spans the box's K bytes: 64 (the persistent kernel's stages) or 128
-    const CUtensorMapSwizzle swz = box_k == 64 ? CU_TENSOR_MAP_SWIZZLE_64B : CU_TENSOR_MAP_SWIZZLE_128B;
+    // Code panels use a K-wide swizzle. Scale panels have an explicit
+    // byte pitch and are contiguous for direct FP32 and FP16 reads.
+    const CUtensorMapSwizzle swz = pitch ? CU_TENSOR_MAP_SWIZZLE_NONE :
+                                     box_k == 64 ? CU_TENSOR_MAP_SWIZZLE_64B : CU_TENSOR_MAP_SWIZZLE_128B;
     const CUresult rc =
         f ? f(&m, CU_TENSOR_MAP_DATA_TYPE_UINT8, 2, const_cast<void*>(base), dim, str, box, es,
               CU_TENSOR_MAP_INTERLEAVE_NONE, swz, CU_TENSOR_MAP_L2_PROMOTION_L2_256B,
@@ -642,6 +701,16 @@ void tmap(TmaDesc* out, const void* base, int64_t rows, int64_t cols, int box_ro
         std::exit(1);
     }
     std::memcpy(out, &m, sizeof m);
+}
+
+void launch_small(const Args& p, cudaStream_t stream) {
+    ScaleMaps sc{};
+    tmap(&sc.act, p.a_scale, p.k_blocks, (int64_t) p.ntok * 4, 4, 64 * 4, (int64_t) p.a_sc_ld * 4);
+    for (int i = 0; i < p.nseg; ++i) {
+        const auto& s = p.seg[i];
+        tmap(&sc.weight[i], s.w_scale, p.k_blocks, (int64_t) s.rows * 2, 4, 64 * 2, (int64_t) s.w_sc_ld * 2);
+    }
+    gemm_64x64_ws_kernel<<<p.total_tiles * p.tok_tiles, 160, smem_bytes<64, 64>(), stream>>>(p, sc);
 }
 
 // the SMs of the card the kernel runs on, which a persistent grid is sized by (core::plan_sms gives the planning
@@ -696,14 +765,26 @@ void quantize(const float* x, int64_t rows, int64_t cols, int64_t ld, void* act,
     const int64_t nblocks = rows * (cols >> 5);
     if (((uintptr_t) x & 15) == 0 && (ld & 3) == 0 && (((uintptr_t) act) & 3) == 0) {
         const unsigned grid = (unsigned) (((nblocks + 3) / 4 + 7) / 8);
-        quantize_q8_planes_vec4_kernel<<<grid, 256, 0, (cudaStream_t) stream>>>(
-            x, rows, cols, ld, act_scale_ld(rows), static_cast<int8_t*>(act), act_scales(act, rows, cols));
+        const auto kernel = rows == act_scale_ld(rows) ? quantize_q8_planes_vec4_kernel<false>
+                                                       : quantize_q8_planes_vec4_kernel<true>;
+        kernel<<<grid, 256, 0, (cudaStream_t) stream>>>(
+            x, rows, cols, ld, act_scale_ld(rows), static_cast<int8_t*>(act), act_scales(act, rows, cols), nullptr);
     } else {
         const unsigned grid = (unsigned) ((nblocks + 7) / 8);
         quantize_q8_planes_scalar_kernel<<<grid, 256, 0, (cudaStream_t) stream>>>(
             x, rows, cols, ld, act_scale_ld(rows), static_cast<int8_t*>(act), act_scales(act, rows, cols));
     }
     ck("quantize");
+}
+
+bool pack_bf16(const float* x, const float* up, int64_t rows, int64_t cols, void* act, void* stream) {
+    if (rows <= 0 || cols <= 0 || cols % 64 || ((uintptr_t) x | (uintptr_t) up | (uintptr_t) act) & 15) return false;
+    const unsigned grid = (unsigned) ((rows * (cols >> 5) + 31) / 32);
+    const auto kernel = up ? quantize_q8_planes_vec4_kernel<true, true, true> : quantize_q8_planes_vec4_kernel<true, true>;
+    kernel<<<grid, 256, 0, (cudaStream_t) stream>>>(
+        x, rows, cols, cols, act_scale_ld(rows), static_cast<int8_t*>(act), act_scales(act, rows, cols), up);
+    ck("pack_bf16");
+    return true;
 }
 
 void quantize_h(const uint16_t* x, bool bf16, int64_t rows, int64_t cols, int64_t ld, void* act, void* stream) {
@@ -741,8 +822,47 @@ void from_q8_0(const void* blocks, int64_t row0, int64_t rows, int64_t cols, int
     ck("from_q8_0");
 }
 
-void gemm_segmented(const Segment* seg, int nseg, int64_t w_cols, const void* act, int64_t rows, Epilogue epi,
-                    void* stream) {
+bool pack_swiglu(const Segment& gate, const Segment& up, int64_t cols, const void* act, int64_t rows,
+                 void* packed, void* stream) {
+    if (rows <= 960 || rows > 1024 || cols < 512 || cols % 128 || gate.rows != up.rows ||
+        gate.rows <= 0 || gate.rows % PBR || !gate.w || !up.w || !gate.w_scales_t || !up.w_scales_t ||
+        !act || !packed || act == packed ||
+        (((uintptr_t) gate.w | (uintptr_t) up.w | (uintptr_t) gate.w_scales_t | (uintptr_t) up.w_scales_t |
+          (uintptr_t) act | (uintptr_t) packed) & 15)) return false;
+    int dev = 0;
+    if (cudaGetDevice(&dev) != cudaSuccess || dev < 0 || dev >= 64) return false;
+    const int sms = sm_count(dev);
+    const int tiles = (int) (gate.rows / (PBR / 2)), tokens = (int) ((rows + PBT - 1) / PBT);
+    const int grid = tiles * tokens;
+    if (grid < sms || 4 * grid < 3 * ((grid + sms - 1) / sms) * sms) return false;
+    static std::atomic<bool> configured[64];
+    if (!configured[dev].load(std::memory_order_acquire)) {
+        if (cudaFuncSetAttribute(gemm_swiglu_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, P_SMEM) != cudaSuccess)
+            return false;
+        configured[dev].store(true, std::memory_order_release);
+    }
+    Args p{};
+    tmap(&p.tm[0], act, rows, cols, PBT, PBK);
+    tmap(&p.tm[1], gate.w, gate.rows, cols, PBR / 2, PBK);
+    tmap(&p.tm[2], up.w, up.rows, cols, PBR / 2, PBK);
+    p.seg[0] = {reinterpret_cast<const __half*>(gate.w_scales_t), static_cast<float*>(packed), gate.rows,
+                (int) gate.rows, (int) scale_plane_ld(gate.rows), 0};
+    p.seg[1] = {reinterpret_cast<const __half*>(up.w_scales_t), nullptr, up.rows,
+                (int) up.rows, (int) scale_plane_ld(up.rows), 0};
+    p.a_scale = reinterpret_cast<const float*>(static_cast<const uint8_t*>(act) + scale_off(rows, cols));
+    p.nseg = 2;
+    p.ntok = (int) rows;
+    p.tok_tiles = tokens;
+    p.total_tiles = tiles;
+    p.k_blocks = (int) (cols / 32);
+    p.a_sc_ld = (int) act_scale_ld(rows);
+    gemm_swiglu_kernel<<<sms, P_THREADS, P_SMEM, (cudaStream_t) stream>>>(p);
+    ck("gemm swiglu");
+    return true;
+}
+
+static void gemm_impl(const Segment* seg, int nseg, int64_t w_cols, const void* act, int64_t rows, Epilogue epi,
+                      void* stream, bool balance_tail) {
     if (rows <= 0 || nseg < 1) return;
     if (nseg > MAX_SEG || w_cols <= 0 || w_cols % 64 != 0) {
         basalt::log::error("basalt", "prefill q8: %d segments of %lld columns", nseg, (long long) w_cols);
@@ -756,7 +876,7 @@ void gemm_segmented(const Segment* seg, int nseg, int64_t w_cols, const void* ac
         cudaFuncSetAttribute(gemm_persist_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, P_SMEM);
         configured[dev].store(true, std::memory_order_release);
     }
-    int tiles_128 = 0;
+    int tiles_128 = 0, tiles_64 = 0;
     for (int i = 0; i < nseg; ++i) {
         const Segment& s = seg[i];
         if (s.rows <= 0 || s.rows % 2 != 0 || !s.w_scales_t || ((uintptr_t) s.w & 15) != 0 ||
@@ -767,14 +887,20 @@ void gemm_segmented(const Segment* seg, int nseg, int64_t w_cols, const void* ac
             std::exit(1);
         }
         tiles_128 += (int) ((s.rows + 127) / 128);
+        tiles_64 += (int) ((s.rows + 63) / 64);
     }
     const int tok_128 = (int) ((rows + 127) / 128);
     const int sms = sm_count(dev);
-    // the persistent kernel from 1024 tokens and 512 columns, where its 128 x 128 tiles give every SM one and fill the
-    // SMs' rounds to at least three quarters (an SM idle in the last round waits for that round's tiles); the 64 x 64
-    // kernel, two CTAs an SM over four times the tiles, otherwise
+    // Compare the number of waves. The smaller tiles run two blocks per
+    // SM. Avoid padding by an extra 64 tokens on partial prompt reads
+    // unless the persistent blocks cut the number of waves in half.
     const int tiles_p = tok_128 * tiles_128, rounds = (tiles_p + sms - 1) / sms;
-    const bool use_128 = rows >= 1024 && w_cols >= 512 && tiles_p >= sms && 4 * tiles_p >= 3 * rounds * sms;
+    const int tok_64 = (int) ((rows + 63) / 64);
+    const int small_rounds = (tok_64 * tiles_64 + 2 * sms - 1) / (2 * sms);
+    const bool filled = tiles_p >= sms && 4 * tiles_p >= 3 * rounds * sms;
+    const bool partial = rows >= 128 && rows < 1020 && w_cols % 128 == 0 &&
+                         (small_rounds >= 2 * rounds || (tok_64 == 2 * tok_128 && filled));
+    const bool use_128 = w_cols >= 512 && ((rows >= 1020 && filled) || partial);
     const int bt = use_128 ? 128 : 64;
     const int br = use_128 ? 128 : 64;
 
@@ -799,19 +925,50 @@ void gemm_segmented(const Segment* seg, int nseg, int64_t w_cols, const void* ac
     p.a_sc_ld = (int) act_scale_ld(rows);
     p.epi = (int) epi;
     p.zero = 0;
+    // Fill complete rounds with 128x128 tiles. A sparsely occupied last
+    // round can run in a single wave of 64x64 tiles (two CTAs per SM).
+    // Split only on a whole weight tile. Both launches share all K blocks,
+    // the weight scale pitch, activation planes and destination stride.
+    if (balance_tail && use_128 && nseg == 1 && epi == Epilogue::Store && tok_128 == 8 && tok_64 == 16 &&
+        seg[0].rows % PBR == 0 && w_cols % BK == 0 && rounds > 1) {
+        const int main_tiles = (rounds - 1) * sms / tok_128;
+        const int offset = main_tiles * PBR;
+        const int left = (int) seg[0].rows - offset;
+        if (main_tiles > 0 && left > 0 && (left / 64) * tok_64 <= 2 * sms) {
+            p.total_tiles = main_tiles;
+            gemm_persist_kernel<<<std::min(main_tiles * tok_128, sms), P_THREADS, P_SMEM, (cudaStream_t) stream>>>(p);
+            ck("gemm main");
+
+            p.total_tiles = left / 64;
+            p.tok_tiles = tok_64;
+            p.seg[0].w_scale += offset;
+            p.seg[0].dst += offset;
+            p.seg[0].rows = left;
+            tmap(&p.tm[0], act, rows, w_cols, 64, BK);
+            tmap(&p.tm[1], seg[0].w + offset * w_cols, left, w_cols, 64, BK);
+            launch_small(p, (cudaStream_t) stream);
+            ck("gemm tail");
+            return;
+        }
+    }
     const unsigned grid = (unsigned) (p.tok_tiles * p.total_tiles);
     if (use_128) {
         gemm_persist_kernel<<<std::min<unsigned>(grid, (unsigned) sms), P_THREADS, P_SMEM, (cudaStream_t) stream>>>(p);
     } else {
-        gemm_64x64_ws_kernel<<<grid, 160, smem_bytes<64, 64>(), (cudaStream_t) stream>>>(p);
+        launch_small(p, (cudaStream_t) stream);
     }
     ck("gemm");
 }
 
+void gemm_segmented(const Segment* seg, int nseg, int64_t w_cols, const void* act, int64_t rows, Epilogue epi,
+                    void* stream) {
+    gemm_impl(seg, nseg, w_cols, act, rows, epi, stream, false);
+}
+
 void gemm(const int8_t* w, const uint16_t* w_scales_t, int64_t w_rows, int64_t w_cols, const void* act, int64_t rows,
-          float* dst, int64_t ld_dst, Epilogue epi, void* stream) {
+          float* dst, int64_t ld_dst, Epilogue epi, void* stream, bool balance_tail) {
     const Segment s{w, w_rows, w_scales_t, dst, ld_dst};
-    gemm_segmented(&s, 1, w_cols, act, rows, epi, stream);
+    gemm_impl(&s, 1, w_cols, act, rows, epi, stream, balance_tail);
 }
 
 }  // namespace basalt::prefill::q8

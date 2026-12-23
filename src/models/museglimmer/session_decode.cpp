@@ -23,7 +23,11 @@ model::Result Session::decode_window(const model::DecodeRequest& r) {
         for (int i = 0; i < n; ++i) hist_.push_back(r.tokens[t0 + i]);
         head_rows_ = head;
         if (!want) continue;
-        const int32_t* p = draw(r, t0, head, err, stream_);
+        // A last-row-only draw uses that row's penalty history. Preserve
+        // the caller's RNG counter, which already includes its forced rows.
+        model::DecodeRequest tail = r;
+        if (tail.history && tail.history_len > 0 && n > head) tail.history += (size_t) (n - head) * tail.history_len;
+        const int32_t* p = draw(tail, t0, head, err, stream_);
         if (!p || core::window_sync::host_sync(stream_) != cudaSuccess) return {model::Status::Error, "museglimmer: the pick failed"};
         if (r.row_tokens) std::copy(p, p + n, r.row_tokens + t0);
         if (last && r.next_token) *r.next_token = p[head - 1];
@@ -47,7 +51,7 @@ bool Session::tree_window(const model::DecodeRequest& r, model::Result& res) {
     if (!ds_ || !ds_->tree_ready) return false;
     ds_->tree_ready = false;
     const bk::DraftTree& tr = *ds_->tree_h;
-    if (view_ || m_.cut().split() || !r.tree_accepted || !r.row_tokens || r.history_len > 0 || r.n_tokens < 2 || tr.n_nodes > kTreeNodes ||
+    if (view_ || m_.cut().split() || !r.tree_accepted || !r.row_tokens || r.n_tokens < 2 || tr.n_nodes > kTreeNodes ||
         r.tokens[0] != tr.tokens[0])
         return false;
     const int most = std::min({r.n_tokens, tr.n_nodes, ds_->tree_offered + 1});
@@ -77,7 +81,22 @@ bool Session::tree_window(const model::DecodeRequest& r, model::Result& res) {
         return true;
     }
     head_rows_ = N;
-    const int32_t* p = draw(r, 0, N, err, stream_, x_->tree + (size_t) kRows * kTreeSlots);
+    model::DecodeRequest tree = r;
+    if (r.history && r.history_len > 0) {
+        // The root's history already includes the fed-back token. Each
+        // other row follows its parent, never the preceding sibling.
+        const size_t h = (size_t) r.history_len;
+        tree_history_.resize((size_t) N * h);
+        int32_t* history = tree_history_.data();
+        std::copy_n(r.history, h, history);
+        for (int t = 1; t < N; ++t) {
+            int32_t* dst = history + (size_t) t * h;
+            std::copy_n(history + (size_t) par[t] * h + 1, h - 1, dst);
+            dst[h - 1] = tok[t];
+        }
+        tree.history = history;
+    }
+    const int32_t* p = draw(tree, 0, N, err, stream_, x_->tree + (size_t) kRows * kTreeSlots);
     if (!p || core::window_sync::host_sync(stream_) != cudaSuccess) {
         res = {model::Status::Error, "museglimmer: the pick failed"};
         return true;
@@ -109,6 +128,15 @@ bool Session::tree_window(const model::DecodeRequest& r, model::Result& res) {
         float* dacc = x_->draft.dacc;
         for (int k = 1; k < L; ++k)
             if (tc.path[k] != k) {
+                // Grammar redraws and later score queries address the compacted rows.
+                if (history_len_ > 0) {
+                    const size_t h = (size_t) history_len_;
+                    if (cudaMemcpyAsync(d_hist_ + (size_t) k * h, d_hist_ + (size_t) tc.path[k] * h,
+                                        h * sizeof(int32_t), cudaMemcpyDeviceToDevice, stream_) != cudaSuccess) {
+                        res = {model::Status::Error, "museglimmer: could not retain the tree penalty history"};
+                        return true;
+                    }
+                }
                 cudaMemcpyAsync(dacc + (size_t) k * E, dacc + (size_t) tc.path[k] * E, (size_t) E * 4, cudaMemcpyDeviceToDevice, stream_);
                 cudaMemcpyAsync(logits_ + (size_t) k * V, logits_ + (size_t) tc.path[k] * V, (size_t) V * 4, cudaMemcpyDeviceToDevice,
                                 stream_);
@@ -141,6 +169,12 @@ bool Session::batch_reserve(const model::DecodeRequest& r, std::string& err) {
 
 bool Session::batch_stage(const model::BatchView& v, model::GraphLru<core::CapturedGraph>::Key& key, std::string&) {
     key.push_back((uint64_t) stage(v.w.tokens.data(), v.w.rows, 0, v.w.positions.data()));
+    if (m_.kv_host_vmm()) {
+        for (int i = 0; i < v.n; ++i) {
+            key.push_back((uint64_t) host_dma_prefix(v.reqs[i].pos));
+            key.push_back((uint64_t) host_stage_bucket(v.reqs[i].pos + v.reqs[i].n_tokens, m_.context()));
+        }
+    }
     if (ds_ && !no_context(v)) {   // the drafter context's positions (batch_commit, in the graph)
         int32_t* h = ds_->cpos_h;
         for (int r = 0; r < v.w.rows; ++r) h[r * 3] = h[r * 3 + 1] = h[r * 3 + 2] = v.w.positions[(size_t) r];
@@ -150,6 +184,7 @@ bool Session::batch_stage(const model::BatchView& v, model::GraphLru<core::Captu
 }
 
 bool Session::batch_forward(const model::BatchView& v, std::string& err) {
+    keep_before(0);
     view_ = &v;
     bool ok = true;
     if (m_.cut().split()) ok = split_window(v.w.rows, v.w.rows, full_keys_of(v.w.max_pos), sh_->blog, 0, err);
@@ -233,7 +268,7 @@ model::Result Session::row_logprobs(int row0, int n, const int32_t* picks, int t
 
 // the KV format and the weights' placement (a community row reads both): every weight on the card
 std::string Session::info_words() const {
-    return std::string("kv=") + kv_name(m_.kv_type()) + " gpu_weight_bytes=" + std::to_string(m_.weight_bytes()) + " host_weight_bytes=0 host_embedding_bytes=0 " +
+    return std::string("kv=") + kv_name(m_.kv_type()) + " gpu_weight_bytes=" + std::to_string(m_.weight_bytes()) + " host_weight_bytes=" + std::to_string(m_.host_selector_bytes()) + " host_embedding_bytes=" + std::to_string(m_.host_embedding_bytes()) + " " +
            program::spill_words({});
 }
 
@@ -262,6 +297,10 @@ model::Result Session::copy_logits(int row, float* out) {
 }
 
 model::Result Session::set_history(const int32_t* tokens, int64_t n) {
+    // After a restore the server installs the token IDs separately. It
+    // invalidates the device mirror but does not rewrite the global cells.
+    keep_device_before(0);
+    restored_tokens_ = std::clamp(n, int64_t{0}, restored_tokens_);
     hist_.assign(tokens, tokens + n);
     return {};
 }

@@ -1,7 +1,7 @@
 // src/models/museglimmer/kernels/attn_prompt.cu - a prompt chunk's attention on the fp16 tensor cores, flash style, the
 // warps specialized: a producer stages each tile of keys and values with tensor copies (cp.async.bulk.tensor, a tile's
 // rows in a few copies) into a ring of stages, an mbarrier a stage full and one a stage free, and 7 consumer warps compute
-// without a block barrier a tile. Over fp16 tiles of 32 keys there is no producer: 12 warps compute, three a scheduler, and
+// without a block barrier a tile. For wide fp16 tiles of 32 keys 12 warps compute, three a scheduler, and
 // the first lane issues the copies between its own tiles. A block takes the query heads of one key/value head over a run of
 // positions: its rows are (head, position) pairs, head-major, 16 a warp. Blocks are grouped by key/value head so concurrent
 // blocks share the same cache stream in L2. Long global quantized prompts dequantize the layer's cache once into a stream-ordered contiguous
@@ -105,21 +105,23 @@ template <int kKeys> __device__ __forceinline__ int sw(int r, int c) {
 
 // Decode one quantized global cache [0..cells-1] into contiguous [cells][n_kv][HD] fp16 cells, producing the exact fp16
 // bits that attn_prompt_kernel's inline converter produces.
-template <int KF>
+template <int KF, bool One>
 __device__ __forceinline__ void stage_kv_to_fp16_body(const uint8_t* __restrict__ k_in, int64_t k_cs,
                                                       const uint8_t* __restrict__ v_in, int64_t v_cs,
                                                       __half* __restrict__ k_out, __half* __restrict__ v_out, int cells,
-                                                      int n_kv, int bx, int by, int tx) {
+                                                      int n_kv, int bx, int by, int tx, int head) {
     const int64_t idx = (int64_t) bx * 256 + tx;
     const int g8 = (int) (idx & 15);
     const int64_t ch = idx >> 4;
-    if (ch >= (int64_t) cells * n_kv) return;
-    const int64_t cell = ch / n_kv;
-    const int h = (int) (ch - cell * n_kv);
+    if (ch >= (int64_t) cells * (One ? 1 : n_kv)) return;
+    const int64_t cell = One ? ch : ch / n_kv;
+    const int h = One ? head : (int) (ch - cell * n_kv);
     const uint8_t* src = (by ? v_in : k_in) + cell * (by ? v_cs : k_cs);
     __half* dst = (by ? v_out : k_out) + ch * HD + 8 * g8;
     uint4 out;
-    if constexpr (KF == (int) KvType::N4) {
+    if constexpr (KF == (int) KvType::F16) {
+        out = *reinterpret_cast<const uint4*>(src + h * HD * 2 + 16 * g8);
+    } else if constexpr (KF == (int) KvType::N4) {
         constexpr int kRowB = HD / 2;
         const uint32_t codes = *reinterpret_cast<const uint32_t*>(src + h * kRowB + 4 * g8);
         const uint8_t sc = src[n_kv * kRowB + h * (HD / kKvGroup4) + (g8 >> 1)];
@@ -153,15 +155,15 @@ __device__ __forceinline__ void stage_kv_to_fp16_body(const uint8_t* __restrict_
     *reinterpret_cast<uint4*>(dst) = out;
 }
 
-template <int KF>
+template <int KF, bool One>
 __global__ void __launch_bounds__(256) stage_kv_to_fp16_kernel(const uint8_t* __restrict__ k_in, int64_t k_cs,
                                                                const uint8_t* __restrict__ v_in, int64_t v_cs,
                                                                __half* __restrict__ k_out, __half* __restrict__ v_out,
-                                                               int cells, int n_kv) {
+                                                               int cells, int n_kv, int head) {
     bk::pdl_wait();
     bk::pdl_launch_dependents();
-    stage_kv_to_fp16_body<KF>(k_in, k_cs, v_in, v_cs, k_out, v_out, cells, n_kv, (int) blockIdx.x, (int) blockIdx.y,
-                              (int) threadIdx.x);
+    stage_kv_to_fp16_body<KF, One>(k_in, k_cs, v_in, v_cs, k_out, v_out, cells, n_kv, (int) blockIdx.x, (int) blockIdx.y,
+                              (int) threadIdx.x, head);
 }
 
 struct PromptArgs {
@@ -178,43 +180,66 @@ struct PromptArgs {
     // chunk's end down, the rest `small` positions each from row `split` down (shape(), so the last wave is not a few
     // full blocks on a card otherwise idle)
     int big, small, split;
+    int head_stride;   // physical query and output row width in heads, even when staging just one KV head
 };
 
 constexpr int kConsumers = 7;   // a block's computing warps; one more stages (fp16) or fetches and converts (int8, E4M3, NVFP4)
 constexpr int kSelfWarps = 12;  // or, over fp16 tiles of 32 keys, all of a block's warps compute and the first lane stages
 
+// A short global read has few positions per block. One warp can form the
+// next score tile while another advances the running softmax or PV sums.
+// Each slot belongs to its KV stage until the last reader releases it.
+struct ScoreTile {
+    float4 scores[4][32];
+};
+struct ProbabilityTile {
+    uint4 weights[2][32];
+    float2 gain[32];
+    float2 den[32];
+};
+
 // KF: the cache format (KvType); kKeys keys a tile, kStages fp16 tile stages, kRawStages raw ones (int8, E4M3, NVFP4)
-template <int KF, int kKeys, int kStages, int kRawStages>
+template <int KF, int kKeys, int kStages, int kRawStages, bool Producer, int Roles>
 struct Cfg {
     static constexpr bool kDirect = KF == (int) KvType::F16;
-    static constexpr bool kSelf = kDirect && kKeys == 32;
-    static constexpr int kCons = kSelf ? kSelfWarps : kConsumers;
-    static constexpr int kThreads = (kSelf ? kCons : kCons + 1) * 32;
-    static constexpr int kStage = 2 * kKeys * HD * 2;   // bytes: a tile's keys then its values (fp16, swizzled)
+    static constexpr bool kSelf = kDirect && kKeys == 32 && !Producer;
+    static_assert(!Producer || (kDirect && kKeys == 32));
+    static_assert(Roles == 1 || ((Roles == 2 || Roles == 3) && Producer && kStages == 4));
+    static constexpr int kCons = Roles == 3 ? 2 : Roles == 2 ? 4 : Producer ? 8 : kSelf ? kSelfWarps : kConsumers;
+    static constexpr int kThreads = (Roles * kCons + !kSelf) * 32;
+    // One barrier and four tensor-map loads cover a pair of logical tiles.
+    // A partial final group is zero-filled by the map, never scored past t1.
+    static constexpr bool kPair = Producer && kDirect && kKeys == 32 && kStages == 3;
+    static constexpr int kGroup = kPair ? 2 : 1;
+    static constexpr int kPitch = kKeys * kGroup;
+    static constexpr int kStage = 2 * kPitch * HD * 2;   // bytes: a tile's keys then its values (fp16, swizzled)
     // a raw stage (int8, E4M3): the keys' codes, the values' codes, then (int8) each row's 16 bytes of scales
     // (NVFP4: a row's codes are HD / 2 bytes, and like int8 each row takes 16 bytes of scales: 8 a head)
     static constexpr int kRowB = KF == (int) KvType::N4 ? HD / 2 : HD;
     static constexpr int kRawCodes = 2 * kKeys * kRowB;
     static constexpr int kRaw = kRawCodes + (KF == (int) KvType::I8 || KF == (int) KvType::N4 ? 2 * kKeys * 16 : 0);
     static constexpr int kRawAt = kStages * kStage;
-    static constexpr int kBarAt = kRawAt + (kDirect ? 0 : kRawStages * kRaw);
-    static constexpr size_t smem() { return (size_t) kBarAt + (2 * kStages + kRawStages) * 8; }   // then the barriers
+    static constexpr int kSlots = Roles > 1 ? kCons * kStages : 0;
+    static constexpr int kSlotBytes = sizeof(ScoreTile) + (Roles == 3 ? sizeof(ProbabilityTile) : 0);
+    static constexpr int kBarAt = kRawAt + (kDirect ? kSlots * kSlotBytes : kRawStages * kRaw);
+    static constexpr int kReady = kRawStages + 2 * (Roles - 1) * kSlots;
+    static constexpr size_t smem() { return (size_t) kBarAt + (2 * kStages + kReady) * 8; }
 };
 
-template <int KF, int kKeys, int kStages, int kRawStages>
-__global__ void __launch_bounds__(Cfg<KF, kKeys, kStages, kRawStages>::kThreads, 1)
+template <int KF, int kKeys, int kStages, int kRawStages, bool Producer, int Roles>
+__global__ void __launch_bounds__(Cfg<KF, kKeys, kStages, kRawStages, Producer, Roles>::kThreads, 1)
     attn_prompt_kernel(const __grid_constant__ PromptArgs a, int rows) {
-    using C = Cfg<KF, kKeys, kStages, kRawStages>;
+    using C = Cfg<KF, kKeys, kStages, kRawStages, Producer, Roles>;
     static constexpr int KS = HD / 16, NT = HD / 8, NK = kKeys / 8;   // static: read inside lambdas (MSVC)
     extern __shared__ __align__(1024) uint8_t sm[];   // 1024: the swizzle's pattern is of the address
     uint64_t* full = reinterpret_cast<uint64_t*>(sm + C::kBarAt);   // a stage's tile in
     uint64_t* empty = full + kStages;                                 // a stage read by every consumer
-    uint64_t* rfull = empty + kStages;                                // a raw stage's rows in
+    uint64_t* rfull = empty + kStages;                                // raw rows or inter-warp tiles ready
     bk::pdl_wait();
     bk::pdl_launch_dependents();
     const LayerShape sh = a.sh;
     const int G = sh.n_head / sh.n_kv, W = sh.window;
-    const int tid = threadIdx.x, lane = tid & 31, wp = tid >> 5, g = lane >> 2, t = lane & 3;
+    const int tid = threadIdx.x, lane = tid & 31, wp = (tid >> 5) / Roles, g = lane >> 2, t = lane & 3;
     // the block's positions [first, last], grouped by kv head with the longest key runs first
     const int b = blockIdx.x, n_kv = sh.n_kv;
     const bool big = b < a.big;
@@ -238,7 +263,7 @@ __global__ void __launch_bounds__(Cfg<KF, kKeys, kStages, kRawStages>::kThreads,
     const int t0 = kmin / kKeys, t1 = kmax / kKeys;
     if (tid == 0) {
         for (int s = 0; s < kStages; ++s) bar_init(full + s, C::kDirect ? 1 : 32), bar_init(empty + s, active);
-        for (int s = 0; s < kRawStages; ++s) bar_init(rfull + s, 1);
+        for (int s = 0; s < C::kReady; ++s) bar_init(rfull + s, Roles > 1 ? 32 : 1);
         asm volatile("fence.mbarrier_init.release.cluster;\n" ::: "memory");
     }
     __syncthreads();
@@ -250,21 +275,21 @@ __global__ void __launch_bounds__(Cfg<KF, kKeys, kStages, kRawStages>::kThreads,
         return c >= cap ? c - cap : c;
     };
     const auto stage_tile = [&](int i) {   // tile i into stage i % kStages once its last use is released
-        const int s = i % kStages, c0 = cell0(t0 + i);
+        const int s = i % kStages, c0 = cell0(t0 + i * C::kGroup);
         if (i >= kStages) bar_wait(empty + s, (unsigned) ((i / kStages - 1) & 1));
         uint8_t* st = sm + s * C::kStage;
         bar_expect(full + s, C::kStage);
         tma3(st, &a.kmap, 0, h, c0, full + s);
-        tma3(st + kKeys * 128, &a.kmap, 64, h, c0, full + s);
-        tma3(st + kKeys * HD * 2, &a.vmap, 0, h, c0, full + s);
-        tma3(st + kKeys * HD * 2 + kKeys * 128, &a.vmap, 64, h, c0, full + s);
+        tma3(st + C::kPitch * 128, &a.kmap, 64, h, c0, full + s);
+        tma3(st + C::kPitch * HD * 2, &a.vmap, 0, h, c0, full + s);
+        tma3(st + C::kPitch * HD * 2 + C::kPitch * 128, &a.vmap, 64, h, c0, full + s);
     };
     if constexpr (C::kSelf) {
         if (tid == 0)
-            for (int i = 0; i < kStages && t0 + i <= t1; ++i) stage_tile(i);
-    } else if (wp == kConsumers && C::kDirect) {
+            for (int i = 0; i < kStages && t0 + i * C::kGroup <= t1; ++i) stage_tile(i);
+    } else if (wp == C::kCons && C::kDirect) {
         if (lane != 0) return;   // the producer
-        for (int i = 0; t0 + i <= t1; ++i) stage_tile(i);
+        for (int i = 0; t0 + i * C::kGroup <= t1; ++i) stage_tile(i);
         return;
     }
     if constexpr (!C::kDirect) if (wp == kConsumers) {   // int8, E4M3, NVFP4: tile i's raw rows into raw stage i % kRawStages
@@ -354,7 +379,7 @@ __global__ void __launch_bounds__(Cfg<KF, kKeys, kStages, kRawStages>::kThreads,
 #pragma unroll
         for (int r = 0; r < 4; ++r) {
             const int e = r & 1, d = ks * 16 + 2 * t + (r >> 1) * 8;
-            const float2 v = *reinterpret_cast<const float2*>(a.q + ((size_t) rrow[e] * sh.n_head + rhead[e]) * HD + d);
+            const float2 v = *reinterpret_cast<const float2*>(a.q + ((size_t) rrow[e] * a.head_stride + rhead[e]) * HD + d);
             qf[ks][r] = h2(v.x, v.y);
         }
     float o[NT][4];
@@ -369,95 +394,230 @@ __global__ void __launch_bounds__(Cfg<KF, kKeys, kStages, kRawStages>::kThreads,
             for (int kb = 0; kb < kKeys / 16; ++kb) {   // the chains of every key tile in turn
                 unsigned b0, b1, b2, b3;
                 ldsm4(b0, b1, b2, b3,
-                      Kt + sw<kKeys>(kb * 16 + (lane & 7) + ((lane >> 4) << 3), ks * 16 + ((lane >> 3) & 1) * 8));
+                      Kt + sw<C::kPitch>(kb * 16 + (lane & 7) + ((lane >> 4) << 3), ks * 16 + ((lane >> 3) & 1) * 8));
                 mma(s[2 * kb], qf[ks], b0, b1);
                 mma(s[2 * kb + 1], qf[ks], b2, b3);
             }
     };
-    const auto soft_pv = [&](int tile, const float (&s)[NK][4], const __half* Vt) {
-        float p[2][NK][2];
-#pragma unroll
-        for (int e = 0; e < 2; ++e) {
-            float v[NK][2], mx = -INFINITY;
-#pragma unroll
-            for (int nt = 0; nt < NK; ++nt)
-#pragma unroll
-                for (int c = 0; c < 2; ++c) v[nt][c] = s[nt][2 * e + c] * kLog2e;
-            // Only a tile touching a boundary of the block's positions can need a mask.
-            if (tile * kKeys + kKeys - 1 > (int) a.pos0 + first || (W > 0 && tile * kKeys < kmax - W + 1)) {
-#pragma unroll
-                for (int nt = 0; nt < NK; ++nt)
-#pragma unroll
-                    for (int c = 0; c < 2; ++c) {
-                        const int key = tile * kKeys + nt * 8 + 2 * t + c;
-                        if (key < rlo[e] || key > rhi[e]) v[nt][c] = -INFINITY;
-                    }
-            }
-#pragma unroll
-            for (int nt = 0; nt < NK; ++nt)
-#pragma unroll
-                for (int c = 0; c < 2; ++c) mx = fmaxf(mx, v[nt][c]);
-            mx = qmax(mx);
-            const float mn = fmaxf(m[e], mx);
-            const float corr = mn == -INFINITY ? 1.f : ex2(m[e] - mn);
-            float sum = 0.f;
-#pragma unroll
-            for (int nt = 0; nt < NK; ++nt)
-#pragma unroll
-                for (int c = 0; c < 2; ++c) {
-                    p[e][nt][c] = v[nt][c] == -INFINITY ? 0.f : ex2(v[nt][c] - mn);
-                    sum += p[e][nt][c];
-                }
-            l[e] = l[e] * corr + sum;
-            m[e] = mn;
+    const auto rescale = [&](int e, float corr) {
+        if ((!C::kSelf && !Producer) || corr != 1.0f) {
 #pragma unroll
             for (int dt = 0; dt < NT; ++dt) {
                 o[dt][2 * e] *= corr;
                 o[dt][2 * e + 1] *= corr;
             }
         }
+    };
+    const auto values = [&](int kb, const unsigned (&pa)[4], const __half* Vt) {
+#pragma unroll
+        for (int dt = 0; dt < NT; dt += 2) {
+            unsigned b0, b1, b2, b3;
+            ldsm4t(b0, b1, b2, b3, Vt + sw<C::kPitch>(kb * 16 + (lane & 7) + ((lane >> 3) & 1) * 8, dt * 8 + (lane >> 4) * 8));
+            mma(o[dt], pa, b0, b1);
+            mma(o[dt + 1], pa, b2, b3);
+        }
+    };
+    // With three roles this warp publishes the probabilities and leaves the
+    // ordered rescale and tensor products to the value warp.
+    const auto soft_pv = [&](int tile, const float (&s)[NK][4], const __half* Vt, ProbabilityTile* dst) {
+        float p[2][NK][2], gain[2];
+        bool stable = false;
+        if constexpr (Producer) {
+            // For an unmasked tile below both finite running maxima, every
+            // correction is exactly one. Test all rows before skipping work.
+            if (W == 0 && tile * kKeys + kKeys - 1 <= (int) a.pos0 + first) {
+                float mx0 = -INFINITY, mx1 = -INFINITY;
+#pragma unroll
+                for (int nt = 0; nt < NK; ++nt)
+#pragma unroll
+                    for (int c = 0; c < 2; ++c) {
+                        mx0 = fmaxf(mx0, __fmul_rn(s[nt][c], kLog2e));
+                        mx1 = fmaxf(mx1, __fmul_rn(s[nt][2 + c], kLog2e));
+                    }
+                stable = __all_sync(0xffffffffu, mx0 <= m[0] && mx1 <= m[1] && isfinite(m[0]) && isfinite(m[1]));
+            }
+        }
+        if (stable) {
+            float sum0 = 0.0f, sum1 = 0.0f;
+#pragma unroll
+            for (int nt = 0; nt < NK; ++nt)
+#pragma unroll
+                for (int c = 0; c < 2; ++c) {
+                    p[0][nt][c] = ex2(__fmul_rn(s[nt][c], kLog2e) - m[0]);
+                    p[1][nt][c] = ex2(__fmul_rn(s[nt][2 + c], kLog2e) - m[1]);
+                    sum0 += p[0][nt][c];
+                    sum1 += p[1][nt][c];
+                }
+            l[0] += sum0;
+            l[1] += sum1;
+            gain[0] = gain[1] = 1.f;
+        } else {
+#pragma unroll
+            for (int e = 0; e < 2; ++e) {
+                float v[NK][2], mx = -INFINITY;
+#pragma unroll
+                for (int nt = 0; nt < NK; ++nt)
+#pragma unroll
+                    for (int c = 0; c < 2; ++c) v[nt][c] = s[nt][2 * e + c] * kLog2e;
+                // Only a tile touching a boundary of the block's positions can need a mask.
+                if (tile * kKeys + kKeys - 1 > (int) a.pos0 + first || (W > 0 && tile * kKeys < kmax - W + 1)) {
+#pragma unroll
+                    for (int nt = 0; nt < NK; ++nt)
+#pragma unroll
+                        for (int c = 0; c < 2; ++c) {
+                            const int key = tile * kKeys + nt * 8 + 2 * t + c;
+                            if (key < rlo[e] || key > rhi[e]) v[nt][c] = -INFINITY;
+                        }
+                }
+#pragma unroll
+                for (int nt = 0; nt < NK; ++nt)
+#pragma unroll
+                    for (int c = 0; c < 2; ++c) mx = fmaxf(mx, v[nt][c]);
+                mx = qmax(mx);
+                const float mn = fmaxf(m[e], mx);
+                const float corr = mn == -INFINITY ? 1.f : ex2(m[e] - mn);
+                float sum = 0.f;
+#pragma unroll
+                for (int nt = 0; nt < NK; ++nt)
+#pragma unroll
+                    for (int c = 0; c < 2; ++c) {
+                        p[e][nt][c] = v[nt][c] == -INFINITY ? 0.f : ex2(v[nt][c] - mn);
+                        sum += p[e][nt][c];
+                    }
+                l[e] = l[e] * corr + sum;
+                m[e] = mn;
+                if constexpr (Roles == 3) gain[e] = corr;
+                else rescale(e, corr);
+            }
+        }
+        if constexpr (Roles == 3) {
+            dst->gain[lane] = make_float2(gain[0], gain[1]);
+            if (tile == t1) dst->den[lane] = make_float2(l[0], l[1]);
+        }
 #pragma unroll
         for (int kb = 0; kb < kKeys / 16; ++kb) {
             const unsigned pa[4] = {h2(p[0][2 * kb][0], p[0][2 * kb][1]), h2(p[1][2 * kb][0], p[1][2 * kb][1]),
                                     h2(p[0][2 * kb + 1][0], p[0][2 * kb + 1][1]), h2(p[1][2 * kb + 1][0], p[1][2 * kb + 1][1])};
-#pragma unroll
-            for (int dt = 0; dt < NT; dt += 2) {
-                unsigned b0, b1, b2, b3;
-                ldsm4t(b0, b1, b2, b3, Vt + sw<kKeys>(kb * 16 + (lane & 7) + ((lane >> 3) & 1) * 8, dt * 8 + (lane >> 4) * 8));
-                mma(o[dt], pa, b0, b1);
-                mma(o[dt + 1], pa, b2, b3);
-            }
+            if constexpr (Roles == 3) dst->weights[kb][lane] = make_uint4(pa[0], pa[1], pa[2], pa[3]);
+            else values(kb, pa, Vt);
         }
     };
-    float sc[NK][4] = {};
-    bar_wait(full, 0);
-    qk(keys_of(0), sc);
-    for (int i = 0; t0 + i <= t1; ++i) {
-        const int s = i % kStages, tile = t0 + i;
-        // the stage of the tile before the last one, which every warp has long left
-        if constexpr (C::kSelf)
-            if (tid == 0 && i >= 2 && tile + kStages - 2 <= t1) stage_tile(i + kStages - 2);
-        float sn[NK][4] = {};
-        if (tile < t1) {
-            const int s1 = (i + 1) % kStages;
-            bar_wait(full + s1, (unsigned) (((i + 1) / kStages) & 1));
-            qk(keys_of(s1), sn);
+    if constexpr (Roles > 1) {
+        const int role = (tid >> 5) % Roles;
+        auto* scores = reinterpret_cast<ScoreTile*>(sm + C::kRawAt);
+        auto* probs = reinterpret_cast<ProbabilityTile*>(scores + C::kSlots);
+        // Keep a separate acknowledgement for each intermediate. The TMA
+        // barriers govern only the key and value copies.
+        constexpr int released = (Roles - 1) * C::kSlots;
+        const auto publish = [&](int ix) {
+            bar_arrive(rfull + ix);
+        };
+        const auto receive = [&](int ix, unsigned parity, float (&s)[NK][4]) {
+            bar_wait(rfull + ix, parity);
+#pragma unroll
+            for (int j = 0; j < NK; ++j) {
+                const float4 v = scores[ix].scores[j][lane];
+                s[j][0] = v.x;
+                s[j][1] = v.y;
+                s[j][2] = v.z;
+                s[j][3] = v.w;
+            }
+            publish(released + ix);
+        };
+        if (role == 0) {
+            for (int i = 0; t0 + i <= t1; ++i) {
+                const int st = i % kStages, ix = st * C::kCons + wp;
+                bar_wait(full + st, (i / kStages) & 1);
+                float s[NK][4] = {};
+                qk(keys_of(st), s);
+                if (i >= kStages) bar_wait(rfull + released + ix, ((i / kStages) - 1) & 1);
+#pragma unroll
+                for (int j = 0; j < NK; ++j) scores[ix].scores[j][lane] = make_float4(s[j][0], s[j][1], s[j][2], s[j][3]);
+                asm volatile("fence.proxy.async.shared::cta;\n" ::: "memory");
+                publish(ix);
+            }
+            return;
         }
-        soft_pv(tile, sc, keys_of(s) + kKeys * HD);
-        if constexpr (C::kDirect) asm volatile("fence.proxy.async.shared::cta;\n" ::: "memory");   // reads before the refill
-        __syncwarp();
-        if (lane == 0) bar_arrive(empty + s);
+        if constexpr (Roles == 3) {
+            if (role == 1) {
+                for (int i = 0; t0 + i <= t1; ++i) {
+                    const int ix = (i % kStages) * C::kCons + wp;
+                    float s[NK][4];
+                    receive(ix, (i / kStages) & 1, s);
+                    if (i >= kStages) bar_wait(rfull + released + ix + C::kSlots, ((i / kStages) - 1) & 1);
+                    soft_pv(t0 + i, s, nullptr, probs + ix);
+                    publish(ix + C::kSlots);
+                }
+                return;
+            }
+        }
+        for (int i = 0; t0 + i <= t1; ++i) {
+            const int st = i % kStages, ix = st * C::kCons + wp;
+            const unsigned parity = (i / kStages) & 1;
+            const auto* Vt = keys_of(st) + C::kPitch * HD;
+            bar_wait(full + st, parity);
+            if constexpr (Roles == 2) {
+                float s[NK][4];
+                receive(ix, parity, s);
+                soft_pv(t0 + i, s, Vt, nullptr);
+            } else {
+                bar_wait(rfull + ix + C::kSlots, parity);
+                const auto& part = probs[ix];
+                const float2 gain = part.gain[lane];
+                rescale(0, gain.x);
+                rescale(1, gain.y);
+                if (t0 + i == t1) {
+                    const float2 sums = part.den[lane];
+                    l[0] = sums.x;
+                    l[1] = sums.y;
+                }
 #pragma unroll
-        for (int x = 0; x < NK; ++x)
+                for (int kb = 0; kb < kKeys / 16; ++kb) {
+                    const uint4 v = part.weights[kb][lane];
+                    const unsigned pa[4] = {v.x, v.y, v.z, v.w};
+                    values(kb, pa, Vt);
+                }
+                publish(released + ix + C::kSlots);
+            }
+            // Release the KV tile only after all value warps finish.
+            asm volatile("fence.proxy.async.shared::cta;\n" ::: "memory");
+            __syncwarp();
+            if (lane == 0) bar_arrive(empty + st);
+        }
+    } else {
+        float sc[NK][4] = {};
+        bar_wait(full, 0);
+        qk(keys_of(0), sc);
+        for (int i = 0; t0 + i <= t1; ++i) {
+            const int u = i / C::kGroup, s = u % kStages, tile = t0 + i;
+            const bool second = C::kPair && (i & 1);
+            // the stage of the tile before the last one, which every warp has long left
+            if constexpr (C::kSelf)
+                if (tid == 0 && i >= 2 && tile + kStages - 2 <= t1) stage_tile(i + kStages - 2);
+            float sn[NK][4] = {};
+            if (tile < t1) {
+                const int u1 = (i + 1) / C::kGroup, s1 = u1 % kStages;
+                if (u1 != u) bar_wait(full + s1, (unsigned) ((u1 / kStages) & 1));
+                qk(keys_of(s1) + (u1 == u ? kKeys * 64 : 0), sn);
+            }
+            soft_pv(tile, sc, keys_of(s) + C::kPitch * HD + (second ? kKeys * 64 : 0), nullptr);
+            if (!C::kPair || second || tile == t1) {
+                if constexpr (C::kDirect) asm volatile("fence.proxy.async.shared::cta;\n" ::: "memory");
+                __syncwarp();
+                if (lane == 0) bar_arrive(empty + s);
+            }
 #pragma unroll
-            for (int y = 0; y < 4; ++y) sc[x][y] = sn[x][y];
+            for (int x = 0; x < NK; ++x)
+#pragma unroll
+                for (int y = 0; y < 4; ++y) sc[x][y] = sn[x][y];
+        }
     }
 #pragma unroll
     for (int e = 0; e < 2; ++e) {
         const float L = qsum(l[e]);
         if (!rok[e]) continue;
         const float inv = 1.f / L;
-        float* out = a.out + ((size_t) rrow[e] * sh.n_head + rhead[e]) * HD + 2 * t;
+        float* out = a.out + ((size_t) rrow[e] * a.head_stride + rhead[e]) * HD + 2 * t;
         const float* gt = a.gate + (size_t) rrow[e] * a.ld_gate + (size_t) rhead[e] * HD + 2 * t;
 #pragma unroll
         for (int dt = 0; dt < NT; ++dt) {
@@ -503,10 +663,15 @@ MapArg encode(CUtensorMapDataType type, int rank, const void* base, const cuuint
 // The blocks of a chunk: full ones while they fill whole waves of the card's SMs (one block an SM), then the remaining
 // positions in at most one wave of smaller blocks, so the last wave's positions spread over every SM (a consumer alone on
 // its scheduler runs faster than two sharing one).  Every row's arithmetic is the same in any block.
-int shape(PromptArgs& a, int rows, int G, int warps) {
+int prompt_sms() {
     int dev = 0, sms = 1;   // the card it runs on (a split's cards differ)
     cudaGetDevice(&dev);
     cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, dev);
+    return sms;
+}
+
+int shape(PromptArgs& a, int rows, int G, int warps) {
+    const int sms = prompt_sms();
     const int n_kv = a.sh.n_kv, per = 16 * warps / G, full = n_kv * ((rows + per - 1) / per);
     const int big = full / sms * sms / n_kv * n_kv;   // whole waves, whole kv heads
     const int covered = std::min(rows, big / n_kv * per);
@@ -516,9 +681,9 @@ int shape(PromptArgs& a, int rows, int G, int warps) {
     return big + n_kv * ((a.split + a.small - 1) / a.small);
 }
 
-template <int KF, int kKeys, int kStages, int kRawStages = 0>
+template <int KF, int kKeys, int kStages, int kRawStages = 0, bool Producer = false, int Roles = 1>
 void launch(PromptArgs a, int rows, int G, cudaStream_t st) {
-    using C = Cfg<KF, kKeys, kStages, kRawStages>;
+    using C = Cfg<KF, kKeys, kStages, kRawStages, Producer, Roles>;
     static_assert(C::smem() <= 99 * 1024, "one block an SM");
     SegKv& kv = a.kv;
     const int64_t cb = kv_cell_bytes((KvType) KF, a.sh.n_kv, HD);   // cs 0: the cells side by side
@@ -530,7 +695,7 @@ void launch(PromptArgs a, int rows, int G, cudaStream_t st) {
     const cuuint64_t cells = (cuuint64_t) std::min<int64_t>(kv.cap, a.pos0 + rows), nkv = (cuuint64_t) a.sh.n_kv;
     if constexpr (C::kDirect) {
         const cuuint64_t dim[3] = {HD, nkv, cells};
-        const cuuint32_t box[3] = {64, 1, kKeys};
+        const cuuint32_t box[3] = {64, 1, C::kPitch};
         const cuuint64_t ks[2] = {HD * 2, (cuuint64_t) kv.cs}, vs[2] = {HD * 2, (cuuint64_t) kv.vcs};
         a.kmap = encode(CU_TENSOR_MAP_DATA_TYPE_FLOAT16, 3, kv.k, dim, ks, box, CU_TENSOR_MAP_SWIZZLE_128B);
         a.vmap = encode(CU_TENSOR_MAP_DATA_TYPE_FLOAT16, 3, kv.v, dim, vs, box, CU_TENSOR_MAP_SWIZZLE_128B);
@@ -551,33 +716,112 @@ void launch(PromptArgs a, int rows, int G, cudaStream_t st) {
         }
     }
     const dim3 grid((unsigned) shape(a, rows, G, C::kCons));
-    const auto kernel = attn_prompt_kernel<KF, kKeys, kStages, kRawStages>;
+    const auto kernel = attn_prompt_kernel<KF, kKeys, kStages, kRawStages, Producer, Roles>;
     cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) C::smem());
     bk::launch_pdl(kernel, grid, dim3(C::kThreads), C::smem(), st, a, rows);
 }
 
-template <int KF, int kKeys, int kStages>
+template <int KF, int kKeys, int kStages, bool Producer = false, int Roles = 1>
 bool try_launch_staged(const AttnPrompt& p, PromptArgs a, int rows, int G, cudaStream_t st) {
     const int64_t cells = std::min<int64_t>(a.kv.cap, a.pos0 + rows);
     if (cells <= 0) return false;
     const int n_kv = a.sh.n_kv;
     const size_t half_bytes = (size_t) cells * n_kv * HD * sizeof(__half);
     // Reuse caller-budgeted projection output planes, both dead during attention on this stream.
-    if (!p.stage_k || !p.stage_v || half_bytes > p.stage_bytes) return false;
+    if (!p.stage_k || !p.stage_v) return false;
+    const bool separate = half_bytes > p.stage_bytes;
+    if (separate && (n_kv != 2 || a.sh.window > 0 || half_bytes / 2 > p.stage_bytes)) return false;
     auto* k_out = static_cast<__half*>(p.stage_k);
     auto* v_out = static_cast<__half*>(p.stage_v);
     const int64_t cb = kv_cell_bytes((KvType) KF, n_kv, HD);
     const int64_t k_cs = a.kv.cs ? a.kv.cs : cb;
     const int64_t v_cs = a.kv.vcs ? a.kv.vcs : cb;
+    // Each expanded INT8 cell occupies 512 B and each private source
+    // cell 272 B. A pass may write exactly to the start of its input.
+    // That input is consumed before the next pass uses the released bytes.
+    // Never apply this to the actual session cache or to a sliding ring.
+    if constexpr (KF == (int) KvType::I8 && kKeys == 32) {
+        const size_t step = (size_t) n_kv * HD * sizeof(__half);
+        const auto* rk = static_cast<const uint8_t*>(a.kv.k);
+        const auto* rv = static_cast<const uint8_t*>(a.kv.v);
+        if (separate && p.consume_raw && rows <= 1020 && (rows >= 128 || Producer) &&
+            cells == a.kv.cap && k_cs == cb && v_cs == cb &&
+            rk == static_cast<const uint8_t*>(p.stage_k) + p.stage_bytes &&
+            rv == static_cast<const uint8_t*>(p.stage_v) + p.stage_bytes &&
+            step > (size_t) cb && (size_t) cells * (step - cb) + step <= p.stage_bytes) {
+            size_t done = 0;
+            while (done < (size_t) cells) {
+                const size_t next = std::min((size_t) cells, (p.stage_bytes + done * cb) / step);
+                const size_t n = next - done;
+                const dim3 grid((unsigned) ((n * n_kv * (HD / 8) + 255) / 256), 2);
+                bk::launch_pdl(stage_kv_to_fp16_kernel<KF, false>, grid, dim3(256), 0, st,
+                               rk + done * cb, k_cs, rv + done * cb, v_cs, k_out + done * n_kv * HD,
+                               v_out + done * n_kv * HD, (int) n, n_kv, 0);
+                done = next;
+            }
+            a.kv.k = k_out;
+            a.kv.v = v_out;
+            a.kv.cs = a.kv.vcs = (int64_t) step;
+            launch<(int) KvType::F16, kKeys, kStages, 0, Producer, Roles>(a, rows, G, st);
+            return true;
+        }
+    }
+    if (separate) {
+        // Source strides and quantizer scale offsets still span both heads.
+        // Only the temporary FP16 planes are compact. Each lane group sees
+        // exactly its original keys and writes its own columns of the row.
+        const dim3 grid((unsigned) ((cells * (HD / 8) + 255) / 256), 2);
+        for (int h = 0; h < n_kv; ++h) {
+            bk::launch_pdl(stage_kv_to_fp16_kernel<KF, true>, grid, dim3(256), 0, st,
+                           static_cast<const uint8_t*>(a.kv.k), k_cs, static_cast<const uint8_t*>(a.kv.v), v_cs,
+                           k_out, v_out, (int) cells, n_kv, h);
+            PromptArgs part = a;
+            part.sh.n_kv = 1;
+            part.sh.n_head = G;
+            part.q += h * G * HD;
+            part.gate += h * G * HD;
+            part.out += h * G * HD;
+            part.kv.k = k_out;
+            part.kv.v = v_out;
+            part.kv.cs = part.kv.vcs = HD * sizeof(__half);
+            launch<(int) KvType::F16, kKeys, kStages, 0, Producer, Roles>(part, rows, G, st);
+        }
+        return true;
+    }
     const int64_t total_g8 = cells * n_kv * (HD / 8);
     const dim3 sgrid((unsigned) ((total_g8 + 255) / 256), 2);
-    bk::launch_pdl(stage_kv_to_fp16_kernel<KF>, sgrid, dim3(256), 0, st, static_cast<const uint8_t*>(a.kv.k), k_cs,
-                   static_cast<const uint8_t*>(a.kv.v), v_cs, k_out, v_out, (int) cells, n_kv);
+    bk::launch_pdl(stage_kv_to_fp16_kernel<KF, false>, sgrid, dim3(256), 0, st, static_cast<const uint8_t*>(a.kv.k), k_cs,
+                   static_cast<const uint8_t*>(a.kv.v), v_cs, k_out, v_out, (int) cells, n_kv, 0);
     a.kv.k = k_out;
     a.kv.v = v_out;
     // Preserve physical ring capacity so wrapped sliding windows and partial reads both match inline.
     a.kv.cs = a.kv.vcs = (int64_t) n_kv * HD * sizeof(__half);
-    launch<(int) KvType::F16, kKeys, kStages>(a, rows, G, st);
+    launch<(int) KvType::F16, kKeys, kStages, 0, Producer, Roles>(a, rows, G, st);
+    return true;
+}
+
+template <int KF, int kKeys, int kStages, int kRawStages = 0>
+bool try_launch_raw_staged(const AttnPrompt& p, PromptArgs a, int rows, int G, cudaStream_t st) {
+    if (!p.stage_k || !p.stage_v) return false;
+    const int64_t cells = std::min<int64_t>(a.kv.cap, a.pos0 + rows);
+    if (cells <= 0) return false;
+    const int64_t cb = kv_cell_bytes((KvType) KF, a.sh.n_kv, HD);
+    if ((a.kv.cs && a.kv.cs != cb) || (a.kv.vcs && a.kv.vcs != cb)) return false;
+    const size_t raw_bytes = (size_t) cells * (size_t) cb;
+    if (raw_bytes > p.stage_bytes) return false;
+    StageHostKv sk;
+    sk.k_src = a.kv.k;
+    sk.v_src = a.kv.v;
+    sk.k_dst = p.stage_k;
+    sk.v_dst = p.stage_v;
+    sk.cell_bytes = cb;
+    sk.max_cells = cells;
+    sk.mode = StageHostMode::Full;
+    stage_host_kv(sk, st);
+    a.kv.k = p.stage_k;
+    a.kv.v = p.stage_v;
+    a.kv.cs = a.kv.vcs = cb;
+    launch<KF, kKeys, kStages, kRawStages>(a, rows, G, st);
     return true;
 }
 
@@ -591,16 +835,41 @@ void attn_prompt(const AttnPrompt& p, int rows, void* stream) {
     if (p.sh.hd != HD || G < 1 || p.sh.n_head % p.sh.n_kv || G > kMaxGroup || (16 * kConsumers) % G || (16 * kSelfWarps) % G ||
         p.sh.n_kv * (HD / kKvGroup) * 2 > 16 || p.sh.n_kv * (HD / kKvGroup4) > 16)
         throw std::invalid_argument("museglimmer attn_prompt: unsupported shape");
-    PromptArgs a{p.q, p.pos0, p.gate, p.ld_gate, p.sh, p.kv, p.out, {}, {}, {}, {}, 0, 0, 0};
+    PromptArgs a{p.q, p.pos0, p.gate, p.ld_gate, p.sh, p.kv, p.out, {}, {}, {}, {}, 0, 0, 0, p.sh.n_head};
     const cudaStream_t st = (cudaStream_t) stream;
     constexpr int F16 = (int) KvType::F16, I8 = (int) KvType::I8, F8 = (int) KvType::F8, N4 = (int) KvType::N4;
-    if (p.kv_type == KvType::F16) launch<F16, 48, 3>(a, rows, G, st);
-    else if (p.kv_type == KvType::I8) {
-        if (!try_launch_staged<I8, 32, 5>(p, a, rows, G, st)) launch<I8, 32, 4, 3>(a, rows, G, st);
+    const bool expand_fp16 = rows >= 128 && p.pos0 + rows >= 4096;
+    if (p.kv_type == KvType::F16) {
+        if (!try_launch_staged<F16, 48, 3>(p, a, rows, G, st)) launch<F16, 48, 3>(a, rows, G, st);
+    } else if (p.kv_type == KvType::I8) {
+        // Short global reads leave room for multiple warps per position.
+        // Keep the same 32-key math and fit the entire read in one wave.
+        const int groups = p.consume_raw && !p.sh.window && p.sh.n_kv == 2 && G == 16 && p.pos0 + rows >= 4096
+                               ? prompt_sms() / p.sh.n_kv : 0;
+        if (rows <= 8 * groups || (rows > kSelfWarps * groups && rows <= 16 * groups)) {
+            bool ok;
+            if (rows <= 2 * groups) ok = try_launch_staged<I8, 32, 4, true, 3>(p, a, rows, G, st);
+            else if (rows <= 4 * groups) ok = try_launch_staged<I8, 32, 4, true, 2>(p, a, rows, G, st);
+            else if (rows <= 8 * groups) ok = try_launch_staged<I8, 32, 3, true>(p, a, rows, G, st);
+            else ok = try_launch_staged<I8, 32, 5, true>(p, a, rows, G, st);
+            if (!ok) launch<I8, 32, 4, 3>(a, rows, G, st);
+        } else if (expand_fp16) {
+            if (!try_launch_staged<I8, 32, 5>(p, a, rows, G, st)) launch<I8, 32, 4, 3>(a, rows, G, st);
+        } else if (!p.host_vmm || !try_launch_raw_staged<I8, 32, 4, 3>(p, a, rows, G, st)) {
+            if (!p.host_vmm || !try_launch_staged<I8, 32, 5>(p, a, rows, G, st)) launch<I8, 32, 4, 3>(a, rows, G, st);
+        }
     } else if (p.kv_type == KvType::N4) {
-        if (!try_launch_staged<N4, 32, 5>(p, a, rows, G, st)) launch<N4, 32, 4, 3>(a, rows, G, st);
+        if (expand_fp16) {
+            if (!try_launch_staged<N4, 32, 5>(p, a, rows, G, st)) launch<N4, 32, 4, 3>(a, rows, G, st);
+        } else if (!p.host_vmm || !try_launch_raw_staged<N4, 32, 4, 3>(p, a, rows, G, st)) {
+            if (!p.host_vmm || !try_launch_staged<N4, 32, 5>(p, a, rows, G, st)) launch<N4, 32, 4, 3>(a, rows, G, st);
+        }
     } else {
-        if (!try_launch_staged<F8, 48, 3>(p, a, rows, G, st)) launch<F8, 48, 3, 2>(a, rows, G, st);
+        if (expand_fp16) {
+            if (!try_launch_staged<F8, 48, 3>(p, a, rows, G, st)) launch<F8, 48, 3, 2>(a, rows, G, st);
+        } else if (!p.host_vmm || !try_launch_raw_staged<F8, 48, 3, 2>(p, a, rows, G, st)) {
+            if (!p.host_vmm || !try_launch_staged<F8, 48, 3>(p, a, rows, G, st)) launch<F8, 48, 3, 2>(a, rows, G, st);
+        }
     }
     if (const cudaError_t e = cudaGetLastError(); e != cudaSuccess)
         throw std::runtime_error(std::string("museglimmer attn_prompt: ") + cudaGetErrorString(e));

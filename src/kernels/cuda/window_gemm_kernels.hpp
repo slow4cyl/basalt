@@ -11,18 +11,21 @@ namespace basalt::kernels::wgemm::detail {
 const Kernel& f8(int kw, int nt);
 const Kernel& bf16(int nt);
 const Kernel& q8(int nt);
+const Kernel& q8_columns(int nt, bool pair);
+/// Q8 as a SwiGLU pair (gate rows in the first warps, up rows in the others), 32 rows of each a block.
+const Kernel& q8_swiglu(int nt);
 /// NVFP4's planning kernels, alone and as a SwiGLU pair: their rows and residency set a call's slices.
 const Kernel& nvfp4();
 const Kernel& nvfp4_swiglu();
 /// NVFP4 windows at every width: more rows a warp, the slices planned with nvfp4 / nvfp4_swiglu.
 const Kernel& nvfp4_wide(int nt);
-const Kernel& nvfp4_swiglu_wide(int nt);
+const Kernel& nvfp4_swiglu_wide(int nt, int64_t rows, int64_t K);
 
-template <int F, int RS, int NM, int CH, int ST, int NT, int MW, int CS = 1, bool TM = false> Kernel make_kernel() {
+template <int F, int RS, int NM, int CH, int ST, int NT, int MW, int CS = 1, bool TM = false, bool Cols = false> Kernel make_kernel() {
     using C = Cfg<F, RS, NM, CH, ST>;
     Kernel k;
-    if constexpr (TM) k.fn_tm = wgemm_kernel<F, RS, NM, CH, ST, NT, MW, CS, true>;
-    else k.fn = wgemm_kernel<F, RS, NM, CH, ST, NT, MW, CS>;
+    if constexpr (TM) k.fn_tm = wgemm_kernel<F, RS, NM, CH, ST, NT, MW, CS, true, Cols>;
+    else k.fn = wgemm_kernel<F, RS, NM, CH, ST, NT, MW, CS, false, Cols>;
     k.threads = C::kThreads * CS / MW;
     k.smem = TM ? ST * NM * (RS * C::CB + (CH / 64) * 512) + 1024 : C::kSmem;
     k.rs = RS;

@@ -6,6 +6,7 @@
 #include "basalt/kernels/nvfp4_planes.hpp"
 #include "basalt/kernels/pdl.hpp"
 
+#include <cuda_fp16.h>
 #include <cuda_fp8.h>
 #include <cuda_runtime.h>
 
@@ -40,9 +41,9 @@ __device__ float block_sum(float v) {
         total = s;
     }
     __syncthreads();
-    const float r = total;
-    __syncthreads();
-    return r;
+    // The next call cannot write total until its first barrier, by which
+    // time every thread has read this result. The warp sums are separate.
+    return total;
 }
 
 // 1 / rms of a row of `width` values.
@@ -120,6 +121,29 @@ __global__ void __launch_bounds__(kThreads) embed_mx8_kernel(const uint8_t* __re
         const int i = threadIdx.x + j * kThreads;
         if (i >= width) break;
         const float v = ldexpf(float(*reinterpret_cast<const __nv_fp8_e4m3*>(&cv[j])), (int) sv[j] - 127);
+        row[i] = v;
+        ss += v * v;
+    }
+    const float total = block_sum(ss);
+    const float inv = norm ? 1.0f / sqrtf(total / (float) width + eps) : 1.0f;
+    for (int i = threadIdx.x; i < width; i += kThreads) out[(size_t) r * width + i] = row[i] * inv;
+}
+
+// One row of a Q8 table (Q8 planes, window_gemm.hpp: int8 codes [n_rows][width], then fp16 scales [n_rows][width / 32]): each
+// value the code times its block's scale (exact in fp32), then the weightless norm; the sum in the NVFP4 kernel's order.
+__global__ void __launch_bounds__(kThreads) embed_q8_kernel(const uint8_t* __restrict__ table, int64_t n_rows,
+                                                             const int32_t* __restrict__ tokens, int width, float eps, bool norm,
+                                                             float* __restrict__ out) {
+    bk::pdl_wait();
+    bk::pdl_launch_dependents();
+    extern __shared__ float row[];
+    const int r = blockIdx.x;
+    const int64_t tok = tokens[r];
+    const int8_t* codes = reinterpret_cast<const int8_t*>(table) + tok * width;
+    const __half* scales = reinterpret_cast<const __half*>(table + n_rows * width) + tok * (width / 32);
+    float ss = 0.f;
+    for (int i = threadIdx.x; i < width; i += kThreads) {
+        const float v = (float) codes[i] * __half2float(scales[i >> 5]);
         row[i] = v;
         ss += v * v;
     }
@@ -278,11 +302,34 @@ __global__ void __launch_bounds__(kEndThreads) ffn_end_kernel(FfnEnd f, int widt
         }
 }
 
+// h = silu(gate) * up as the window products' SwiGLU epilogue forms it (window_gemm.cuh), rounded once to bf16
+__global__ void swiglu_bf16_kernel(const float* __restrict__ gate, const float* __restrict__ up, int64_t n, uint16_t* __restrict__ out) {
+    bk::pdl_wait();
+    bk::pdl_launch_dependents();
+    for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (int64_t) gridDim.x * blockDim.x) {
+        const float g = gate[i], u = up[i];
+        const float h = g / (1.0f + expf(-g)) * u;
+        out[i] = bk::bf16_from_f32(h);
+    }
+}
+
 __global__ void softcap_kernel(const float* __restrict__ in, int64_t ld_in, int64_t n, float mult, float cap, float* __restrict__ out) {
     bk::pdl_wait();
     bk::pdl_launch_dependents();
     const int r = blockIdx.y;
     const float inv = 1.0f / cap;
+    const int64_t row = r * ld_in, dst = r * n;
+    if (((row | dst | n) & 3) == 0 && (((uintptr_t) in | (uintptr_t) out) & 15) == 0) {
+        for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n / 4; i += (int64_t) gridDim.x * blockDim.x) {
+            float4 v = reinterpret_cast<const float4*>(in + row)[i];
+            v.x = cap * tanhf(v.x * mult * inv);
+            v.y = cap * tanhf(v.y * mult * inv);
+            v.z = cap * tanhf(v.z * mult * inv);
+            v.w = cap * tanhf(v.w * mult * inv);
+            reinterpret_cast<float4*>(out + dst)[i] = v;
+        }
+        return;
+    }
     for (int64_t i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (int64_t) gridDim.x * blockDim.x)
         out[r * n + i] = cap * tanhf(in[r * ld_in + i] * mult * inv);
 }
@@ -311,6 +358,24 @@ void embed_rows_mx8(const uint8_t* table, const int32_t* tokens, int rows, int w
     bk::launch_pdl(embed_mx8_kernel, dim3((unsigned) rows), dim3(kThreads), smem, (cudaStream_t) stream, table, tokens, width, eps,
                    norm, out);
     check("embed_rows_mx8");
+}
+
+void embed_rows_q8(const uint8_t* table, int64_t n_rows, const int32_t* tokens, int rows, int width, float eps, float* out,
+                   void* stream, bool norm) {
+    if (rows <= 0) return;
+    if (width % 32) throw std::invalid_argument("museglimmer embed_rows_q8: a width not a multiple of 32");
+    const size_t smem = (size_t) width * sizeof(float);
+    cudaFuncSetAttribute(embed_q8_kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) smem);
+    bk::launch_pdl(embed_q8_kernel, dim3((unsigned) rows), dim3(kThreads), smem, (cudaStream_t) stream, table, n_rows, tokens, width,
+                   eps, norm, out);
+    check("embed_rows_q8");
+}
+
+void swiglu_bf16(const float* gate, const float* up, int64_t n, void* out, void* stream) {
+    if (n <= 0) return;
+    bk::launch_pdl(swiglu_bf16_kernel, dim3((unsigned) ((n + 255) / 256)), dim3(256), 0, (cudaStream_t) stream, gate, up, n,
+                   static_cast<uint16_t*>(out));
+    check("swiglu_bf16");
 }
 
 void add_norm(float* x, const float* y, const float* w, float eps, int rows, int width, void* stream) {

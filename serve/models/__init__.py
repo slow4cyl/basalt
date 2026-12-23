@@ -46,6 +46,7 @@ class Dialect:
     grammar_bans_thinking = False           # thinking off: a request's grammar is told, so its think tag never opens
     minimal_effort = False                  # the template has a `minimal` level (else minimal is thinking off)
     none_effort = False                     # the template has a `none` level that still opens a short thinking block
+    named_tool_results = False             # template requires a function name for each result
     late_system = False                     # a system message after the first keeps its role (else it is sent as the user's)
     capped_finish = False                   # the parser's finish() takes `capped`: the token cap ended the output
     # what the model's template does with a conversation, as llama.cpp's /props `chat_template_caps` names it
@@ -58,7 +59,7 @@ class Dialect:
 
     def openai_to_messages(self, req: dict) -> tuple[list[dict], list[dict] | None, dict]:
         """Parse Chat Completions input for both generation and /apply-template."""
-        return frontend.openai_to_messages(req, self.late_system)
+        return frontend.openai_to_messages(req, self.late_system, named_results=self.named_tool_results)
 
     def template_kwargs(self, kwargs: dict) -> dict:
         """The frontend's template kwargs as this model's template names them: `preserve_reasoning` (keep earlier

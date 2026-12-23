@@ -473,9 +473,8 @@ def video_text(times: list[float], rows: int) -> str:
 
 class _Renderer:
     """The pack's template, with the template's own `bos_token`, transformers' `strftime_now` (the template writes the day's
-    date with it unless the render names `current_date`), each tool result named after its call (the server
-    orders a turn's results by their calls and drops the ids, so the n-th result of a run answers the turn's n-th call),
-    and each call's arguments as an object (the template has no JSON parser)."""
+    date with it unless the render names `current_date`), each tool result named after its call (by ID when
+    available, otherwise by its position in a legacy run), and each call's arguments as an object (the template has no JSON parser)."""
 
     def __init__(self, source: str):
         self.inner = frontend.ChatTemplate(source)
@@ -518,6 +517,7 @@ class MuseGlimmer(Dialect):
     reasoning_wrap_up = "\n\nI have thought about this long enough; time to give my answer." + EOM + START + ROLE
     closes_message_for_call = True      # a call is a message of its own: the open one (commentary) ends first
     marked_controls = FRAMING
+    named_tool_results = True
     late_system = True                  # the template writes a system turn wherever the conversation holds one
     answer_lead = ""
     call_newlines = 0

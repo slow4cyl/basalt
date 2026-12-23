@@ -5,7 +5,7 @@
 
 namespace basalt::models::museglimmer {
 
-// A prompt read in pieces of the canonical grid (each ends at the next multiple of kChunk of the absolute position): a
+// A prompt read in pieces of the canonical grid (each ends at the next multiple of the chunk size at the absolute position): a
 // piece that reaches past its chunk's first decode window of rows runs the prompt path, one within them decode windows,
 // so a prompt's rows take the same arithmetic in one call, one call a piece, or calls cut past a chunk's first window
 // (the server's turn checkpoint). A piece read beside batch windows (r.beside, on a worker thread)
@@ -17,24 +17,63 @@ model::Result Session::prefill_chunk(const model::PrefillRequest& r) {
     if (stale_ && r.pos > 0) return stale();
     if (r.pos + r.n_tokens > m_.context()) return {model::Status::Refused, "museglimmer: the prompt runs past the context"};
     if (model::Result b = kv_back(r.pos + r.n_tokens); !b.ok()) return b;
+    keep_before(r.pos);
     hist_.resize((size_t) std::min<int64_t>(r.pos, (int64_t) hist_.size()));
     stale_ = true;   // until the rows are in (an error or an exception leaves it set)
     std::string err;
     const cudaStream_t ps = r.beside ? sh_->prompt.beside_stream() : stream_;
     if (r.beside) cudaStreamSynchronize(stream_);   // after the session's own work
+    // The request only promises continuity to this stop. Leave split, concurrent
+    // and non-text paths alone. A cancelled read can resume sooner than planned.
+    const bool skip_unread = !r.beside && !m_.cut().split() && g_.q8;
+    const int grid = prompt_chunk(g_);
+    const int64_t end = r.pos + r.n_tokens;
+    const int64_t stop = end + std::clamp<int64_t>(r.rows_after, 0, m_.context() - end);
+    // With two global KV heads, 12 consumer warps, G=16 and 170 SMs,
+    // 1020 rows fill exactly one wave. 1024 needs a second wave for
+    // eight warps. Repartition only a continuous span of prompt rows.
+    // A final decode fragment on the canonical grid remains untouched.
+    const int64_t begin = std::max<int64_t>(32768, r.pos);
+    const int64_t limit = end % grid <= kRows ? end - end % grid : end;
+    // A cached turn can start near the end of a grid cell. Two partial
+    // reads then scan the same long history. Combine complete prompt
+    // spans when this eliminates a pass, preserving the final decode tail.
+    const int64_t span = limit - begin;
+    const bool edit = skip_unread && span > 0 && span < 4 * grid && q8_prefill_mode() == Q8Prefill::Int8 &&
+                      (span <= 1020 || !ds_ || !draft_reaches(*ds_, begin, (int)span, stop)) &&
+                      (span + 1019) / 1020 < (limit - 1) / grid - begin / grid + 1;
+    int sms = 0;
+    const bool packed = skip_unread && !g_.q6k && !r.yield && m_.kv_host_vmm() && m_.sessions() == 1 &&
+                        m_.kv_type() == KvType::I8 && q8_prefill_mode() != Q8Prefill::Both &&
+                        grid == 1024 && g_.n_head == 32 && g_.n_kv == 2 && (span >= 4 * grid || edit) &&
+                        cudaDeviceGetAttribute(&sms, cudaDevAttrMultiProcessorCount, m_.device()) == cudaSuccess && sms == 170;
     int windows = 0;
     for (int t0 = 0; t0 < r.n_tokens;) {
         if (r.stop && r.stop()) break;
         const int64_t at = r.pos + t0;
-        const int n = (int) std::min<int64_t>(r.n_tokens - t0, (at / kChunk + 1) * kChunk - at);
-        if ((at + n - 1) % kChunk >= kRows) {   // the prompt path
+        const bool inside = packed && at >= begin && at < limit;
+        int n = (int) std::min<int64_t>(r.n_tokens - t0, (at / grid + 1) * grid - at);
+        if (inside) {
+            const int left = (int) (limit - at);
+            // Avoid an extra thin tail after a series of full chunks.
+            n = left <= 1020 ? left : left < 1530 ? (left + 1) / 2 : 1020;
+        }
+        if (inside || (at + n - 1) % grid >= kRows) {   // the prompt path
+            staged_parts_ = 0;
+            prefix_valid_[1] = 0;
+            const bool taps = !skip_unread || (ds_ && draft_reaches(*ds_, at, n, stop));
+            const bool kv_only = skip_unread && at + n < stop;
+            // The target can share a read. The drafter's BF16 reductions
+            // can depend on the row count, so keep its original shapes.
+            const int cut = edit && inside && taps ? grid - (int)(at % grid) : 0;
             try {
                 if (m_.cut().split()) split_prompt(r.tokens + t0, nullptr, n, at);
-                else sh_->prompt.chunk(r.tokens + t0, n, at, caches_, ps, r.beside);
+                else sh_->prompt.chunk(r.tokens + t0, n, at, caches_, ps, r.beside, -1, taps, kv_only, cut);
             } catch (const std::exception& e) {
                 return {model::Status::Error, std::string("museglimmer: the prompt: ") + e.what()};
             }
-            if (ds_) sh_->prompt.draft_commit(*ds_, n, at, ps);
+            if (ds_ && taps) sh_->prompt.draft_commit(*ds_, n, at, ps, cut);
+            else if (ds_) note_skip(*ds_, at, n);
             if (!check(err)) return {model::Status::Error, "museglimmer: " + err};
             if (cudaStreamSynchronize(ps) != cudaSuccess) return {model::Status::Error, "museglimmer: the prompt failed"};
             hist_.insert(hist_.end(), r.tokens + t0, r.tokens + t0 + n);
@@ -74,7 +113,9 @@ model::Result Session::lend_encoder() {
     // ENC runs between calls, each of which syncs its stream: nothing reads the prompt path's buffers until they come back
     Shared* sh = sh_.get();
     const uint64_t spare = m_.card_spare();
-    enc.set_lender({[sh, spare](uint64_t want, std::string& e) {
+    const bool drop_graphs = m_.kv_host_vmm() && m_.kv_alias_prompt() && alone();
+    enc.set_lender({[this, sh, spare, drop_graphs](uint64_t want, std::string& e) {
+                        if (drop_graphs) clear_graphs();
                         sh->prompt.park();
                         size_t free_b = 0, total_b = 0;
                         cudaMemGetInfo(&free_b, &total_b);
@@ -142,13 +183,17 @@ model::Result Session::prefill_embeddings(const float* rows, int n_rows, int64_t
     if (pos + n_rows > m_.context()) return {model::Status::Refused, "museglimmer: the prompt runs past the context"};
     if (model::Result b = kv_back(pos + n_rows); !b.ok()) return b;
     m_.encoder().release();   // the prompt path's buffers back, should a request read rows without images_done
+    keep_before(pos);
+    staged_parts_ = 0;
+    prefix_valid_[1] = 0;
     hist_.resize((size_t) std::min<int64_t>(pos, (int64_t) hist_.size()));
     stale_ = true;   // until the rows are in
     std::string err;
     const int E = g_.n_embd;
+    const int grid = prompt_chunk(g_);
     for (int t0 = 0; t0 < n_rows;) {   // pieces of the canonical grid, as prefill_chunk reads a prompt
         const int64_t at = pos + t0;
-        const int n = (int) std::min<int64_t>(n_rows - t0, (at / kChunk + 1) * kChunk - at);
+        const int n = (int) std::min<int64_t>(n_rows - t0, (at / grid + 1) * grid - at);
         try {
             if (m_.cut().split()) split_prompt(nullptr, rows + (size_t) t0 * E, n, at);
             else sh_->prompt.picture(rows + (size_t) t0 * E, n, at, caches_, stream_);

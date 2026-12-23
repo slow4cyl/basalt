@@ -49,6 +49,17 @@ namespace basalt::models::museglimmer {
 namespace bk = basalt::kernels;
 namespace wg = basalt::kernels::wgemm;
 
+inline int64_t host_stage_bucket(int64_t cells, int64_t max_ctx) {
+    constexpr int64_t kGran = 32768;
+    const int64_t b = ((std::max<int64_t>(cells, 1) + kGran - 1) / kGran) * kGran;
+    return std::min(b, max_ctx);
+}
+
+inline int64_t host_dma_prefix(int64_t min_pos) {
+    constexpr int64_t kGran = 16384;
+    return min_pos > 0 ? (min_pos / kGran) * kGran : 0;
+}
+
 constexpr int kStage = 4;   // pinned staging slots for a call's tokens and positions
 
 // The forward scratch every session of the model shares (one call at a time: each call syncs its stream before it
@@ -69,12 +80,36 @@ struct Shared {
     StqDecodeScratch stq;                                                // dense STQ decode scratch (when pack.has_stq)
     float* attn_scr = nullptr;
     float* hraw = nullptr;                                               // raw head rows, reused by the drafter
+    // a pack with Q6_K matrices (its decode products run native_mmvq over Q8_1 rows; geo.q6k), else null:
+    void* xq = nullptr;                                                  // a product's activations as Q8_1 blocks [R][K / 32] (36 bytes each)
+    float* yc = nullptr;                                                 // a product's rows before they go to a wider row stride [R][rows]
+    float *gf = nullptr, *uf = nullptr;                                  // an MLP's gate and up (fp32) when they cannot run as one SwiGLU call [R][n_ff]
     float* blog = nullptr;                                               // a batch's logits [R][V]
     int32_t* io = nullptr;                                               // tokens [R], positions [R]
     int32_t* tree = nullptr;                                             // a tree window's key tables [kRows][kTreeSlots], then its rows' depths [kRows]
     model::BatchShared batch;
     DraftScratch draft;                                                  // with a drafter (drafter.hpp)
     cudaEvent_t draft_done = nullptr;                                    // the last drafter pass on `draft`
+    void *kv_k[2] = {}, *kv_v[2] = {};                                   // ping-pong decode staging for host-VMM global KV
+    uint64_t kv_cap_bytes = 0;
+    int kv_stage_slots = 0;
+    bool kv_alias_prompt = false;
+    size_t kv_alias_stride = 0;
+    struct Copy {
+        const void *src_k, *src_v;
+        uint8_t *k, *v;
+        bool borrowed;
+    };
+    int64_t cache_cells = 0;
+    std::vector<Copy> prefix; // only the one-slot host path
+    // Before the live cells reach the upper end of each transfer slot,
+    // its unused end can hold another plane. Both maps share the arena.
+    int64_t alternate_cells = 0, upper_start = 0;
+    bool using_ends = false;
+    std::vector<Copy> alternate;
+    cudaStream_t kv_copy = nullptr;
+    cudaEvent_t kv_copy_ready[2] = {};
+    cudaEvent_t kv_copy_done[2] = {};
     PromptPath prompt;
     std::unique_ptr<Shared> side;
     std::unique_ptr<SplitShared> split;                                  // [split] the later cards' (split_run.hpp)
@@ -83,6 +118,11 @@ struct Shared {
     ~Shared();
     bool init(const MuseGlimmerModel& m, int rows, bool main, std::string& err, bool head = true);
 };
+
+/// One product of the pack's matrix `m` (any of its formats) against the bf16 rows `act` ([rows][K], dense): y[t * ld_y + r].
+/// A window kernel (NVFP4, Q8) or, for a Q6_K matrix, native_mmvq over the rows' Q8_1 blocks (x's scratch); the bits of a row
+/// do not depend on the rows beside it for either.
+void mat_product(const Shared& x, const Mat& m, float* y, int64_t ld_y, int rows, const void* act, cudaStream_t st);
 
 class Session final : public model::BatchSession {
 public:
@@ -182,7 +222,7 @@ public:
 
     // ---- conversations: the global layers' cells by position (save_cells / restore_cells), the window rings by checkpoint
     // (running_state). A checkpoint at `pos` holds a ring's cells of the window's positions before `pos`, the only ones a
-    // row at `pos` or later reads; the ring holds them while the session has not run more than kChunk rows past `pos`.
+    // row at `pos` or later reads; the ring holds them while the session has not run more than a prompt chunk past `pos`.
     // session_state.cpp
     size_t running_bytes() const override;
     model::Result running_state(int64_t pos, bool save, core::RunningState& st) override;
@@ -195,6 +235,12 @@ public:
     }
     size_t cell_bytes() const { return (size_t) kv_cell_bytes(layer_kv(m_.kv_type(), false), g_.n_kv, g_.hd); }
     size_t cells_bytes(int64_t positions) const override;
+    bool reuses_restored_cells() const override {
+        return alone() && m_.kv_host_vmm() && !m_.cut().split() && g_.q8 && !g_.q6k && m_.kv_type() == KvType::I8;
+    }
+    size_t cells_capture_bytes(int64_t positions, const core::ConversationKvReuse* reuse) const override;
+    model::Result save_reusing_cells(std::vector<core::ConversationKv>& kv, int64_t positions,
+                                     core::ConversationKvReuse& reuse, size_t* reused_bytes) override;
     model::Result save_cells(std::vector<core::ConversationKv>& kv, int64_t positions) override;
     model::Result restore_cells(const std::vector<core::ConversationKv>& kv, int64_t positions) override;
     model::Result kv_back(int64_t positions) override;
@@ -202,15 +248,16 @@ public:
     std::string kv_pool_line() const override;
     int kv_fits_after(int64_t positions, const ModelSession& freed) override;
     // a split reads its prompts between the windows (its prompt chunks cross the cards on their streams)
-    int prefill_window_rows() const override { return m_.cut().split() ? 0 : kChunk; }
+    int prefill_window_rows() const override { return m_.cut().split() ? 0 : prompt_chunk(g_); }
     int prefill_beside_rows() const override { return 1; }
-    // the rings hold a checkpoint's cells while the session runs no more than kChunk rows past it (running_state)
-    int64_t checkpoint_lag_rows() const override { return kChunk; }
+    // the rings hold a checkpoint's cells while the session runs no more than a prompt chunk past it (running_state)
+    int64_t checkpoint_lag_rows() const override { return prompt_chunk(g_); }
     std::vector<CardKv> kv_by_card() const override;
     std::vector<CardKv> kv_unmapped_by_card() const override;
 
 private:
     model::Result lend_encoder();   // session_prompt.cpp: the encoder's room from the prompt path's buffers
+    void clear_graphs();
     static model::Result stale() {
         return {model::Status::Error, "museglimmer: a failed read left the conversation's state unknown: start it over or restore a checkpoint"};
     }
@@ -226,10 +273,16 @@ private:
     void attn_rows(const Attn& a, int64_t qd, int rows, cudaStream_t st);
     void product(const Shared& x, const Mat& m, float* y, int64_t ld_y, int rows, const void* act, cudaStream_t st);
     void mx8_mlp(const Shared& x, const LayerWeights& w, int rows, cudaStream_t st);
-    void body(int rows, int head, int64_t full_keys, float* logits, bool tree = false);
+    /// A layer's attention projections (q, gate, k, v rows into x.qg) and its MLP's gate and up (their SwiGLU as bf16 rows
+    /// into x.act_h): a pack's layer may hold Q8_0 and Q6_K matrices side by side (each runs its own type's kernel)
+    void attn_products(const Shared& x, const LayerWeights& w, int rows, cudaStream_t st);
+    void gate_up(const Shared& x, const LayerWeights& w, int rows, cudaStream_t st);
+    bool body(int rows, int head, int64_t full_keys, float* logits, bool tree = false, int64_t dma_prefix = 0,
+              int64_t staged = 0, bool carry = false, bool resident = false);
     // layers l0 .. l1 - 1 on the rows in x (x.act holds layer l0's attention input; after the last layer x.xn holds the
     // final norm's output, else x.act the next layer's attention input), on stream st
-    void layers(Shared& x, int l0, int l1, int rows, int64_t full_keys, cudaStream_t st, bool tree = false);
+    void layers(Shared& x, int l0, int l1, int rows, int64_t full_keys, cudaStream_t st, bool tree = false,
+                int64_t dma_prefix = 0, int64_t staged = 0, bool resident = false);
     // session_decode.cpp: a solo window over the drafter's tree (the request's leading tree nodes); false when the window
     // is not one (the caller runs it as a path)
     bool tree_window(const model::DecodeRequest& r, model::Result& res);
@@ -247,9 +300,10 @@ private:
     // [split] split_forward.cpp: the session's part of the split, a window's graphs over the cards (`key`: the window's
     // shape, or the batch's composition from view_), a prompt chunk's or a picture's rows over the cards' prompt paths
     bool split_init(std::string& err);
-    bool split_window(int rows, int head, int64_t full_keys, float* logits, uint64_t shape, std::string& err);
-    void split_card_body(int card, int rows, int64_t full_keys);
-    void split_main_body(int rows, int64_t full_keys);
+    bool split_window(int rows, int head, int64_t full_keys, float* logits, uint64_t shape, std::string& err,
+                      int64_t dma_prefix = 0);
+    void split_card_body(int card, int rows, int64_t full_keys, int64_t dma_prefix = 0);
+    void split_main_body(int rows, int64_t full_keys, int64_t dma_prefix = 0);
     void split_head_body(int rows, int head, float* logits);
     void split_prompt(const int32_t* tokens, const float* rows, int n, int64_t pos0);
     bool split_sync() const;
@@ -264,6 +318,51 @@ private:
     cudaStream_t stream_ = nullptr;
     std::vector<void*> bufs_;
     std::vector<void*> pinned_;
+    // Prefixes in prompt scratch are valid only until the next prompt product.
+    // Committed cells in private storage survive an append in the same session.
+    int64_t prefix_valid_[2] = {};
+    // A solo session can start loading the first global layer when the
+    // previous window and the drafter no longer use its transfer slot.
+    // Only full committed buckets are candidates. The host owns the KV.
+    static constexpr unsigned kDuringHead = 1, kWithDraft = 2;
+    static constexpr int64_t kHeadSpan = 98304, kDraftSpan = 184320;
+    int64_t staged_bucket_ = 0;
+    unsigned staged_parts_ = 0;
+    int64_t staged_until(int64_t end, unsigned parts) const {
+        return std::min(end, x_->cache_cells + ((parts & kDuringHead) ? kHeadSpan : 0) +
+                            ((parts & kWithDraft) ? kDraftSpan : 0));
+    }
+    bool can_stage(int64_t end) const {
+        return x_ && end >= x_->cache_cells + 131072 && !view_ && !x_->prefix.empty() &&
+               x_->kv_cap_bytes >= (size_t) end * cell_bytes() &&
+               x_->kv_copy && x_->kv_stage_slots == 2 && x_->kv_alias_prompt && x_ == sh_.get() && alone();
+    }
+    bool start_first(int64_t from, int64_t to, bool after_layers);
+    bool finish_first();
+    // A restore moves the original buffers to the conversation cache. Only this
+    // session, and only the part before its first rewrite, may consume them.
+    uintptr_t restored_image_ = 0;
+    int64_t restored_tokens_ = 0;
+    int64_t reusable_prefix(int64_t positions, const core::ConversationKvReuse& reuse) const;
+    model::Result save_global(std::vector<core::ConversationKv>& kv, int64_t positions,
+                              core::ConversationKvReuse* reuse, size_t* reused_bytes);
+    void keep_before(int64_t pos) {
+        restored_tokens_ = std::clamp(pos, int64_t{0}, restored_tokens_);
+        keep_device_before(pos);
+    }
+    void keep_device_before(int64_t pos) {
+        if (pos < staged_bucket_) staged_parts_ = 0;
+        for (auto& n : prefix_valid_) n = std::clamp(pos, int64_t{0}, n);
+    }
+    // Only the solo host path has a capped set of capture lengths.
+    static constexpr unsigned kSoloShift = 11;
+    int64_t transfer_end(int64_t pos) const {
+        if (!x_ || x_->prefix.empty() || !alone() || view_) return host_dma_prefix(pos);
+        return pos <= 0 ? 0 : (pos >> kSoloShift) << kSoloShift;
+    }
+    void select_prefix(int64_t pos);  // negative for a layout not known to fit
+    bool cache_prefix(int64_t end, std::string& err);
+    int64_t graph_prefix_ = -1, last_graph_prefix_ = -1;
     std::vector<SegKv> caches_;              // [layer]
     std::vector<core::PooledKv> pooled_;     // per card: its global layers' cells and rings; the main card's the logits too
     std::shared_ptr<Shared> sh_;
@@ -282,6 +381,7 @@ private:
     std::vector<int32_t> hist_;
     bool stale_ = false;
     core::HeadDraws draws_;                  // the request's bias and the requests on the last window's head rows
+    std::vector<int32_t> tree_history_;   // host penalty rows for a non-linear verify window
     int32_t* d_hist_ = nullptr;
     size_t d_hist_len_ = 0;
     int history_len_ = 0;

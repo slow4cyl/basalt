@@ -264,6 +264,97 @@ void merge(int rows, int window, int pos0, mg::KvType kt, std::mt19937& g) {
     for (void* p : {(void*) dq, (void*) dg, (void*) dk, (void*) dv, (void*) dp, (void*) scr, (void*) aa, (void*) ab}) cudaFree(p);
 }
 
+
+// embed_rows_q8: the table's rows as Q8 planes (codes [n][W], fp16 scales [n][W / 32]); un-normed rows are code x scale exactly,
+// normed rows the weightless norm of them (against double); the rows the tokens name, in any order, repeats included
+void embed_q8(int rows, std::mt19937& g) {
+    constexpr int W = 6656, N = 777;
+    std::vector<uint8_t> t((size_t) N * W + (size_t) N * (W / 32) * 2);
+    std::uniform_int_distribution<int> code(-127, 127);
+    std::normal_distribution<float> nd(0.f, 1.f);
+    int8_t* c = reinterpret_cast<int8_t*>(t.data());
+    __half* sc = reinterpret_cast<__half*>(t.data() + (size_t) N * W);
+    for (size_t i = 0; i < (size_t) N * W; ++i) c[i] = (int8_t) code(g);
+    for (size_t i = 0; i < (size_t) N * (W / 32); ++i) sc[i] = __float2half(0.002f + 0.003f * std::fabs(nd(g)));
+    std::vector<int32_t> tok(rows);
+    for (int32_t& v : tok) v = (int32_t) (g() % N);
+    uint8_t* dt = up(t);
+    int32_t* dk = up(tok);
+    float* o = zeros<float>((size_t) rows * W);
+    std::vector<float> h((size_t) rows * W);
+    for (bool norm : {false, true}) {
+        mg::embed_rows_q8(dt, N, dk, rows, W, 1e-6f, o, nullptr, norm);
+        cudaMemcpy(h.data(), o, h.size() * 4, cudaMemcpyDeviceToHost);
+        double worst = 0;
+        for (int r = 0; r < rows; ++r) {
+            std::vector<double> v(W);
+            double ss = 0;
+            for (int i = 0; i < W; ++i) {
+                v[i] = (double) ((float) c[(size_t) tok[r] * W + i] * __half2float(sc[(size_t) tok[r] * (W / 32) + i / 32]));
+                ss += v[i] * v[i];
+            }
+            const double inv = norm ? 1.0 / std::sqrt(ss / W + 1e-6) : 1.0;
+            for (int i = 0; i < W; ++i) worst = std::max(worst, std::fabs(h[(size_t) r * W + i] - v[i] * inv) / (std::fabs(v[i] * inv) + 1e-12));
+            if (!norm)
+                for (int i = 0; i < W; ++i)
+                    if (h[(size_t) r * W + i] != (float) v[i]) {
+                        std::printf("FAIL embed_q8 rows %d: un-normed value %d not code x scale exactly\n", rows, i);
+                        ++fails;
+                        break;
+                    }
+        }
+        if (worst > 2e-6) {
+            std::printf("FAIL embed_q8 rows %d norm %d: worst rel err %.3g\n", rows, (int) norm, worst);
+            ++fails;
+        }
+    }
+    cudaFree(dt); cudaFree(dk); cudaFree(o);
+}
+
+// swiglu_bf16: bf16(silu(gate) x up) from fp32 rows, against double within one bf16 rounding
+void swiglu(int64_t n, std::mt19937& g) {
+    const std::vector<float> a = rnd(n, g, 3.f), b = rnd(n, g, 2.f);
+    float *da = up(a), *db = up(b);
+    uint16_t* o = zeros<uint16_t>(n);
+    mg::swiglu_bf16(da, db, n, o, nullptr);
+    std::vector<uint16_t> h(n);
+    cudaMemcpy(h.data(), o, n * 2, cudaMemcpyDeviceToHost);
+    int bad = 0;
+    for (int64_t i = 0; i < n; ++i) {
+        const float r = (float) ((double) a[i] / (1.0 + std::exp(-(double) a[i])) * b[i]);
+        const uint16_t want = basalt::kernels::bf16_from_f32(r);
+        // one bf16 step either side of the double formula's rounding is the fp32 expf's slack
+        bad += std::abs((int) h[i] - (int) want) > 1 && std::fabs(r) > 1e-30f;
+    }
+    if (bad) {
+        std::printf("FAIL swiglu_bf16 n %lld: %d values off by more than a bf16 step\n", (long long) n, bad);
+        ++fails;
+    }
+    cudaFree(da); cudaFree(db); cudaFree(o);
+}
+
+__global__ void ref_softcap(const float* x, int ld, int n, float mult, float cap, float* y) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < n) y[blockIdx.y * n + i] = cap * tanhf(x[blockIdx.y * ld + i] * mult * (1.0f / cap));
+}
+
+void softcap(int rows, int n, int ld, int offset, std::mt19937& g) {
+    std::normal_distribution<float> dist(0.f, 32.f);
+    std::vector<float> x((size_t) rows * ld + offset);
+    for (auto& v : x) v = dist(g);
+    float *dx = up(x), *ref = up(x), *dst = up(x);
+    constexpr float mult = 0.673f, cap = 30.f;
+    ref_softcap<<<dim3((n + 255) / 256, rows), 256>>>(dx + offset, ld, n, mult, cap, ref);
+    mg::softcap_rows(dx + offset, ld, rows, n, mult, cap, dst + offset, nullptr);
+    ok("softcap", rows, ref, dst + offset, (size_t) rows * n * sizeof(float));
+    for (int t = 0; t < rows; ++t)
+        mg::softcap_rows(dx + offset + t * ld, ld, 1, n, mult, cap, dst + offset + t * n, nullptr);
+    ok("softcap single rows", rows, ref, dst + offset, (size_t) rows * n * sizeof(float));
+    cudaFree(dx);
+    cudaFree(ref);
+    cudaFree(dst);
+}
+
 }  // namespace
 
 int main() {
@@ -273,11 +364,17 @@ int main() {
         return 77;
     }
     std::mt19937 g(7);
-    for (int rows : {1, 2, 3, 5, 8, 16, 64, 2048}) glue(rows, g);
+    for (int rows : {1, 2, 3, 5, 8, 15, 16, 17, 64, 2048}) glue(rows, g);
+    for (int rows : {1, 2, 3, 8, 64, 513}) embed_q8(rows, g);
+    for (int64_t n : {1ll, 255ll, 4096ll, 2048ll * 19968ll}) swiglu(n, g);
     for (int rows : {1, 3, 4, 6, 16})
         for (int window : {2048, 0})
             for (int pos0 : {0, 40, 700, 2047, 5000})
                 for (mg::KvType kt : {mg::KvType::F16, mg::KvType::I8}) merge(rows, window, pos0, kt, g);
+    softcap(16, 202048, 202240, 0, g);
+    softcap(3, 777, 789, 0, g);
+    softcap(5, 1024, 1025, 0, g);
+    softcap(2, 1024, 1024, 1, g);
     merge(16, 2048, 8184, mg::KvType::I8, g);   // the path straddles the end of the ring
     if (cudaDeviceSynchronize() != cudaSuccess) {
         std::printf("FAIL: %s\n", cudaGetErrorString(cudaGetLastError()));

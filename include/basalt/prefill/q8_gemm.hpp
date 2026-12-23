@@ -14,6 +14,17 @@ namespace basalt::prefill::q8 {
 /// Row stride (in elements) of coalesced activation scales [cols / 32][act_scale_ld(rows)].
 inline int64_t act_scale_ld(int64_t rows) { return (rows + 127) & ~int64_t(127); }
 
+#ifdef __CUDACC__
+// GEMM reads full vectors through the last token tile. The last real row's quantization group owns its padding.
+template <int Lanes>
+__device__ __forceinline__ void store_act_scale(float* plane, int64_t row, int64_t rows, int64_t ld, float d) {
+    const int lane = threadIdx.x % Lanes;
+    if (lane == 0) plane[row] = d;
+    if (row == rows - 1)
+        for (int64_t i = rows + lane; i < ld; i += Lanes) plane[i] = 0.f;
+}
+#endif
+
 /// Row stride (in elements) of coalesced weight scales [cols / 32][scale_plane_ld(rows)].
 inline int64_t scale_plane_ld(int64_t rows) { return (rows + 127) & ~int64_t(127); }
 
@@ -21,7 +32,7 @@ inline int64_t scale_plane_ld(int64_t rows) { return (rows + 127) & ~int64_t(127
 /// block scales [cols / 32][act_scale_ld(rows)] (16-byte aligned).
 size_t act_bytes(int64_t rows, int64_t cols);
 
-/// The fp32 block scales [cols / 32][act_scale_ld(rows)] inside `act`, for a producer that writes activations itself.
+/// The fp32 block scales [cols / 32][act_scale_ld(rows)] inside `act`, for producers that zero-pad each scale plane to its stride.
 float* act_scales(void* act, int64_t rows, int64_t cols);
 
 /// Bytes of transposed fp16 weight block scales [cols / 32][scale_plane_ld(rows)] for a [rows x cols] Q8_0 matrix.
@@ -33,6 +44,10 @@ void transpose_scales(const uint16_t* row_major, int64_t rows, int64_t cols, uin
 
 /// Quantizes rows of x (`ld` floats apart) to Q8 planes: per 32-value block, d = amax / 127 (fp32), q = round(x / d).
 void quantize(const float* x, int64_t rows, int64_t cols, int64_t ld, void* act, void* stream);
+
+/// Quantize contiguous FP32 rows after rounding each value to BF16. With `up`, apply SwiGLU(x, up) before rounding.
+/// Return false without writing when alignment or shape requires separate packing.
+bool pack_bf16(const float* x, const float* up, int64_t rows, int64_t cols, void* act, void* stream);
 
 /// `quantize` for 16-bit rows (`bf16` false: FP16 bits, true: BF16 bits): each value widened to fp32 exactly, then the
 /// same rule, so the planes are `quantize`'s of the widened rows bit for bit.
@@ -64,7 +79,16 @@ struct Segment {
 void gemm_segmented(const Segment* seg, int nseg, int64_t w_cols, const void* act, int64_t rows, Epilogue epi,
                     void* stream);
 
+/// Use two equal dense Q8 matrices to produce the down projection's Q8 input.
+/// The input and output are distinct act_bytes() buffers. Only weights, row counts
+/// and scale planes are read from the segments. Returns false before any launch
+/// if the layout or shape needs the separate GEMM and packing path.
+bool pack_swiglu(const Segment& gate, const Segment& up, int64_t cols, const void* act, int64_t rows,
+                 void* packed, void* stream);
+
+/// For full dense prompt chunks, balance_tail permits an extra launch of smaller tiles over
+/// disjoint output columns. Every dot product still traverses K once in the same order.
 void gemm(const int8_t* w, const uint16_t* w_scales_t, int64_t w_rows, int64_t w_cols, const void* act, int64_t rows,
-          float* dst, int64_t ld_dst, Epilogue epi, void* stream);
+          float* dst, int64_t ld_dst, Epilogue epi, void* stream, bool balance_tail = false);
 
 }  // namespace basalt::prefill::q8

@@ -314,15 +314,25 @@ __global__ void __launch_bounds__(32) candidate_tree_pairs_kernel(
 
 void candidate_tree(const float* lp_rows, int stride, int top, const float* h, const uint16_t* pred, const uint16_t* succ,
                     int rank, const int32_t* anchor, int max_depth, int n_nodes, DraftTree* out, void* stream,
-                    const float* u_scale, const float* c_scale, float* pairs) {
+                    const float* u_scale, const float* c_scale, float* pairs, uint16_t* local) {
     if (n_nodes <= 0 || n_nodes > 32 || top <= 0 || top > 64 || rank <= 0 || rank % 32 || rank > 1024) {
         basalt::log::error("basalt", "candidate_tree: invalid n_nodes=%d top=%d rank=%d", n_nodes, top, rank);
         std::exit(1);
     }
     const cudaStream_t st = (cudaStream_t) stream;
     if (pairs != nullptr && max_depth > 0 && max_depth <= 65535) {   // the depths are the pair launch's grid height
-        launch_pdl(candidate_pairs_kernel<true>, dim3((unsigned) top, (unsigned) max_depth), dim3((unsigned) (std::min(top, 32) * 32)), 0,
-                   st, lp_rows, stride, top, h, pred, succ, rank, anchor, pairs, SelectorRows{}, u_scale, c_scale);
+        const dim3 grid((unsigned) top, (unsigned) max_depth), block((unsigned) (std::min(top, 32) * 32));
+        if (local && !(((uintptr_t) local | (uintptr_t) pred | (uintptr_t) succ) & 15)) {
+            const int nprev = 1 + (max_depth - 1) * top;
+            launch_pdl(gather_selector_kernel, dim3((unsigned) (nprev + max_depth * top)), dim3(32), 0, st,
+                       lp_rows, stride, top, pred, succ, rank, anchor, nprev, local);
+            launch_pdl(candidate_pairs_kernel<true, true>, grid, block, 0, st, lp_rows, stride, top, h,
+                       (const uint16_t*) local, (const uint16_t*) local + (size_t) nprev * rank, rank, anchor, pairs,
+                       SelectorRows{}, u_scale, c_scale);
+        } else {
+            launch_pdl(candidate_pairs_kernel<true>, grid, block, 0, st, lp_rows, stride, top, h, pred, succ,
+                       rank, anchor, pairs, SelectorRows{}, u_scale, c_scale);
+        }
         launch_pdl(candidate_tree_pairs_kernel, dim3(1), dim3(32), 0, st, lp_rows, stride, top, anchor, max_depth,
                    n_nodes, out, (const float*) pairs);
     } else {

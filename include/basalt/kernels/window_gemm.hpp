@@ -25,10 +25,18 @@ enum class Format {
     Bf16,    // [rows][K]
     Q8,      // Q8_0 in planes: int8 codes [rows][K], then fp16 scales [rows][K / 32] (q8_planes); a code times its scale
              // rounds to bf16
+    Q6K,     // Q6_K in ggml's 210-byte blocks as the file holds them: NOT a window kernel (wgemm::gemm refuses it); the
+             // model's decode products run it on native_mmvq (native_q6_k_mmvq) over Q8_1 rows, its prompt products
+             // dequantize it to bf16 (dequant_bf16) for cuBLAS
 };
 
 /// Q8_0 blocks (rows x K, ggml's 34-byte blocks) into Q8 planes, the same bytes, `planes` distinct from `blocks`.
 void q8_planes(const void* blocks, int64_t rows, int64_t K, void* planes, void* stream);
+
+/// Q8 planes (rows x K) as the BF16 values the window kernel multiplies by: each code times its scale (the scale rounded to bf16
+/// first), rounded to bf16 as the kernel rounds it, so a prompt's cuBLAS product over `out` ([rows][K]) and a decode window's
+/// product see the same weights. Column scales use [K / 32][rows] in place of [rows][K / 32].
+void q8_to_bf16(const void* planes, int64_t rows, int64_t K, uint16_t* out, void* stream, bool columns = false);
 
 /// Bytes of a window's activations for K values per row: [16][K] bf16.
 std::size_t act_bytes(int64_t K);
@@ -77,6 +85,7 @@ struct Call {
     int n = 1;
     Epilogue epi = Epilogue::Store;
     void* act_out = nullptr;   // SwiGLU: h also as bf16 rows for the next product ([16][rows], act_bytes(rows)); m[0].y may be null
+    bool q8_columns = false;   // Q8 only, complete matrices. Scale shape [K / 32][rows] with rows divisible by 128.
 };
 
 /// The device whose SM count plans every call (its K slices, so its rounding); -1 (the default): the current one.  A card

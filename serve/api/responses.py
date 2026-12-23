@@ -35,7 +35,7 @@ import time
 import uuid
 
 from serve.api.logprobs import MAX_TOP as MAX_TOP_LOGPROBS, REQUEST_KEY as LOGPROBS_KEY
-from serve.frontend import IMAGE_PARTS, VIDEO_PARTS, Event, _parts_of, effort_kwargs, place_late_system, stable_tool_order
+from serve.frontend import IMAGE_PARTS, VIDEO_PARTS, Event, _parts_of, effort_kwargs, name_tool_results, place_late_system, stable_tool_order
 
 ENCRYPTED_PREFIX = "basalt.r1:"                   # our own reasoning replay strings; others' are ignored
 COMPACTION_ITEMS = ("compaction", "context_compaction")
@@ -216,7 +216,7 @@ def _tool_output(item, param):
     return out if isinstance(out, str) else _content(out, param + ".output")
 
 
-def input_messages(req: dict, late_system: bool = False) -> list[dict]:
+def input_messages(req: dict, late_system: bool = False, *, named_results: bool = False) -> list[dict]:
     """`instructions` + `input` -> the chat template's messages. `late_system`: as in frontend.openai_to_messages."""
     messages = []
     instructions = req.get("instructions")
@@ -343,7 +343,7 @@ def input_messages(req: dict, late_system: bool = False) -> list[dict]:
         omitted = "compaction history" if skipped_compaction else "inter-agent history"
         raise ResponsesError(f"no conversation remains after skipping unreadable {omitted}; "
                              "resend readable history or send a new message", "input", "unsupported_parameter")
-    _order_tool_results(messages)
+    _order_tool_results(messages, named_results)
     # leading system/developer messages merge into one system message; later ones stay in their place
     lead = 0
     while lead < len(messages) and messages[lead]["role"] == "system" and isinstance(messages[lead]["content"], str):
@@ -357,7 +357,7 @@ def input_messages(req: dict, late_system: bool = False) -> list[dict]:
     return place_late_system(messages, late_system)
 
 
-def _order_tool_results(messages):
+def _order_tool_results(messages, named_results=False):
     """Reorder each run of tool messages to match the preceding assistant turn's calls, then drop the private ids."""
     i = 0
     while i < len(messages):
@@ -368,6 +368,8 @@ def _order_tool_results(messages):
         while j < len(messages) and messages[j]["role"] == "tool":
             j += 1
         prev = messages[i - 1] if i else {}
+        if named_results:
+            name_tool_results(prev, messages[i:j])
         order = [c.get("_call_id") for c in prev.get("tool_calls") or []]
         rank = {cid: k for k, cid in enumerate(order) if isinstance(cid, str) and cid}
         messages[i:j] = sorted(

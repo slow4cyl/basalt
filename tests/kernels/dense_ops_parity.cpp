@@ -727,15 +727,23 @@ int main() {
             const auto same_tree = [&](int top, int depth, int nodes, const float* us, const float* cs, const int32_t* anc) {
                 float* dpairs = nullptr;
                 cudaMalloc(&dpairs, basalt::kernels::candidate_path_pair_floats(depth, top) * 4);
-                DraftTree t[2];
-                for (int f = 0; f < 2; ++f) {
+                const size_t count = (size_t) (1 + (2 * depth - 1) * top) * R;
+                uint16_t* local = nullptr;
+                cudaMalloc(&local, (count + 16) * 2);
+                cudaMemset(local, 0xd1, (count + 16) * 2);
+                DraftTree t[3];
+                for (int f = 0; f < 3; ++f) {
                     cudaMemset(dtree, 0xff, sizeof(DraftTree));
                     basalt::kernels::candidate_tree(dlp, basalt::kernels::kLogprobStride, top, dh, dp, ds, R, anc, depth, nodes,
-                                                    dtree, S, us, cs, f ? dpairs : nullptr);
+                                                    dtree, S, us, cs, f ? dpairs : nullptr, f == 2 ? local + 8 : nullptr);
                     t[f] = down(dtree, 1)[0];
                 }
+                const std::vector<uint16_t> guard(8, 0xd1d1);
+                const bool clean = down(local, 8) == guard && down(local + count + 8, 8) == guard;
+                cudaFree(local);
                 cudaFree(dpairs);
-                return std::memcmp(&t[0], &t[1], sizeof(DraftTree)) == 0;
+                return clean && std::memcmp(&t[0], &t[1], sizeof(DraftTree)) == 0 &&
+                       std::memcmp(&t[0], &t[2], sizeof(DraftTree)) == 0;
             };
             int bad = !same_tree(K, P, 32, nullptr, nullptr, da), cases = 1;
             // A tie across the warp boundary: candidate 31 in lane 31 beats candidate 32 in lane 0.

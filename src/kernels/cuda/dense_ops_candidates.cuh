@@ -153,11 +153,26 @@ __device__ __forceinline__ float tree_edge(int p, float us, float lp, float cs, 
     return p == 0 ? __fmaf_rn(cs, v, __fmul_rn(us, lp)) : __fmaf_rn(lp, us, __fmul_rn(cs, v));
 }
 
+// Read each listed row of the mapped tables once. The first nprev rows hold
+// the anchor and possible predecessors. The rest hold all successors.
+__global__ void gather_selector_kernel(const float* lp, int stride, int top, const uint16_t* pred, const uint16_t* succ,
+                                       int rank, const int32_t* anchor, int nprev, uint16_t* local) {
+    pdl_wait();
+    const int b = (int) blockIdx.x;
+    const bool before = b < nprev;
+    const int i = before ? b - 1 : b - nprev;
+    const int32_t id = i < 0 ? *anchor : __float_as_int(lp[(size_t) (i / top) * stride + 2 + 2 * (i % top)]);
+    if (id < 0) return;
+    const auto* src = reinterpret_cast<const uint4*>((before ? pred : succ) + (size_t) id * rank);
+    auto* dst = reinterpret_cast<uint4*>(local + (size_t) b * rank);
+    for (int k = (int) threadIdx.x; k < rank / 8; k += 32) dst[k] = src[k];
+}
+
 // The walk's selector dots for every predecessor it could take, all at once: block (k', p) takes the predecessor
 // row p - 1's candidate k' (the anchor at p = 0), warp k candidate k of row p; pairs[p][k'][k] (unset where either
 // is missing). For a tree the block also normalizes the row's edge scores, so the tree walk can read
 // any expansion directly, including the row with no anchor.
-template <bool Tree>
+template <bool Tree, bool Local = false>
 __global__ void candidate_pairs_kernel(const float* __restrict__ lp_rows, int stride, int top, const float* __restrict__ h,
                                        const uint16_t* __restrict__ pred, const uint16_t* __restrict__ succ, int rank,
                                        const int32_t* __restrict__ anchor, float* __restrict__ pairs, SelectorRows sel,
@@ -173,7 +188,9 @@ __global__ void candidate_pairs_kernel(const float* __restrict__ lp_rows, int st
     for (int k = warp; k < top; k += warps) {
         const int32_t cand = __float_as_int(row[2 + 2 * k]);
         if (cand < 0 || prev < 0) continue;
-        const float v = candidate_dot(h, pred, succ, rank, prev, cand, p, lane, sel);
+        const int pi = Local ? (p == 0 ? 0 : 1 + (p - 1) * top + kp) : prev;
+        const int si = Local ? p * top + k : cand;
+        const float v = candidate_dot(h, pred, succ, rank, pi, si, p, lane, sel);
         if (lane == 0) {
             if constexpr (Tree) dots[k] = v;
             else out[k] = v;

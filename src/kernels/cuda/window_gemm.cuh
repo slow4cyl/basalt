@@ -157,11 +157,11 @@ __device__ __forceinline__ void ld_nc32(const void* p, uint4& lo, uint4& hi) {
 
 // CS: warps a row tile's columns are split over (each warp NT tiles of the call's CS NT): more warps an item for wide
 // windows, every column's sums still made by one warp in the same order
-// TM (NVFP4): one thread stages a chunk's codes with one tensor copy (TmArgs::wmap, 128-byte swizzle) and its scale lines
-// with one bulk copy, completing on the stage's mbarrier: at these widths the card's power sets the speed, and a few
+// TM (NVFP4 or Q8 with column scales): one thread stages a chunk's codes with one tensor copy (TmArgs::wmap, 128-byte swizzle) and its scale lines
+// with bulk copies, completing on the stage's mbarrier: at these widths the card's power sets the speed, and a few
 // large copies cost far less of it than every thread's 16-byte copies (each its own L2 access)
 // (TM: the maps must stay in the parameter space, as the tensor copies read them: a grid constant)
-template <int F, int RS, int NM, int CH, int ST, int NT, int MW, int CS = 1, bool TM = false>
+template <int F, int RS, int NM, int CH, int ST, int NT, int MW, int CS = 1, bool TM = false, bool Cols = false>
 __global__ void __launch_bounds__(Cfg<F, RS, NM, CH, ST>::kThreads * CS / MW, 1)
     wgemm_kernel(const __grid_constant__ std::conditional_t<TM, TmArgs, Args> p) {
     const Args& a = arg_of(p);
@@ -169,8 +169,8 @@ __global__ void __launch_bounds__(Cfg<F, RS, NM, CH, ST>::kThreads * CS / MW, 1)
     using C = Cfg<F, RS, NM, CH, ST>;
     constexpr bool kBf16 = F == (int) Format::Bf16, kQ8 = F == (int) Format::Q8;
     constexpr int KB = CH / 64;                       // 64-value blocks per chunk
-    static_assert(!TM || (F == (int) Format::Nvfp4 && RS % 32 == 0 && RS <= 128), "window gemm: tensor-copied stages");
-    constexpr int MBP = RS * C::CB + (TM ? KB * 512 : C::SB);   // a matrix's bytes in a stage (TM: whole 128-row scale lines)
+    static_assert(!TM || (Cols && kQ8 && CH == 128 && RS % 32 == 0 && RS <= 128) || (F == (int) Format::Nvfp4 && RS % 32 == 0 && RS <= 128), "window gemm: tensor-copied stages");
+    constexpr int MBP = RS * C::CB + (TM ? KB * 512 : C::SB);   // pad each tensor-copy matrix to preserve 1024-byte swizzle alignment
     // One warp owns matching gate and up rows in a 128-row SwiGLU tile. Each activation load
     // feeds both products, and their results meet in registers.
     constexpr bool kPair = TM && NM == 2 && RS == 128;
@@ -224,7 +224,8 @@ __global__ void __launch_bounds__(Cfg<F, RS, NM, CH, ST>::kThreads * CS / MW, 1)
         uint8_t* st = smem + stage * kStage;
         if constexpr (TM) {
             if (threadIdx.x == 0) {
-                mbar_expect(&full[stage], kStage);
+                // With column scales only the actual codes and scales contribute, excluding padding.
+                mbar_expect(&full[stage], Cols ? kCopies * C::MB : kStage);
                 asm volatile("fence.proxy.async.shared::cta;" ::: "memory");   // the stage's earlier reads before the copies
 #pragma unroll
                 for (int m = 0; m < kCopies; ++m) {
@@ -233,7 +234,15 @@ __global__ void __launch_bounds__(Cfg<F, RS, NM, CH, ST>::kThreads * CS / MW, 1)
                     // (constant indices: the maps stay in the parameter space, as the copy needs)
                     const WMap* map = mat == 0 ? wmap : mat == 1 ? wmap + 1 : wmap + 2;
                     tma_2d(sm, map, (int) (kc * C::CB), (int) row0, &full[stage]);
-                    bulk_copy(sm + RS * C::CB, a.sp[mat] + ((row0 >> 7) * (a.K / 64) + kc * KB) * 512, KB * 512, &full[stage]);
+                    if constexpr (Cols) {
+#pragma unroll
+                        for (int j = 0; j < CH / 32; ++j) {
+                            bulk_copy(sm + RS * C::CB + 2 * RS * j,
+                                      a.sp[mat] + 2 * ((kc * (CH / 32) + j) * a.rows[mat] + row0), RS * 2, &full[stage]);
+                        }
+                    } else {
+                        bulk_copy(sm + RS * C::CB, a.sp[mat] + ((row0 >> 7) * (a.K / 64) + kc * KB) * 512, KB * 512, &full[stage]);
+                    }
                 }
             }
         } else {
@@ -250,9 +259,19 @@ __global__ void __launch_bounds__(Cfg<F, RS, NM, CH, ST>::kThreads * CS / MW, 1)
                 }
                 if constexpr (kQ8) {   // each row's CH / 32 fp16 scales of the chunk
                     const uint8_t* S = a.sp[mat];
-                    for (int r = threadIdx.x; r < RS; r += kThreads) {
-                        const int64_t row = min(row0 + r, rows - 1);
-                        cp_async<CH / 16>(sm + RS * C::CB + r * (CH / 16), S + row * (a.K / 16) + kc * (CH / 16));
+                    if constexpr (Cols) {
+                        // One lane copies eight adjacent fp16 scales of a K block. Cols requires whole tiles.
+                        static_assert(CH == 128 && RS % 8 == 0 && RS * (CH / 32) / 8 <= kThreads);
+                        if (threadIdx.x < RS * (CH / 32) / 8) {
+                            const int jb = threadIdx.x / (RS / 8), rr = threadIdx.x % (RS / 8) * 8;
+                            cp_async<16>(sm + RS * C::CB + threadIdx.x * 16,
+                                         S + 2 * (((int64_t) kc * (CH / 32) + jb) * rows + row0 + rr));
+                        }
+                    } else {
+                        for (int r = threadIdx.x; r < RS; r += kThreads) {
+                            const int64_t row = min(row0 + r, rows - 1);
+                            cp_async<CH / 16>(sm + RS * C::CB + r * (CH / 16), S + row * (a.K / 16) + kc * (CH / 16));
+                        }
                     }
                 }
                 if constexpr (F == (int) Format::Nvfp4) {
@@ -398,12 +417,12 @@ __global__ void __launch_bounds__(Cfg<F, RS, NM, CH, ST>::kThreads * CS / MW, 1)
                         }
                     } else if constexpr (kQ8) {   // values 16c .. 16c + 15: half of 32-value block 2b + c / 2
                         const int pc = 4 * b + c;
-                        const uint4 w0 = *(const uint4*) (q0 + ((pc ^ swz<F, C::P>(r0l)) << 4));
-                        const uint4 w1 = *(const uint4*) (q1 + ((pc ^ swz<F, C::P>(r1l)) << 4));
+                        const uint4 w0 = *(const uint4*) (q0 + ((pc ^ (TM ? r0l & 7 : swz<F, C::P>(r0l))) << 4));
+                        const uint4 w1 = *(const uint4*) (q1 + ((pc ^ (TM ? r1l & 7 : swz<F, C::P>(r1l))) << 4));
                         const __half* ss = (const __half*) (sm + RS * C::CB);
                         const int jb = 2 * b + (c >> 1);
-                        const unsigned short s0 = __bfloat16_as_ushort(__float2bfloat16_rn(__half2float(ss[r0l * (CH / 32) + jb])));
-                        const unsigned short s1 = __bfloat16_as_ushort(__float2bfloat16_rn(__half2float(ss[r1l * (CH / 32) + jb])));
+                        const unsigned short s0 = __bfloat16_as_ushort(__float2bfloat16_rn(__half2float(ss[Cols ? jb * RS + r0l : r0l * (CH / 32) + jb])));
+                        const unsigned short s1 = __bfloat16_as_ushort(__float2bfloat16_rn(__half2float(ss[Cols ? jb * RS + r1l : r1l * (CH / 32) + jb])));
                         const unsigned sc0 = s0 | ((unsigned) s0 << 16), sc1 = s1 | ((unsigned) s1 << 16);
                         const unsigned u0[4] = {w0.x, w0.y, w0.z, w0.w}, u1[4] = {w1.x, w1.y, w1.z, w1.w};
 #pragma unroll

@@ -71,5 +71,59 @@ class JsonFormat(unittest.TestCase):
             self.assertEqual(d.format_kwargs(other), {})
 
 
+
+class NamedResults(unittest.TestCase):
+    def setUp(self):
+        self.d = MuseGlimmer()
+        self.chat = [
+            {"role": "user", "content": "Look up a and b."},
+            {"role": "assistant", "content": "", "tool_calls": [
+                {"id": k, "function": {"name": "lookup_" + k, "arguments": "{}"}} for k in ("a", "b")]},
+            {"role": "tool", "content": "B_TICKET", "tool_call_id": "b"}]
+
+    def check_b(self, messages):
+        self.assertEqual("lookup_b", messages[-1]["name"])
+        rendered = self.d.template(TEMPLATE).render(messages)
+        self.assertIn('<tool_output name="lookup_b">\nB_TICKET', rendered)
+        self.assertNotIn('_call_id', str(messages))
+
+    def test_partial_chat(self):
+        import copy
+        before = copy.deepcopy(self.chat)
+        self.check_b(self.d.openai_to_messages({"messages": self.chat})[0])
+        self.assertEqual(before, self.chat)
+        self.assertNotIn("name", Dialect().openai_to_messages({"messages": self.chat})[0][-1])
+
+    def test_partial_responses(self):
+        from serve.api.responses import input_messages
+        items = [self.chat[0]]
+        items.extend({"type": "function_call", "call_id": k, "name": "lookup_" + k, "arguments": "{}"} for k in ("a", "b"))
+        items.append({"type": "function_call_output", "call_id": "b", "output": "B_TICKET"})
+        self.check_b(input_messages({"input": items}, named_results=self.d.named_tool_results))
+
+    def test_partial_messages(self):
+        from serve.frontend import anthropic_to_messages
+        turns = [self.chat[0], {"role": "assistant", "content": [
+            {"type": "tool_use", "id": k, "name": "lookup_" + k, "input": {}} for k in ("a", "b")]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "b", "content": "B_TICKET"}]}]
+        self.check_b(anthropic_to_messages({"messages": turns}, named_results=self.d.named_tool_results)[0])
+
+    def test_complete_reversed_same_as_legacy_order(self):
+        self.chat.append({"role": "tool", "content": "A_TICKET", "tool_call_id": "a"})
+        before = Dialect().openai_to_messages({"messages": self.chat})[0]
+        after = self.d.openai_to_messages({"messages": self.chat})[0]
+        template = self.d.template(TEMPLATE)
+        self.assertEqual(template.render(before, current_date="2026-12-22"),
+                         template.render(after, current_date="2026-12-22"))
+        self.assertEqual([m["name"] for m in after[-2:]], ["lookup_a", "lookup_b"])
+
+    def test_ambiguous_id_never_gets_another_functions_name(self):
+        self.chat[-1]["tool_call_id"] = "absent"
+        self.assertEqual("tool", self.d.openai_to_messages({"messages": self.chat})[0][-1]["name"])
+        self.chat[-1]["tool_call_id"] = self.chat[1]["tool_calls"][0]["id"] = "b"
+        self.assertEqual("tool", self.d.openai_to_messages({"messages": self.chat})[0][-1]["name"])
+
+
+
 if __name__ == "__main__":
     unittest.main()

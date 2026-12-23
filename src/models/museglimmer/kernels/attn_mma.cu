@@ -28,6 +28,7 @@ namespace bk = basalt::kernels;
 
 // What a launch reads: the decode rows at their own positions in their segments' caches, `out` the scratch
 struct MmaArgs {
+    DevicePrefix first;
     const float* q = nullptr;
     const int32_t* pos = nullptr;
     LayerShape sh;
@@ -121,10 +122,13 @@ __device__ __forceinline__ float quad_sum(float v) {
 // either way. A one-row block (RG 1) over an E4M3 or int8 cache stages its raw rows a tile ahead and converts
 // each key and value as its fragment reads it, the conversion of the tiles' (so the same fp16 values reach the tensor
 // cores): a third of the shared memory, so an SM holds a few times the blocks.
-template <int RG, int KF, int kKeys = kDecKeys>
+template <int RG, int KF, int kKeys = kDecKeys, bool SharedRaw = false>
 __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(MmaArgs a, int rows) {
     using C = Cfg<RG, kKeys>;
-    using R = RawLayout<RG, KF, kKeys>;
+    // A full window keeps raw INT8 tiles in shared memory. Each warp
+    // reads its own fragments and can reuse the space for its branch.
+    static_assert(!SharedRaw || (RG == 4 && KF == (int) KvType::I8));
+    using R = RawLayout<SharedRaw ? 1 : RG, KF, kKeys>;
     constexpr int KS = HD / 16, NT = HD / 8;   // 16-dim steps and 8-dim output tiles
     extern __shared__ __align__(16) uint8_t sm[];
     bk::pdl_wait();
@@ -136,8 +140,10 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
     const int W = sh.window;
     // RG rows of one segment a block (a warp a row), chunk ch of each: the tiles of their keys' union [kmin, kmax] staged
     // once, each warp computing its own row's tiles as a block of one row would
-    const int r0 = (blockIdx.y / sh.n_kv) * RG;
-    const int h = blockIdx.y % sh.n_kv, ch = blockIdx.x;
+    const int r0 = (SharedRaw ? (int) blockIdx.x : (int) blockIdx.y / sh.n_kv) * RG;
+    const int h = SharedRaw ? (int) blockIdx.y : (int) blockIdx.y % sh.n_kv;
+    const int ch = SharedRaw ? (int) blockIdx.z : (int) blockIdx.x;
+    int branch = INT_MAX, latest = 0;
     int kmin = INT_MAX, kmax = -1, wlo = 0, whi = -1;
     for (int j = 0; j < RG && r0 + j < rows; ++j) {
         const Split sp = split_of(a.pos[r0 + j], W);
@@ -145,6 +151,10 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
         if (start >= sp.n) continue;
         const int lo = (int) (sp.lo + start), hi = (int) (sp.lo + min(start + sp.len, sp.n) - 1);
         kmin = min(kmin, lo), kmax = max(kmax, hi);
+        if constexpr (SharedRaw) {
+            if (a.tree) branch = min(branch, a.tree[(size_t) (r0 + j) * kTreeSlots] / kKeys);
+            latest = max(latest, lo);
+        }
         if (j == rg) wlo = lo, whi = hi;
     }
     if (kmax < 0) return;
@@ -164,14 +174,21 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
         rhead[e] = h * G + (rok[e] ? rr : 0);
         rlo[e] = wlo, rhi[e] = whi;
     }
-    const int t0 = kmin / kKeys, t1 = kmax / kKeys;
+    // Stop before the first tile intersecting any active row's branch.
+    // If chunk sizes differ, the union can cover large unused gaps.
+    // Use independent reads when sharing would add more than half a
+    // chunk to the work. The choice is uniform across the whole block.
+    if constexpr (SharedRaw) {
+        if (latest - kmin > (kmax - latest) / 2) branch = 0;
+    }
+    const int t0 = kmin / kKeys, t1 = SharedRaw ? min(kmax / kKeys, branch - 1) : kmax / kKeys;
     // the queries as A fragments: 8 steps of 16 dims, as two fp16 terms (the rounding and what it leaves), so the scores
     // keep the fp32 queries' precision
     unsigned qf[KS][4], ql[KS][4];
 
     constexpr bool kDirect = KF == (int) KvType::F16;
-    const int32_t* tt = a.tree ? a.tree + (size_t) rrow[0] * kTreeSlots : nullptr;   // a one-row block's tree
-    const bool prefix = !tt || kmax < tt[0];
+    const int32_t* tt = a.tree ? a.tree + (size_t) rrow[0] * kTreeSlots : nullptr;   // this row's tree
+    bool prefix = SharedRaw || !tt || kmax < tt[0];
     const auto cell_of = [&](int key) {
         const int64_t cell = prefix ? key : tree_cell(tt, key);
         // A wrap implies that cap fits in the position's 32 bits too.
@@ -190,7 +207,7 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
         }
     };
     // E4M3, int8: the codes (and scales) of a tile's key and value rows as stored
-    const auto stage_raw = [&](int tile, int buf) {
+    const auto stage_raw = [&](int tile, int buf, bool own = false) {
         if constexpr (KF == (int) KvType::N4) {   // NVFP4: a row's 64 code bytes of head h, then its 8 scale bytes, in a 128-byte raw row
             constexpr int per_row = HD / 32, n = 2 * kKeys * per_row;
             constexpr int64_t head_bytes = HD / 2;
@@ -213,28 +230,36 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
             }
             return;
         }
+        // A private tile belongs to just one warp. Never look up a
+        // different row's deeper keys in this warp's ancestor table.
+        const int first = own ? lane : tid, stride = own ? 32 : C::kThreads;
+        const int lower = own ? wlo : kmin, upper = own ? whi : kmax;
         constexpr int per_row = HD / 16, n = kKeys * per_row, ng = HD / kKvGroup;
         uint8_t* raw = sm + R::kOff + buf * R::kStage;
         // K and V use the same cell, but their byte strides may differ. A zero stride means packed rows.
         const int64_t span = (int64_t) sh.n_kv * HD;
         const int64_t k_stride = cache.cs ? cache.cs : span, v_stride = cache.vcs ? cache.vcs : span;
-        for (int i = tid; i < n; i += C::kThreads) {
+        for (int i = first; i < n; i += stride) {
             const int j = i / per_row, c = i - j * per_row;
             const int key = tile * kKeys + j;
-            const bool ok = key >= kmin && key <= kmax;
+            const bool ok = key >= lower && key <= upper;
             const int64_t cell = ok ? cell_of(key) : 0;
-            const uint8_t* k = static_cast<const uint8_t*>(cache.k) + cell * k_stride + (int64_t) h * HD;
-            const uint8_t* v = static_cast<const uint8_t*>(cache.v) + cell * v_stride + (int64_t) h * HD;
+            // Select by physical cell, including ancestors on speculative branches.
+            const bool local = KF == (int) KvType::I8 && cell < a.first.cells;
+            const uint8_t* k = static_cast<const uint8_t*>(local ? a.first.k : cache.k) + cell * k_stride + (int64_t) h * HD;
+            const uint8_t* v = static_cast<const uint8_t*>(local ? a.first.v : cache.v) + cell * v_stride + (int64_t) h * HD;
             cp16(raw + j * R::kRow + 16 * c, k + 16 * c, ok);
             cp16(raw + (kKeys + j) * R::kRow + 16 * c, v + 16 * c, ok);
         }
         if constexpr (KF == (int) KvType::I8) {   // each row's ng scales of head h: 4 bytes a row (ng = 2)
             static_assert(HD / kKvGroup == 2, "a row's scales in one 4-byte copy");
-            for (int i = tid; i < 2 * kKeys; i += C::kThreads) {
+            for (int i = first; i < 2 * kKeys; i += stride) {
                 const int isv = i >= kKeys, j = isv ? i - kKeys : i, key = tile * kKeys + j;
-                const bool ok = key >= kmin && key <= kmax;
-                const uint8_t* src = static_cast<const uint8_t*>(isv ? cache.v : cache.k) +
-                                     (ok ? cell_of(key) : 0) * (isv ? v_stride : k_stride) + span + h * ng * 2;
+                const bool ok = key >= lower && key <= upper;
+                const int64_t cell = ok ? cell_of(key) : 0;
+                const void* plane = cell < a.first.cells ? (isv ? a.first.v : a.first.k) : (isv ? cache.v : cache.k);
+                const uint8_t* src = static_cast<const uint8_t*>(plane) +
+                                     cell * (isv ? v_stride : k_stride) + span + h * ng * 2;
                 cp4(raw + R::kCodes + i * ng * 2, src, ok);
             }
         }
@@ -271,11 +296,27 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
 
     // R::kFrag: raw row r's (keys, then values) codes at byte d and d + 1 as two fp16 values, as convert makes them; a
     // value row pair (r, r + 1) at byte d likewise
+    // A code XOR 128 in the mantissa of 1024 is exactly 1152 plus
+    // the signed integer. Subtraction and one half multiply give the
+    // same rounded result as the exact FP32 product followed by a cast.
+    const auto scale_pair = [](unsigned bytes, unsigned scales) {
+        constexpr unsigned bias = 0x64806480u;
+        unsigned codes, out;
+        asm("sub.rn.f16x2 %0, %1, %2;" : "=r"(codes) : "r"(bytes ^ bias), "r"(bias));
+        asm("mul.rn.f16x2 %0, %1, %2;" : "=r"(out) : "r"(codes), "r"(scales));
+        return out;
+    };
     const auto conv2 = [&](const uint8_t* raw, int r0, int d0, int r1, int d1) -> unsigned {
         const unsigned u0 = raw[r0 * R::kRow + d0], u1 = raw[r1 * R::kRow + d1];
         if constexpr (KF == (int) KvType::F8) {
             const __half2 h2 = __half2(__nv_cvt_fp8x2_to_halfraw2((__nv_fp8x2_storage_t) (u0 | (u1 << 8)), __NV_E4M3));
             return *reinterpret_cast<const unsigned*>(&h2);
+        } else if constexpr (SharedRaw) {
+            const unsigned short* sc = reinterpret_cast<const unsigned short*>(raw + R::kCodes);
+            // QK consumes two consecutive channels from one 64-entry group.
+            const unsigned scale = sc[r0 * (HD / kKvGroup) + d0 / kKvGroup];
+            const unsigned both = *reinterpret_cast<const unsigned short*>(raw + r0 * R::kRow + d0);
+            return scale_pair(__byte_perm(both, 0u, 0x4140), scale * 0x10001u);
         } else {
             const __half* sc = reinterpret_cast<const __half*>(raw + R::kCodes);
             const float s0 = __half2float(sc[r0 * (HD / kKvGroup) + d0 / kKvGroup]);
@@ -348,19 +389,45 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
         for (int kb = 0; kb < kKeys / 16; ++kb) {   // 16 keys a step
             const unsigned pa[4] = {pack_h2(p[0][2 * kb][0], p[0][2 * kb][1]), pack_h2(p[1][2 * kb][0], p[1][2 * kb][1]),
                                     pack_h2(p[0][2 * kb + 1][0], p[0][2 * kb + 1][1]), pack_h2(p[1][2 * kb + 1][0], p[1][2 * kb + 1][1])};
+            if constexpr (SharedRaw) {
+                // Four consecutive columns per lane fit in one aligned word
+                // and always share a scale. Assemble bytes from two keys in
+                // their original order. Column ownership is local to PV.
 #pragma unroll
-            for (int dt = 0; dt < HD / 8; dt += 2) {
-                unsigned b0, b1, b2, b3;
-                if constexpr (R::kFrag) {   // the transposed fragments: keys 2t, 2t + 1 (and 8 more), dim g of tiles dt, dt + 1
-                    const uint8_t* Rt = reinterpret_cast<const uint8_t*>(Vt);
-                    const int v0 = kKeys + kb * 16 + 2 * t, d = dt * 8 + g;
-                    b0 = conv2(Rt, v0, d, v0 + 1, d), b1 = conv2(Rt, v0 + 8, d, v0 + 9, d);
-                    b2 = conv2(Rt, v0, d + 8, v0 + 1, d + 8), b3 = conv2(Rt, v0 + 8, d + 8, v0 + 9, d + 8);
-                } else {
-                    ldsm_x4_t(b0, b1, b2, b3, Vt + (kb * 16 + (lane & 7) + ((lane >> 3) & 1) * 8) * C::kLd + dt * 8 + (lane >> 4) * 8);
+                for (int dt = 0; dt < NT; dt += 4) {
+                    const uint8_t* raw = reinterpret_cast<const uint8_t*>(Vt);
+                    const int v0 = kKeys + kb * 16 + 2 * t, d = dt * 8 + 4 * g;
+                    const auto pair = [&](int row, unsigned (&codes)[4]) {
+                        const unsigned short* sc = reinterpret_cast<const unsigned short*>(raw + R::kCodes);
+                        const unsigned scale = (unsigned) sc[row * (HD / kKvGroup) + d / kKvGroup] |
+                                               ((unsigned) sc[(row + 1) * (HD / kKvGroup) + d / kKvGroup] << 16);
+                        const unsigned a = *reinterpret_cast<const unsigned*>(raw + row * R::kRow + d);
+                        const unsigned b = *reinterpret_cast<const unsigned*>(raw + (row + 1) * R::kRow + d);
+#pragma unroll
+                        for (int j = 0; j < 4; ++j)
+                            codes[j] = scale_pair(__byte_perm(a, b, 0x0400u + 0x0101u * j) & 0x00ff00ffu, scale);
+                    };
+                    unsigned lo[4], hi[4];
+                    pair(v0, lo);
+                    pair(v0 + 8, hi);
+#pragma unroll
+                    for (int j = 0; j < 4; ++j) mma16816(o[dt + j], pa, lo[j], hi[j]);
                 }
-                mma16816(o[dt], pa, b0, b1);
-                mma16816(o[dt + 1], pa, b2, b3);
+            } else {
+#pragma unroll
+                for (int dt = 0; dt < HD / 8; dt += 2) {
+                    unsigned b0, b1, b2, b3;
+                    if constexpr (R::kFrag) {   // the transposed fragments: keys 2t, 2t + 1 (and 8 more), dim g of tiles dt, dt + 1
+                        const uint8_t* Rt = reinterpret_cast<const uint8_t*>(Vt);
+                        const int v0 = kKeys + kb * 16 + 2 * t, d = dt * 8 + g;
+                        b0 = conv2(Rt, v0, d, v0 + 1, d), b1 = conv2(Rt, v0 + 8, d, v0 + 9, d);
+                        b2 = conv2(Rt, v0, d + 8, v0 + 1, d + 8), b3 = conv2(Rt, v0 + 8, d + 8, v0 + 9, d + 8);
+                    } else {
+                        ldsm_x4_t(b0, b1, b2, b3, Vt + (kb * 16 + (lane & 7) + ((lane >> 3) & 1) * 8) * C::kLd + dt * 8 + (lane >> 4) * 8);
+                    }
+                    mma16816(o[dt], pa, b0, b1);
+                    mma16816(o[dt + 1], pa, b2, b3);
+                }
             }
         }
     };
@@ -368,7 +435,7 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
     if constexpr (kDirect) {
         stage_tiles(t0, 0);
     } else if constexpr (R::kFrag) {
-        stage_raw(t0, 0);
+        if (!SharedRaw || t0 <= t1) stage_raw(t0, 0);
     } else {   // Two copy groups let the first tile convert while the second loads.
         stage_raw(t0, 0);
         cp_commit();
@@ -419,25 +486,56 @@ __global__ void __launch_bounds__(Cfg<RG, kKeys>::kThreads, 1) attn_mma_kernel(M
             soft_pv(tile, s, Kt + kKeys * C::kLd);
         }
     }
+    if constexpr (SharedRaw) {
+        if (kmax / kKeys >= branch) {
+            // Finish all readers of the common buffers before assigning one
+            // to each warp. Keep the original chunk split and tile order.
+            cp_wait<0>();
+            __syncthreads();
+            prefix = false;
+            for (int tile = max(branch, wt0); wact && tile <= wt1; ++tile) {
+                stage_raw(tile, rg, true);
+                cp_commit();
+                cp_wait<0>();
+                __syncwarp();
+                float s[kKeys / 8][4] = {};
+                const __half* Rt = reinterpret_cast<const __half*>(sm + rg * R::kStage);
+                qk(Rt, s);
+                soft_pv(tile, s, Rt);
+                __syncwarp();
+            }
+        }
+    }
 #pragma unroll
     for (int e = 0; e < 2; ++e) {
         const float L = quad_sum(l[e]);
         if (!rok[e] || !wact) continue;
         // the chunk's unnormalized output, its max (natural log units) and sum (attn_split.cuh)
         const size_t at = ((size_t) rrow[e] * sh.n_head + rhead[e]) * kMaxChunks + ch;
-        float* out = a.out + at * HD + 2 * t;
+        float* out = a.out + at * HD;
         if (t == 0)
             *reinterpret_cast<float2*>(a.out + part_ml(rows, sh.n_head) + 2 * at) = make_float2(m[e] * 0.6931471805599453f, L);
+        if constexpr (SharedRaw) {
 #pragma unroll
-        for (int dt = 0; dt < NT; ++dt) *reinterpret_cast<float2*>(out + dt * 8) = make_float2(o[dt][2 * e], o[dt][2 * e + 1]);
+            for (int dt = 0; dt < NT; dt += 4)
+#pragma unroll
+                for (int c = 0; c < 2; ++c)
+                    *reinterpret_cast<float4*>(out + dt * 8 + 8 * t + 4 * c) =
+                        make_float4(o[dt][2 * e + c], o[dt + 1][2 * e + c], o[dt + 2][2 * e + c], o[dt + 3][2 * e + c]);
+        } else {
+#pragma unroll
+            for (int dt = 0; dt < NT; ++dt)
+                *reinterpret_cast<float2*>(out + dt * 8 + 2 * t) = make_float2(o[dt][2 * e], o[dt][2 * e + 1]);
+        }
     }
 }
 
-template <int RG, int KF>
+template <int RG, int KF, bool SharedRaw = false>
 void launch_kf(const MmaArgs& a, int rows, dim3 grid, cudaStream_t st) {
     using C = Cfg<RG, kDecKeys>;
-    const auto kernel = attn_mma_kernel<RG, KF>;
-    const size_t smem = C::smem(KF == (int) KvType::F16, RawLayout<RG, KF, kDecKeys>::kFrag);
+    const auto kernel = attn_mma_kernel<RG, KF, kDecKeys, SharedRaw>;
+    const size_t smem = SharedRaw ? RG * (size_t) C::kRawF
+                                   : C::smem(KF == (int) KvType::F16, RawLayout<RG, KF, kDecKeys>::kFrag);
     cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) smem);
     bk::launch_pdl(kernel, grid, dim3(C::kThreads), smem, st, a, rows);
 }
@@ -463,7 +561,18 @@ void attn_chunks(const Attn& d, int rows, cudaStream_t st) {
     MmaArgs a;
     a.q = d.q, a.pos = d.pos, a.sh = d.sh, a.kv = d.kv, a.kv_type = d.kv_type, a.tree = d.tree;
     a.out = d.scratch;
+    a.first = d.prefix;
     const int64_t keys = d.sh.window > 0 && d.max_keys > d.sh.window ? d.sh.window : d.max_keys;
+    // A full unsegmented group has four complete warps per block.
+    // A short sliding tree has little shared work after the per-row tails.
+    if (rows == 16 && d.kv.at.n == 0 && d.kv_type == KvType::I8 &&
+        (uintptr_t) d.scratch % alignof(float4) == 0 && (!d.tree || d.sh.window == 0)) {
+        constexpr int rg = 4;
+        const dim3 grouped(rows / rg, d.sh.n_kv, (unsigned) chunk_bound(keys));
+        launch_kf<rg, (int) KvType::I8, true>(a, rows, grouped, st);
+        check("attn_chunks");
+        return;
+    }
     // a window's rows share their tiles: kDecRows rows of one segment a block (a tree's rows each read their own keys)
     const int rg = rows > 1 && !d.tree && d.kv.at.n == 0 ? kDecRows : 1;
     const dim3 grid((unsigned) chunk_bound(keys), (unsigned) ((rows + rg - 1) / rg * d.sh.n_kv));

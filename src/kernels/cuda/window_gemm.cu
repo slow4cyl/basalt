@@ -272,10 +272,11 @@ int f8_warps(const Call& c) {
 
 const Kernel& kernel_for(const Call& c, int nt) {
     const bool swiglu = c.epi == Epilogue::SwiGLU;
-    if (c.fmt != Format::Nvfp4 && swiglu) refuse("an FP8 or BF16 SwiGLU pair", c);
+    if (c.fmt == Format::Q6K) refuse("a Q6_K matrix (native_mmvq's, not a window kernel)", c);
+    if ((c.fmt == Format::F8 || c.fmt == Format::Bf16) && swiglu) refuse("an FP8 or BF16 SwiGLU pair", c);
     if (c.fmt == Format::F8) return detail::f8(f8_warps(c), nt);
     if (c.fmt == Format::Bf16) return detail::bf16(nt);
-    if (c.fmt == Format::Q8) return detail::q8(nt);
+    if (c.fmt == Format::Q8) return swiglu ? detail::q8_swiglu(nt) : detail::q8(nt);
     return swiglu ? detail::nvfp4_swiglu() : detail::nvfp4();
 }
 
@@ -352,18 +353,18 @@ EncodeFn encode_fn() {
     return f;
 }
 
-// an NVFP4 matrix's codes ([rows][K / 2] bytes) as boxes of 128 bytes x rs rows, swizzled by 128 bytes (cached: the
+// A matrix of packed bytes (two FP4 codes or one Q8 code a byte) as boxes of 128 bytes x rs rows, swizzled by 128 bytes (cached: the
 // maps of a model's matrices are made once)
-detail::WMap code_map(const Matrix& m, int64_t K, int rs) {
+detail::WMap code_map(const Matrix& m, int64_t row_bytes, int rs) {
     static std::mutex mu;
     static std::map<std::tuple<const void*, int64_t, int64_t, int>, detail::WMap> cache;
-    const auto key = std::make_tuple(m.w, m.rows, K, rs);
+    const auto key = std::make_tuple(m.w, m.rows, row_bytes, rs);
     std::lock_guard<std::mutex> lk(mu);
     if (auto it = cache.find(key); it != cache.end()) return it->second;
     const EncodeFn f = encode_fn();
     if (f == nullptr) refuse("cuTensorMapEncodeTiled is unavailable", Call{});
     CUtensorMap t;
-    const cuuint64_t dim[2] = {(cuuint64_t) (K / 2), (cuuint64_t) m.rows}, str[1] = {(cuuint64_t) (K / 2)};
+    const cuuint64_t dim[2] = {(cuuint64_t) row_bytes, (cuuint64_t) m.rows}, str[1] = {(cuuint64_t) row_bytes};
     const cuuint32_t box[2] = {128, (cuuint32_t) rs}, es[2] = {1, 1};
     if (f(&t, CU_TENSOR_MAP_DATA_TYPE_UINT8, 2, (void*) const_cast<uint8_t*>(m.w), dim, str, box, es, CU_TENSOR_MAP_INTERLEAVE_NONE,
           CU_TENSOR_MAP_SWIZZLE_128B, CU_TENSOR_MAP_L2_PROMOTION_L2_256B, CU_TENSOR_MAP_FLOAT_OOB_FILL_NONE) != CUDA_SUCCESS)
@@ -394,7 +395,44 @@ __global__ void q8_planes_kernel(const uint8_t* __restrict__ src, int64_t rows, 
     sc[1] = blk[1];
 }
 
+// one thread per 8 values of a row: the codes' bf16 products with their block's scale, as window_gemm.cuh's Q8 path forms them
+// (the scale fp16 -> bf16, the code exact in bf16, one bf16 multiply: the product of two 8-bit mantissas is exact in fp32, so
+// the one rounding to bf16 is the multiply's)
+template <bool Columns>
+__global__ void q8_to_bf16_kernel(const uint8_t* __restrict__ planes, int64_t rows, int64_t K, uint16_t* __restrict__ out) {
+    const int64_t per_row = K / 8, i = (int64_t) blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= rows * per_row) return;
+    const int64_t r = i / per_row, k = (i - r * per_row) * 8;
+    const int64_t idx = Columns ? (k >> 5) * rows + r : r * (K / 32) + (k >> 5);
+    const __half* sc = (const __half*) (planes + rows * K) + idx;
+    const float s = __bfloat162float(__float2bfloat16_rn(__half2float(*sc)));
+    const int2 raw = *reinterpret_cast<const int2*>(planes + r * K + k);
+    const int8_t* cb = reinterpret_cast<const int8_t*>(&raw);
+    uint4 v;
+    uint32_t* o = reinterpret_cast<uint32_t*>(&v);
+#pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        const uint16_t lo = __bfloat16_as_ushort(__float2bfloat16_rn((float) cb[2 * j] * s));
+        const uint16_t hi = __bfloat16_as_ushort(__float2bfloat16_rn((float) cb[2 * j + 1] * s));
+        o[j] = (uint32_t) lo | ((uint32_t) hi << 16);
+    }
+    *reinterpret_cast<uint4*>(out + r * K + k) = v;
+}
+
 }  // namespace
+
+void q8_to_bf16(const void* planes, int64_t rows, int64_t K, uint16_t* out, void* stream, bool columns) {
+    if (K % 32 != 0) refuse("Q8 planes of K not a multiple of 32", Call{});
+    if (rows <= 0) return;
+    const int64_t n = rows * (K / 8);
+    const auto* in = static_cast<const uint8_t*>(planes);
+    const unsigned grid = (unsigned) ((n + 255) / 256);
+    if (columns)
+        q8_to_bf16_kernel<true><<<grid, 256, 0, (cudaStream_t) stream>>>(in, rows, K, out);
+    else
+        q8_to_bf16_kernel<false><<<grid, 256, 0, (cudaStream_t) stream>>>(in, rows, K, out);
+    check("window gemm: q8 to bf16");
+}
 
 void q8_planes(const void* blocks, int64_t rows, int64_t K, void* planes, void* stream) {
     if (K % 32 != 0) refuse("Q8 planes of K not a multiple of 32", Call{});
@@ -474,6 +512,8 @@ void gemm(const Call& c, const void* act, int T, const Workspace& ws, void* stre
     for (int i = 0; i < c.n; ++i) {
         if (((uintptr_t) c.m[i].w & 15) != 0) refuse("unaligned matrix", c);
         if (c.fmt == Format::Nvfp4 && c.m[i].rows % 128 != 0) refuse("NVFP4 rows not a multiple of 128", c);
+        if (c.q8_columns && (c.fmt != Format::Q8 || c.m[i].rows % 128 != 0 || c.m[i].scales))
+            refuse("column scales need a whole Q8 matrix with rows divisible by 128", c);
         if (c.m[i].row_scales && c.fmt != Format::F8) refuse("a scale per row on a matrix other than F8", c);
     }
     const int64_t pr = part_rows(c);
@@ -482,10 +522,12 @@ void gemm(const Call& c, const void* act, int T, const Workspace& ws, void* stre
     const int nt = T > 32 ? 8 : T > 16 ? 4 : T > 8 ? 2 : 1;   // 8-column tiles; a row's sums are the same in any
     // an NVFP4 window runs the wide blocks over the plan's slices (the same sums), its tiles their rows'
     const bool wide = c.fmt == Format::Nvfp4;
-    const Kernel& k = !wide ? kernel_for(c, nt) : c.epi == Epilogue::SwiGLU ? detail::nvfp4_swiglu_wide(nt) : detail::nvfp4_wide(nt);
+    // Column scales use the same plan_for result, so the K slices and reduction order are unchanged.
+    const Kernel& k = c.q8_columns ? detail::q8_columns(nt, c.epi == Epilogue::SwiGLU) :
+                      !wide ? kernel_for(c, nt) : c.epi == Epilogue::SwiGLU ? detail::nvfp4_swiglu_wide(nt, c.m[0].rows, c.K) : detail::nvfp4_wide(nt);
     const int64_t R = resident(k);   // (also its smem allowance)
     int tiles = p.tiles, grid = p.grid;
-    if (wide) {
+    if (wide || c.q8_columns) {
         tiles = 0;
         if (c.epi == Epilogue::SwiGLU) tiles = (int) ((c.m[0].rows + k.rs - 1) / k.rs);
         else
@@ -527,7 +569,7 @@ void gemm(const Call& c, const void* act, int T, const Workspace& ws, void* stre
     if (k.fn_tm) {
         TmArgs t{};
         t.a = a;
-        for (int i = 0; i < c.n; ++i) t.wmap[i] = code_map(c.m[i], c.K, k.rs);
+        for (int i = 0; i < c.n; ++i) t.wmap[i] = code_map(c.m[i], c.q8_columns ? c.K : c.K / 2, k.rs);
         launch_pdl(k.fn_tm, dim3((unsigned) grid), dim3((unsigned) k.threads), (size_t) k.smem, (cudaStream_t) stream, t);
     } else {
         launch_pdl(k.fn, dim3((unsigned) grid), dim3((unsigned) k.threads), (size_t) k.smem, (cudaStream_t) stream, a);

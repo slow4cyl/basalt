@@ -18,8 +18,9 @@ public:
     ElasticArray& operator=(const ElasticArray&) = delete;
 
     /// Reserves `bytes` of address space; a grow maps whole steps of `step_granules` allocation granules. Without virtual
-    /// memory management the whole array is allocated at once.
-    bool open(uint64_t bytes, std::string& err, uint32_t step_granules = 4);
+    /// memory management the whole array is allocated at once. With `host_vmm`, backs the range with host NUMA VMM
+    /// (pinned host RAM mapped into the GPU) when supported.
+    bool open(uint64_t bytes, std::string& err, uint32_t step_granules = 4, bool host_vmm = false);
     /// The array on `bytes` of a range another array reserved, from `base` (whole granules from a granule; needs virtual
     /// memory management): this array backs and gives back its bytes there and never releases the range, which outlives it.
     bool open_at(uint8_t* base, uint64_t bytes, std::string& err, uint32_t step_granules = 4);
@@ -50,6 +51,8 @@ public:
     uint64_t capacity() const { return reserved_; }
     /// The array is one whole allocation (no virtual memory management): backed and zeroed from open, never trimmed.
     bool plain() const { return plain_; }
+    /// The array is backed by host NUMA VMM rather than device VRAM.
+    bool host_vmm() const { return host_vmm_; }
 
 private:
     bool ensure_paged(uint64_t n, uint64_t keep_free, std::string& err, void* stream, KvReservoir& reservoir);
@@ -64,6 +67,7 @@ private:
     bool out_of_memory_ = false;
     bool plain_ = false;   // one cudaMalloc, no virtual memory
     bool borrowed_ = false;   // the range is another array's (open_at): it is not released here
+    bool host_vmm_ = false;   // backed by host NUMA VMM rather than device VRAM
     std::vector<Extent> extents_;
     KvReservoir* reservoir_ = nullptr;   // the source of extents_' pages (one granule each); null: its own mappings
 };

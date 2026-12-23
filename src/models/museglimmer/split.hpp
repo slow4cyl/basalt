@@ -38,7 +38,7 @@ struct CardCut {
 /// the caller adds, such as the image encoder's room), every card `card_fixed` (its scratch and prompt buffers); per card
 /// its free bytes past `reserve` on the main card and a margin on each.
 model::SplitSpec split_spec_of(const Pack& pack, int64_t context, KvType kv, const model::GpuCards& cards, uint64_t main_fixed,
-                               uint64_t card_fixed, uint64_t reserve);
+                               uint64_t card_fixed, uint64_t reserve, bool kv_host_vmm = false);
 
 /// What every card keeps free past its part.
 constexpr uint64_t kSplitMargin = 512ull << 20;

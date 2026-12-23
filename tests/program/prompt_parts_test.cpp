@@ -28,6 +28,18 @@ void turn(std::vector<int64_t>& ids, int64_t role, int len) {
 
 int run_prompt_parts_test() {
     {
+        using basalt::program::serve::late_edit_checkpoint;
+        check(late_edit_checkpoint(451891, 503435, 503410, 1024) == 502411, "late edit behind a read-past turn");
+        check(late_edit_checkpoint(400, 9616, 9616, 1024) == 8592, "last valid retained position");
+        check(late_edit_checkpoint(401, 9616, 9616, 1024) < 0, "skip small additions to a long cached conversation");
+        check(late_edit_checkpoint(0, 20000, 20000, 0) < 0, "session cannot save behind the read");
+        check(late_edit_checkpoint(0, 20000, 18976, 1024) < 0, "no duplicate of an existing turn checkpoint");
+        check(late_edit_checkpoint(0, 20000, 18975, 1024) < 0, "never save past the end of the turn");
+        check(late_edit_checkpoint(0, 20000, -1, 1024) < 0, "missing turn");
+        check(late_edit_checkpoint(0, 20000, 20001, 1024) < 0, "unfinished turn");
+        check(late_edit_checkpoint(0, 100, 100, 1024) < 0, "no negative checkpoint");
+    }
+    {
         using basalt::program::serve::fold_turn_prefix;
         using basalt::program::serve::folded_prompt_rows;
         std::vector<int64_t> ids;

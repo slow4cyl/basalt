@@ -141,7 +141,15 @@ void attn_prep(const Prep& p, int rows, void* stream);
 /// split in chunks by the row's own key count (so a row's bits do not depend on the other rows), each chunk a block, the
 /// chunks merged by a second kernel. `max_keys` bounds every row's key count (the launch's grid; a captured window passes
 /// a bound that holds for every replay).
+// An optional immutable prefix of the unsegmented INT8 global cells.
+// Both planes have the same byte strides and cell numbering as the cache.
+struct DevicePrefix {
+    const void* k = nullptr;
+    const void* v = nullptr;
+    int64_t cells = 0;
+};
 struct Attn {
+    DevicePrefix prefix;
     const float* q = nullptr;            ///< [rows][n_head][hd], prepared
     const int32_t* pos = nullptr;
     const float* gate = nullptr;         ///< the gate projection: row r's [n_head * hd] at gate + r * ld_gate
@@ -172,6 +180,26 @@ struct TreeCompact {
     int len = 0;
 };
 void tree_compact(const TreeCompact& t, void* stream);
+/// Stages contiguous global KV cells from host NUMA VMM into device VRAM staging buffers before `attn_decode` or
+/// `attn_prompt`, reading `[first, last]` on-device from `pos` (or `tree[0] + rows - 1`) when `pos` / `tree` are set,
+/// or `[0..max_cells-1]` when both are null.
+/// Refresh updates the last committed window as well as the current physical rows.
+enum class StageHostMode : int { Full = 0, Prefix = 1, Tail = 2, Refresh = 3 };
+struct StageHostKv {
+    const void* k_src = nullptr;
+    const void* v_src = nullptr;
+    void* k_dst = nullptr;
+    void* v_dst = nullptr;
+    int64_t cell_bytes = 0;   ///< multiple of 16
+    const int32_t* pos = nullptr;
+    int rows = 0;
+    const int32_t* tree = nullptr;
+    int64_t max_cells = 0;
+    StageHostMode mode = StageHostMode::Full;
+    int sm_blocks = 0;        ///< 0 = default grid width
+    int64_t from_cell = -1;   ///< Tail: explicit starting cell when >= 0
+};
+void stage_host_kv(const StageHostKv& s, void* stream);
 size_t attn_scratch_floats(int rows, int n_head, int hd);
 void attn_decode(const Attn& a, int rows, void* stream);
 
@@ -192,6 +220,8 @@ struct AttnPrompt {
     void* stage_k = nullptr;
     void* stage_v = nullptr;
     size_t stage_bytes = 0;             ///< capacity of each stream-local staging plane
+    bool host_vmm = false;              ///< global KV backed in host NUMA VMM (gates raw staging)
+    bool consume_raw = false;           ///< private, disposable KV copy directly after each temporary plane
 };
 void attn_prompt(const AttnPrompt& a, int rows, void* stream);
 
@@ -206,6 +236,14 @@ void embed_rows(const uint8_t* table, const float* scale, int64_t n_rows, const 
 /// times the UE8M0 scale of its 32 values.
 void embed_rows_mx8(const uint8_t* table, const int32_t* tokens, int rows, int width, float eps, float* out, void* stream,
                     bool norm = true);
+/// embed_rows for a Q8 table: Q8 planes [n_rows][width] (window_gemm.hpp: int8 codes, then fp16 scales per 32 values), each value
+/// the code times its scale in fp32; `norm` as above.
+void embed_rows_q8(const uint8_t* table, int64_t n_rows, const int32_t* tokens, int rows, int width, float eps, float* out, void* stream,
+                   bool norm = true);
+
+/// out[i] = bf16(silu(gate[i]) * up[i]) over n values (fp32 in), the SwiGLU epilogue's formula: the prompt path's MLP over the
+/// products of a Q8 pack (gate and up as fp32 rows).
+void swiglu_bf16(const float* gate, const float* up, int64_t n, void* out, void* stream);
 /// x[r] += rms(y[r]) * w (the post-sublayer norm and the residual).
 void add_norm(float* x, const float* y, const float* w, float eps, int rows, int width, void* stream);
 /// add_norm, then rms(x[r]) * w_next (eps_next) as bf16 rows of window_gemm.hpp into `act`: the bits of add_norm followed
