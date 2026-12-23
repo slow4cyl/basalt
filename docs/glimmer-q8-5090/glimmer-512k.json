@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "models": [
+    {
+      "alias": "glimmer",
+      "model": "/models/Muse-Glimmer-1.5-30B-Q8_0.basalt",
+      "gpu": "0",
+      "max-running": 1,
+      "kv-pool": "on",
+      "kv": "int8",
+      "max-context": 524288,
+      "spec": 16,
+      "vision": "off",
+      "vram-reserve-mib": 1024,
+      "ram-reserve-mib": 4096,
+      "temperature": 1.0,
+      "top-p": 0.95,
+      "top-k": 64,
+      "min-p": 0,
+      "repetition-penalty": 1.0,
+      "presence-penalty": 0,
+      "frequency-penalty": 0,
+      "reasoning-effort": "xhigh",
+      "kv-resident": "host",
+      "conversation-cache-mib": 8192,
+      "conversation-cache-slots": 4,
+      "conversation-cache-min-free-mib": 8192
+    }
+  ],
+  "server": {
+    "host": "127.0.0.1",
+    "port": 19187
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "release": "v0.11.0-glimmer-q8-5090.3",
+  "upstream": "v0.11.0",
+  "base": "14a54d72362ff3c92d15acc19fd3054cf20bc3b6",
+  "commit": "87a9091027c92f4f030ce60f9ab50a3cad9b4354",
+  "tree": "fa33a06c7d61adddf63c8e199cba8ebcaded1f73",
+  "files": 3608,
+  "measured_tree": "24bdfc23f13c66a60b4d0348f1601e79b952a92e",
+  "measured_engine_sha256": "edb01d3788d480d952f99090408d10b190b60d1bbf6dcb28f53720fba295dbd8",
+  "measured_archive_sha256": "2d5752c2cdf1618731778e1368cd6b734c8cbb0f8a1038a2ad742904b025e789",
+  "packaging_change": "The optional offline Q6_K converter requires --ggml-lib or GGML_BASE_LIB. All inference and serving files match the measured source.",
+  "patch_sha256": "da329fbe877079247e828e5392c01bc9c4c8cb8b5cbb1e30238a1fdc758b39a9",
+  "archive_sha256": "45bdfe72276e0948adad2ba4b70e76e2a342e97e571e1f821cea655754ad0fb1"
+}

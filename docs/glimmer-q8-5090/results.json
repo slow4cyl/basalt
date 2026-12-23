@@ -1,0 +1,253 @@
+{
+  "version": "0.11.0",
+  "revision": 3,
+  "measured": "22 Dec 2026 CT",
+  "tree": "24bdfc23f13c66a60b4d0348f1601e79b952a92e",
+  "upstream": "14a54d72362ff3c92d15acc19fd3054cf20bc3b6",
+  "context_limit": 524288,
+  "short": {
+    "Conversation": {
+      "initial_011": 210.057,
+      "r3_011": 209.998,
+      "tokens": 896
+    },
+    "Prose": {
+      "initial_011": 158.787,
+      "r3_011": 158.888,
+      "tokens": 1024
+    },
+    "Structured": {
+      "initial_011": 719.263,
+      "r3_011": 719.586,
+      "tokens": 640
+    }
+  },
+  "long_tool_limit": 516096,
+  "matched_short_rows": {
+    "n": 1496,
+    "mean": 0.0,
+    "med": 0.0,
+    "p99": 0.0,
+    "maximum": 0.0,
+    "identical": 1496,
+    "top1": 1496,
+    "agreement": 1.0,
+    "max_delta": 0.0
+  },
+  "followups": {
+    "read_ms": 473.0,
+    "generated_ms": 2678.0,
+    "wall_ms": 3268.3,
+    "generated": 524,
+    "accepted": 464,
+    "offered": 914,
+    "tps": 195.67
+  },
+  "edit_cached": 502411,
+  "edit_length": 504112,
+  "measured_archive_sha256": "2d5752c2cdf1618731778e1368cd6b734c8cbb0f8a1038a2ad742904b025e789",
+  "prefill": {
+    "documents_ms": [
+      19226.6,
+      18760.6
+    ],
+    "tool_ms": [
+      172488.0,
+      170952.0
+    ],
+    "individual": [
+      {
+        "input_tokens": 8179,
+        "initial_011_ms": 1227.6,
+        "r3_011_ms": 1193.7
+      },
+      {
+        "input_tokens": 16301,
+        "initial_011_ms": 2481.2,
+        "r3_011_ms": 2419.3
+      },
+      {
+        "input_tokens": 28585,
+        "initial_011_ms": 4543.0,
+        "r3_011_ms": 4426.2
+      },
+      {
+        "input_tokens": 63913,
+        "initial_011_ms": 10974.8,
+        "r3_011_ms": 10721.4
+      }
+    ]
+  },
+  "five_tool_turns": {
+    "ms": 3820.0,
+    "read_ms": 28450.0,
+    "output": 693,
+    "accepted": 608,
+    "offered": 1294,
+    "decode_tps": 181.41361256544502,
+    "wall_ms": 32541.5
+  },
+  "tool_session": [
+    {
+      "action": "First read",
+      "new_tokens": 451893,
+      "read_ms": 144370.0,
+      "total_ms": 145263.8
+    },
+    {
+      "action": "Append tool output",
+      "new_tokens": 51545,
+      "read_ms": 26582.0,
+      "total_ms": 27324.9
+    },
+    {
+      "action": "Three follow-ups",
+      "new_tokens": 171,
+      "read_ms": 473.0,
+      "total_ms": 3268.3
+    },
+    {
+      "action": "Edit tool output",
+      "new_tokens": 1701,
+      "read_ms": 1395.0,
+      "total_ms": 1948.3
+    },
+    {
+      "action": "Reopen edited chat",
+      "new_tokens": 51,
+      "read_ms": 380.0,
+      "total_ms": 1502.3
+    },
+    {
+      "action": "Reopen original chat",
+      "new_tokens": 55,
+      "read_ms": 300.0,
+      "total_ms": 1351.1
+    }
+  ],
+  "six_tool_turns_seconds": {
+    "initial_011": 179.3436,
+    "r3_011": 177.8053,
+    "saved": 1.5383,
+    "breakdown_ms": [
+      {
+        "request": "opening",
+        "initial_011": 146688.5,
+        "r3_011": 145263.8,
+        "saved": 1424.7
+      },
+      {
+        "request": "append",
+        "initial_011": 27432.8,
+        "r3_011": 27324.9,
+        "saved": 107.9
+      },
+      {
+        "request": "three_questions",
+        "initial_011": 3266.0,
+        "r3_011": 3268.3,
+        "saved": -2.3
+      },
+      {
+        "request": "edit",
+        "initial_011": 1956.3,
+        "r3_011": 1948.3,
+        "saved": 8.0
+      }
+    ]
+  },
+  "context_sweep": [
+    {
+      "tokens": 1024,
+      "chat": 220.177,
+      "prose": 215.298,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 8192,
+      "chat": 212.651,
+      "prose": 175.445,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 32768,
+      "chat": 203.239,
+      "prose": 167.622,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 65536,
+      "chat": 176.205,
+      "prose": 185.729,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 131072,
+      "chat": 175.228,
+      "prose": 160.2,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 196608,
+      "chat": 154.347,
+      "prose": 123.992,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 262144,
+      "chat": 132.849,
+      "prose": 113.179,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 327680,
+      "chat": 133.842,
+      "prose": 112.3,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 393216,
+      "chat": 123.806,
+      "prose": 92.005,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 458752,
+      "chat": 95.226,
+      "prose": 85.85,
+      "chat_output": 512,
+      "prose_output": 512
+    },
+    {
+      "tokens": 523264,
+      "chat": 76.546,
+      "prose": 71.599,
+      "chat_output": 512,
+      "prose_output": 512
+    }
+  ],
+  "context_sweep_settings": {
+    "spec": 16,
+    "kv": "int8",
+    "kv_resident": "host",
+    "prefill": "int8",
+    "max_running": 1,
+    "reasoning_strength": 512,
+    "temperature": 1,
+    "top_p": 0.95,
+    "top_k": 64,
+    "min_p": 0,
+    "chat_seed": 193,
+    "prose_seed": 241
+  },
+  "context_sweep_min_free_mib": 1129
+}
