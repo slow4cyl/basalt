@@ -39,7 +39,7 @@ struct Row {
     }
 };
 
-bool recent(View text, View delim, Row (&ex)[3], View& partial) {
+bool recent(View text, View delim, Row (&ex)[3], View& rows, View& partial) {
     size_t end = text.rfind(delim);
     if (end == View::npos) return false;
     partial = text.substr(end + delim.size());
@@ -51,6 +51,8 @@ bool recent(View text, View delim, Row (&ex)[3], View& partial) {
         if (r < 2 && !ex[r].same(ex[2])) return false;
         end = prev;
     }
+    text.remove_prefix(end + delim.size());
+    rows = text.substr(0, text.size() - partial.size());
     int changes = 0;
     for (int j = 0; j < ex[0].n; ++j)
         changes += ex[0].word[j] != ex[1].word[j] || ex[1].word[j] != ex[2].word[j];
@@ -59,7 +61,7 @@ bool recent(View text, View delim, Row (&ex)[3], View& partial) {
 
 // Find a unique input run and a unique input column per varying field.
 // Stable output and punctuation are copied exactly from the last full row.
-bool continue_rows(View source, const Row (&ex)[3], View partial, std::string& tail) {
+bool continue_rows(View source, const Row (&ex)[3], std::string& tail) {
     Row last[3];
     int n = 0;
     bool found = false;
@@ -102,17 +104,15 @@ bool continue_rows(View source, const Row (&ex)[3], View partial, std::string& t
             ahead.remove_prefix(stop + 1);
         }
     }
-    if (!found || tail.size() <= partial.size() || tail.compare(0, partial.size(), partial) != 0) return false;
-    tail.erase(0, partial.size());
-    return true;
+    return found;
 }
 
 }  // namespace
 
-// Use only committed history. Recompute after a stop, edit or change of request.
+// Only the complete rows select the mapping. A partial row can veto it at any window.
 int SuffixDrafter::propose_fields(size_t generated, int cap, int32_t* out,
                                   const std::function<View(int32_t)>& bytes,
-                                  const std::function<bool(View, std::vector<int32_t>&)>& encode) const {
+                                  const std::function<bool(View, std::vector<int32_t>&)>& encode) {
     if (cap < 7 || generated < 24 || generated > hist_.size()) return 0;
     const size_t prompt = hist_.size() - generated;
     if (prompt < 20) return 0;
@@ -130,20 +130,26 @@ int SuffixDrafter::propose_fields(size_t generated, int cap, int32_t* out,
     std::string out_text;
     for (int i = kept; i >= 0; --i) out_text.append(bytes(end[-1 - i]));
     Row ex[3];
-    View partial;
-    if (!(lines >= 4 && recent(out_text, "\n", ex, partial)) &&
-        !(records >= 4 && recent(out_text, "},", ex, partial))) return 0;
-    std::string source;
-    for (size_t i = prompt - std::min<size_t>(prompt, 4096); i < prompt; ++i) {
-        const View t = bytes(hist_[i]);
-        if (t.empty()) source.append("\n\n");   // a control token breaks the input run
-        else source.append(t);
-        if (source.size() > 32768) return 0;
+    View rows, partial;
+    if (!(lines >= 4 && recent(out_text, "\n", ex, rows, partial)) &&
+        !(records >= 4 && recent(out_text, "},", ex, rows, partial))) return 0;
+    if (field_prompt_ != prompt || field_rows_ != rows) {
+        constexpr size_t max_bytes = 32768;
+        std::string source;
+        for (size_t i = prompt - std::min<size_t>(prompt, 4096); i < prompt; ++i) {
+            const View t = bytes(hist_[i]);
+            if (t.empty()) source.append("\n\n");   // a control token breaks the input run
+            else source.append(t);
+            if (source.size() > max_bytes) break;
+        }
+        field_rows_ = rows;
+        field_prompt_ = prompt;
+        if (source.size() > max_bytes || !continue_rows(source, ex, field_tail_)) field_tail_.clear();
     }
-    std::string tail;
-    if (!continue_rows(source, ex, partial, tail)) return 0;
+    const View tail = field_tail_;
+    if (tail.size() <= partial.size() || tail.substr(0, partial.size()) != partial) return 0;
     std::vector<int32_t> ids;
-    if (!encode(View(tail).substr(0, 512), ids)) return 0;
+    if (!encode(tail.substr(partial.size(), 512), ids)) return 0;
     const int avail = std::min(cap, (int) ids.size());
     const int k = avail >= 31 ? 31 : avail >= 15 ? 15 : avail >= 11 ? 11 : avail >= 7 ? 7 : 0;
     for (int i = 0; i < k; ++i)

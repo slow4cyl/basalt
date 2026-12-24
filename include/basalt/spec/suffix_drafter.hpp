@@ -20,6 +20,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -73,9 +74,9 @@ public:
                        const std::function<int32_t(std::string_view)>& piece, bool prompt_numbers = false) const;
 
     /// Reordered fields from the prompt, when three completed reply rows agree on one mapping.
-    /// A control token has no bytes. The encoder uses only immutable tables and local scratch.
+    /// Token bytes are fixed between syncs, empty for controls. Encode the remaining text on each call.
     int propose_fields(size_t generated, int cap, int32_t* out, const std::function<std::string_view(int32_t)>& bytes,
-                       const std::function<bool(std::string_view, std::vector<int32_t>&)>& encode) const;
+                       const std::function<bool(std::string_view, std::vector<int32_t>&)>& encode);
 
     /// Length of the match behind the last proposal (0 if none).
     int last_match() const { return last_match_; }
@@ -114,6 +115,9 @@ private:
     /// per accepted token by append() and re-verified backwards by every proposal. 0 means no active cursor, which
     /// is a safe sentinel: a search locks only a source min_match_ deep or deeper, and that leaves next >= min_match_.
     size_t cursor_next_ = 0;
+    // Appends leave the prompt intact. Remember one set of complete reply rows, including a failed lookup.
+    size_t field_prompt_ = 0;
+    std::string field_rows_, field_tail_;
 };
 
 }  // namespace basalt::spec

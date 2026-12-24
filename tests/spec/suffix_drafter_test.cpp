@@ -125,6 +125,37 @@ void unit_tests() {
               propose(input, reply.substr(0, 11) + '\0' + reply.substr(11)).empty(), "a control token breaks either run");
         check(propose(input + std::string(4096, 'x'), reply).empty() && propose(input, reply + std::string(192, 'x')).empty(),
               "both history scans are bounded");
+        // Count visits to the prompt-only marker. The same three rows can span many windows.
+        int scans = 0;
+        auto counted = [&](int32_t id) { scans += id == '!'; return bytes(id); };
+        auto lookup = [&](SuffixDrafter& d, size_t generated) {
+            int32_t out[32] = {};
+            const int k = d.propose_fields(generated, 31, out, counted, encode);
+            return std::string(out, out + k);
+        };
+        std::string archive = "!\n" + input + input;
+        SuffixDrafter d;
+        for (char c : archive + reply) d.append(c);
+        check(lookup(d, reply.size()).empty() && scans == 1, "the repeated archive has no unique run");
+        d.append('K');
+        check(lookup(d, reply.size() + 1).empty() && scans == 1, "a partial row reuses the miss");
+        archive[2 + input.size()] = '2';   // same length, now only the first run matches
+        const std::string edited = archive + reply + "K";
+        const std::vector<int32_t> ids(edited.begin(), edited.end());
+        d.sync(ids.data(), ids.size());
+        check(lookup(d, reply.size() + 1) == tail.substr(1, 31) && scans == 2, "a same-length edit invalidates a miss");
+        SuffixDrafter other = d;
+        other.append('e');
+        d.append('a');
+        check(lookup(other, reply.size() + 2).empty() && lookup(d, reply.size() + 2) == tail.substr(2, 31) &&
+              scans == 2, "each copy checks its own partial row and encodes only the remaining bytes");
+        for (char c : std::string("y,54\n")) d.append(c);
+        check(lookup(d, reply.size() + 7).empty() && scans == 3, "the next three rows match both runs again");
+        d.reset();
+        for (char c : edited + "ay,54\n") d.append(c);
+        check(lookup(d, reply.size() + 7).empty() && scans == 4, "reset discards the mapping");
+        check(lookup(d, reply.size() + 6).empty() && scans == 5, "changing the prompt boundary forces a fresh lookup");
+
         supported = false;
         check(propose(input, reply).empty(), "a failed encoding supplies no proposals");
         supported = true;

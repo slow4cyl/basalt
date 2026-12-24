@@ -447,7 +447,7 @@ public:
     }
     bool lookup_prompt_rows = false;
     bool lookup_full_series = false;
-    int series_window(const basalt::spec::SuffixDrafter& index, size_t generated, int rows, int32_t* out,
+    int series_window(basalt::spec::SuffixDrafter& index, size_t generated, int rows, int32_t* out,
                       const int32_t* drafts, int count, bool fields = false) const {
         const auto bytes = [this](int32_t id) { return token_bytes(id); };
         int k = index.propose_series(generated, rows - 1, out, bytes,
@@ -463,7 +463,7 @@ public:
         return k == rows - 1 ? k : std::min(k, basalt::spec::DraftPolicy::kMaxT - 1);
     }
     // The next full series window may be shorter if the KV pages can hold fewer rows.
-    bool series_continues(const basalt::model::ModelSession& session, const basalt::spec::SuffixDrafter& index,
+    bool series_continues(const basalt::model::ModelSession& session, basalt::spec::SuffixDrafter& index,
                           size_t generated, int rows, int64_t pos, int64_t room, int32_t* out) const {
         const int limit = session.window_limit(pos);
         if (limit > 0 && limit < rows) {

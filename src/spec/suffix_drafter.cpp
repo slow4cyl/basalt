@@ -28,6 +28,7 @@ SuffixDrafter::SuffixDrafter(int min_match, int max_match, size_t capacity_token
 
 void SuffixDrafter::reset() {
     hist_.clear();
+    field_prompt_ = 0;
     older_.clear();
     for (const uint32_t d : dirty_) (d & kLongBit ? long_ : table_)[d & ~kLongBit] = Slot{};   // only what was filled
     dirty_.clear();
@@ -62,6 +63,7 @@ void SuffixDrafter::sync_prefix(const int32_t* tokens, size_t n, bool extend) {
     last_match_ = 0;
     // A synchronized history is a fresh index: the cursor names a position in the history it was found in.
     cursor_next_ = 0;
+    field_prompt_ = 0;
     const size_t h = hist_.size();
     if (n > h) append(tokens + h, n - h);
 }
@@ -79,6 +81,7 @@ bool SuffixDrafter::sync_and_append(const int32_t* tokens, size_t n, int32_t pic
         !prepared->hist_.empty() && prepared->hist_.size() - 1 == n && prepared->hist_.back() == pick &&
         (n == 0 || std::memcmp(prepared->hist_.data(), tokens, n * sizeof(int32_t)) == 0)) {
         *this = *prepared;
+        field_prompt_ = 0;
         last_match_ = 0;
         // The copy brings prepared's cursor along, and this drafter's own names the history it is leaving: admission
         // hands out a fresh index with no cursor, and the caller's next propose() searches one out - an append only
