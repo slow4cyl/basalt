@@ -67,9 +67,9 @@ def openai_chunks(svc: Service, req: dict, ids, thinking, tools, max_new, cancel
     lps_reasoning: list[dict] = []
     lps_tools: dict[int, list[dict]] = {}
 
-    def chunk(delta, finish=None, *, heartbeat=False):
+    def chunk(delta, finish=None):
         choice = {"index": 0, "delta": delta, "finish_reason": finish}
-        if want_lp and not heartbeat and (lps or lps_reasoning or lps_tools or delta.get("content") or finish):
+        if want_lp and (lps or lps_reasoning or lps_tools or delta.get("content") or finish):
             choice["logprobs"] = logprobs_part(lps, lps_reasoning, lps_tools)
             lps.clear()
             lps_reasoning.clear()
@@ -111,10 +111,9 @@ def openai_chunks(svc: Service, req: dict, ids, thinking, tools, max_new, cancel
                 yield c
         if kind == "ping":
             c = progress_chunk() if reading else None
-            # An empty data event resets client idle timers. Keep buffered tokens with their eventual delta.
-            if c is None and req.get("stream"):
-                c = chunk({}, heartbeat=True)
-            yield c
+            if c is not None:
+                yield c
+            yield None
         elif kind == "logprobs":
             channel, entry, index = x
             if channel == "content":

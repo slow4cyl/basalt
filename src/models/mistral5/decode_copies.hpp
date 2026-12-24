@@ -19,9 +19,7 @@ namespace basalt::models::mistral5 {
 // used by captured graphs never moves. A prompt or KV growth can reclaim the whole allocation.
 class DecodeCopies {
     static constexpr int kOrder[] = {1, 2, 4, 0, 3, 5};
-    static constexpr int kLead = PromptLayers::count;
-    static_assert(PromptLayers::index(kOrder[0]) == 0 && PromptLayers::index(kOrder[1]) == 1 &&
-                  PromptLayers::index(kOrder[2]) == 2);
+    static_assert(kOrder[0] == 1 && kOrder[1] == 2);
     static constexpr uint32_t kThree = (1u << 1) | (1u << 2) | (1u << 4);
     static constexpr uint32_t kFirst = kThree | 1u;
     static constexpr int kExperts = 512;
@@ -41,16 +39,16 @@ class DecodeCopies {
     std::array<std::bitset<kExperts>, 2> selected_{};
     cudaStream_t copy_ = nullptr;
     uint8_t* data_ = nullptr;
-    // Keep complete opening layers separate so the prompt can trim or return each.
+    // Keep complete opening layers separate so the prompt can trim or return either.
     // Offsets still refer to the same logical byte sequence as the contiguous fallback.
-    std::array<uint8_t*, kLead> lead_{};
-    std::array<uint64_t, kLead> end_{};
+    std::array<uint8_t*, 2> lead_{};
+    std::array<uint64_t, 2> end_{};
 
     bool release_lead(PromptLayers* keep, std::string& err) {
-        for (int i = 0; i != kLead; ++i) {
-            const int l = kOrder[i];
+        for (int i = 0; i != 2; ++i) {
+            const int l = i + 1;
             if (!lead_[i]) continue;
-            if (keep && (i < 2 || keep->third) && ((ready_ & (1u << l)) || (i == 2 && parked_))) {
+            if (keep && (ready_ & (1u << l))) {
                 keep->bank[i].data = lead_[i];
                 keep->bank[i].table = table_[l];
             } else if (cudaFree(lead_[i]) != cudaSuccess) {
@@ -60,13 +58,9 @@ class DecodeCopies {
             lead_[i] = nullptr;
         }
         end_ = {};
-        parked_ = false;
         return true;
     }
 
-    // A saved subset from a short read remains useful to another
-    // prompt. It does not count as published decode residency.
-    bool parked_ = false;
     uint64_t bytes_ = 0;
     uint32_t reserved_ = 0, ready_ = 0;
     int age_ = 0;
@@ -75,18 +69,6 @@ class DecodeCopies {
 
     bool start(core::ExpertTier& tier, std::string& err, bool opening = false) {
         tier.settle();
-        // Decode starts filling its four layers in the usual window. No
-        // device table refers to the parked bank. Release it first so the
-        // quota and promotion history are independent of the prompt cache.
-        if (parked_) {
-            if (cudaFree(lead_[2]) != cudaSuccess) {
-                err = "cannot release a prompt-only layer";
-                return false;
-            }
-            lead_[2] = nullptr;
-            table_[kOrder[2]] = {};
-            parked_ = false;
-        }
         size_t free = 0, total = 0;
         if (cudaMemGetInfo(&free, &total) != cudaSuccess) {
             err = "cannot query memory for routed copies";
@@ -95,14 +77,14 @@ class DecodeCopies {
         const uint64_t floor = tier.free_floor() + kGuard;
         if (free <= floor) return true;
         uint64_t used = 0;
-        // Some opening layers may already belong to this plan.
+        // One or both opening layers may already belong to this plan.
         // Their bytes are already absent from free, and each has its own pad.
         uint32_t layers = ready_;
         copies_.clear();
         selected_ = {};
         size_t first_count = 0, quota = 0;
         uint64_t first_bytes = 0;
-        std::array<uint64_t, kLead> prefix{};
+        std::array<uint64_t, 2> prefix{};
         for (int l : kOrder) {
             if (opening && l != 1 && l != 2) break;
             if ((ready_ >> l) & 1u) continue;
@@ -157,8 +139,7 @@ class DecodeCopies {
             }
             layers |= 1u << l;
             used += size;
-            const int i = PromptLayers::index(l);
-            if (i >= 0) prefix[i] = used;
+            if (l == 1 || l == 2) prefix[l - 1] = used;
         }
         if (!used || (opening && layers != ((1u << 1) | (1u << 2)))) return true;
         if (!copy_ && cudaStreamCreateWithFlags(&copy_, cudaStreamNonBlocking) != cudaSuccess) {
@@ -166,28 +147,21 @@ class DecodeCopies {
             return false;
         }
         cudaError_t rc = cudaErrorMemoryAllocation;
-        // When all four priority layers fit, make layer 4 independently
-        // reusable. Otherwise leave the final allocation in data_ so that a
-        // partial plan cannot be mistaken for a failed allocation on retry.
-        const bool split_third = (layers & kFirst) == kFirst && prefix[2] && used > prefix[2];
-        // take_back validates published layers individually. If layer 4 survived but
-        // an earlier layer did not, the new earlier banks might consume all
-        // the bytes. Leave that plan contiguous so retry() sees its owner.
-        const bool has_tail = used > std::max(prefix[0], prefix[1]);
-        if (opening || ((layers & kThree) == kThree && has_tail && (prefix[0] || prefix[1] || split_third))) {
-            if (!split_third) prefix[2] = 0;
-            // Already-owned banks consume no new offsets in this plan.
-            std::array<uint8_t*, kLead> fresh{};
+        // At long context only the first three layers in kOrder may fit.
+        // The third allocation still has a nonempty tail. Keep the two
+        // leading banks independently reclaimable without marking layer 0 ready.
+        if (opening || ((layers & kThree) == kThree && (prefix[0] || prefix[1]))) {
+            // If the prompt trimmed a layer, only rebuild that one. On an
+            // allocation failure leave every returned bank undisturbed.
+            prefix[1] = std::max(prefix[1], prefix[0]);
+            std::array<uint8_t*, 2> fresh{};
             rc = cudaSuccess;
-            uint64_t offset = 0;
-            for (int i = 0; i < kLead && rc == cudaSuccess; ++i) {
-                prefix[i] = std::max(prefix[i], offset);
-                if (prefix[i] > offset) rc = cudaMalloc(&fresh[i], prefix[i] - offset);
-                offset = prefix[i];
-            }
-            if (rc == cudaSuccess && used > offset) rc = cudaMalloc(&data_, used - offset);
+            if (prefix[0]) rc = cudaMalloc(&fresh[0], prefix[0]);
+            if (rc == cudaSuccess && prefix[1] > prefix[0])
+                rc = cudaMalloc(&fresh[1], prefix[1] - prefix[0]);
+            if (!opening && rc == cudaSuccess) rc = cudaMalloc(&data_, used - prefix[1]);
             if (rc == cudaSuccess) {
-                for (int i = 0; i != kLead; ++i)
+                for (int i = 0; i != 2; ++i)
                     if (fresh[i]) lead_[i] = fresh[i];
                 end_ = prefix;
             } else {
@@ -255,27 +229,17 @@ public:
         return true;
     }
 
-    // All readers have drained. The tier may have grown or promoted
-    // weights. Only publish a bank when its missing set still matches.
-    // A prompt-only cache is looked up by layer and immutable expert ID.
+    // A saved copy is keyed by layer and expert. All readers have drained.
+    // The tier may have grown, lent space or promoted weights. Reject the
+    // whole bank unless its missing set is still an exact match.
     int take_back(core::ExpertTier& tier, PromptLayers& held) {
-        if (!bytes_ || reserved_ || data_ || pending_ || lead_[0] || lead_[1] || lead_[2]) return 0;
+        if (!bytes_ || reserved_ || data_ || pending_ || lead_[0] || lead_[1]) return 0;
         int reused = 0;
-        for (int i = 0; i < kLead; ++i) {
+        for (int i = 0; i < 2; ++i) {
             auto& bank = held.bank[i];
             if (!bank.data) continue;
-            // The prompt-only bank is an immutable copy keyed by expert ID.
-            // Later promotions may reduce the overlap. Never mark it ready
-            // or reserve a decode layer while it is parked here.
-            if (held.prompt_only(kOrder[i])) {
-                lead_[i] = bank.data;
-                bank.data = nullptr;
-                table_[kOrder[i]] = bank.table;
-                parked_ = true;
-                continue;
-            }
             int count = 0;
-            const int l = kOrder[i];
+            const int l = i + 1;
             for (int e = 0; e < kExperts; ++e) {
                 const auto loc = tier.locate(l, e);
                 const bool expected = !loc.dev;
@@ -359,8 +323,7 @@ public:
         for (int i = 0; i < kBatch && sent_ < copies_.size() && copies_[sent_].layer == l; ++i) {
             const Copy& c = copies_[sent_];
             uint8_t* dst = c.offset < end_[0] ? lead_[0] + c.offset :
-                           c.offset < end_[1] ? lead_[1] + (c.offset - end_[0]) :
-                           c.offset < end_[2] ? lead_[2] + (c.offset - end_[1]) : data_ + (c.offset - end_[2]);
+                           c.offset < end_[1] ? lead_[1] + (c.offset - end_[0]) : data_ + (c.offset - end_[1]);
             if (cudaMemcpyAsync(dst, c.src, bytes_, cudaMemcpyHostToDevice, copy_) != cudaSuccess) {
                 err = "cannot stage routed expert";
                 return false;
@@ -378,7 +341,7 @@ public:
 
     // The model stream has drained. Finish any pending transfers before the tier may swap its RAM slots.
     bool release(std::string& err, PromptLayers* keep = nullptr) {
-        if (data_ || lead_[0] || lead_[1] || lead_[2]) {
+        if (data_ || lead_[0] || lead_[1]) {
             if ((copy_ && cudaStreamSynchronize(copy_) != cudaSuccess) || (data_ && cudaFree(data_) != cudaSuccess)) {
                 err = "cannot release routed copies";
                 return false;

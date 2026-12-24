@@ -1,6 +1,5 @@
 // tests/program/prompt_parts_test.cpp - where a prompt read from token 0 places the chain's root (header-only, CPU).
 #include "program/serve/prompt_parts.hpp"
-#include "program/serve/fields.hpp"
 
 #include "basalt/core/conversation_cache.hpp"
 #include "basalt/program/conv_cache.hpp"
@@ -29,19 +28,15 @@ void turn(std::vector<int64_t>& ids, int64_t role, int len) {
 
 int run_prompt_parts_test() {
     {
-        using namespace basalt::program::serve::fields;
-        const View text = "name,id\nAda,42\nRoe,13\nTed,91\n";
-        const std::string source = "42 Ada\n13 Roe\n91 Ted\n54 Kay\n";
-        Row ex[3];
-        View partial;
-        std::string tail;
-        check(recent(text, "\n", ex, partial) && continue_rows(source, ex, partial, tail) &&
-              tail == "Kay,54\n", "map a unique input run to reordered fields");
-        check(!continue_rows(source + "42 Ada\n13 Roe\n91 Ted", ex, partial, tail),
-              "a matching final row without a line ending is ambiguous");
-        check(!continue_rows(source + "42 Ada 42\n13 Roe 13\n91 Ted 91\n", ex, partial, tail),
-              "a second ambiguous column mapping invalidates the first");
-        check(!continue_rows(source, ex, "Mary", tail), "a mismatched partial row rejects the proposal");
+        using basalt::program::serve::note_edit_point;
+        check(note_edit_point(2048, 1536, 1, 6) == 1024 && note_edit_point(4095, 4094, 4, 9) == 1024,
+              "a short document can keep an early checkpoint alongside the question boundary");
+        check(note_edit_point(2047, 1600, 0, 9) < 0 && note_edit_point(4096, 3500, 0, 9) < 0,
+              "leave shorter prompts and longer documents unchanged");
+        check(note_edit_point(2048, 1535, 0, 9) < 0 && note_edit_point(2048, 2048, 0, 9) < 0,
+              "the question boundary must leave enough document text on both sides of the checkpoint");
+        check(note_edit_point(2048, 1600, 0, 5) < 0 && note_edit_point(2048, 1600, 5, 9) < 0,
+              "skip the early checkpoint when the cache is small or busy");
     }
     {
         using basalt::program::serve::document_prefix;
@@ -211,43 +206,10 @@ int run_prompt_parts_test() {
         std::vector<int32_t> ids;
         std::vector<int32_t> imgs;
         bool anchor = false;
-        bool system_root = false;
     };
     auto eq = [](const int32_t* a, size_t n_ids, const int32_t* b) {
         return std::equal(a, a + n_ids, b);
     };
-    {
-        using basalt::program::serve::checkpoint_pin;
-        using basalt::program::serve::slot_checkpoint_victim;
-        using basalt::program::conv_cache::pool_victim;
-        std::vector<FakeCk> checks(6), kept;
-        for (size_t i = 0; i < checks.size(); ++i) checks[i].ids.assign(i + 1, 7);
-        const uint64_t stamps[] = {2,3,1,4,5,6};
-        check(checkpoint_pin(checks) == 0, "the earliest edit stays pinned without a system boundary");
-        checks[2].system_root = true;
-        check(checkpoint_pin(checks) == 2 && eviction_victim(stamps, 6, 5, checkpoint_pin(checks)) == 0,
-              "the whole system outranks its edit points when older");
-        check(slot_checkpoint_victim(checks) == 0 && pool_victim({{2,3,1,4}, {9}}, {2,0}).second == 0,
-              "slot and pool rotation keep the same system root");
-        basalt::program::serve::select_slot_checkpoints(checks, std::vector<int32_t>(6,7), eq, kept);
-        check(kept.size() == 3 && kept[0].ids.size() == 2 && kept[1].system_root && kept[2].ids.size() == 6,
-              "admission keeps the edit, complete system and latest turn within the same three slots");
-        const uint64_t ages[] = {1, 2, 3, 4};
-        check(eviction_victim(ages, 4, 3, 1, 0) == 2 && eviction_victim(ages, 3, 2, 1, 0) == 0,
-              "protect an edit only with room for the next turn");
-        check(pool_victim({{1, 2, 3, 4}}, {1}, {0}).second == 2 &&
-              pool_victim({{1, 2, 3}}, {1}, {0}).second == 0, "pool pressure can still reclaim the edit");
-        for (int turn = 7; turn < 23; ++turn) {
-            const auto at = slot_checkpoint_victim(kept);
-            check(at == 2, "a new turn replaces the last turn, not a shared root or its edit");
-            kept.erase(kept.begin() + at);
-            kept.push_back(FakeCk{std::vector<int32_t>(turn, 7), {}});
-        }
-        std::vector<FakeCk> shorter;
-        basalt::program::serve::select_slot_checkpoints(kept, std::vector<int32_t>(2,7), eq, shorter);
-        check(shorter.size() == 1 && !shorter[0].system_root && shorter[0].ids.size() == 2,
-              "a shorter branch can keep only the edit, never the longer system");
-    }
     {
         std::vector<FakeCk> checks;
         check(basalt::program::serve::stopped_prompt_checkpoint(checks) == nullptr,
@@ -398,7 +360,6 @@ int run_prompt_parts_test() {
             std::vector<int32_t> imgs;
             uint64_t used;
             bool anchor = false;
-            bool system_root = false;
         };
         std::vector<StampedCk> chain, slot;
         uint64_t clock = 0;

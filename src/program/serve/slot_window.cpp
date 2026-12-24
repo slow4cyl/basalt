@@ -283,8 +283,7 @@ static int row_forecast(const Runtime& rt, const Slot& sl, int cap, int32_t* out
     const int span = span_forecast(rt, sl, cap, out);
     if (span) return span;
     const int edit = edit_forecast(rt, sl, cap, out);
-    if (edit || (sl.guard && sl.guard->on())) return edit;
-    return fields::forecast(rt, sl.ids, sl.x, sl.produced, cap, out);
+    return edit ? edit : fields::forecast(rt, sl, cap, out);
 }
 
 // A confident neural chain may re-enter earlier text several positions

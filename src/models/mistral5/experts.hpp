@@ -25,27 +25,20 @@ struct PromptLayers {
         uint8_t* data = nullptr;
         std::array<const uint8_t*, 512> table{};
     };
-    static constexpr int count = 3;
-    static constexpr int index(int l) { return l == 1 ? 0 : l == 2 ? 1 : l == 4 ? 2 : -1; }
-    std::array<Bank, count> bank{};
-    bool third = false;
-    // Keep the third bank for prompt transfers only. Publishing a third bank to the
-    // decoder can change both promotions and CPU/GPU arithmetic.
-    bool prompt_only(int layer) const { return layer == 4; }
+    std::array<Bank, 2> bank{};
     PromptLayers() = default;
     PromptLayers(const PromptLayers&) = delete;
     PromptLayers& operator=(const PromptLayers&) = delete;
     ~PromptLayers() {
         for (auto& b : bank) if (b.data) cudaFree(b.data);
     }
-    bool any() const { return bank[0].data || bank[1].data || bank[2].data; }
-    bool holds(int l) const { return index(l) >= 0 && bank[index(l)].data; }
+    bool any() const { return bank[0].data || bank[1].data; }
     const uint8_t* get(int l, int e) const {
-        if (e < 0 || e >= 512 || !holds(l)) return nullptr;
-        return bank[index(l)].table[e];
+        if (l < 1 || l > 2 || e < 0 || e >= 512 || !bank[l - 1].data) return nullptr;
+        return bank[l - 1].table[e];
     }
     bool trim(std::string& err) {
-        for (int i = count - 1; i >= 0; --i) {
+        for (int i = 1; i >= 0; --i) {
             auto& b = bank[i];
             if (!b.data) continue;
             if (cudaFree(b.data) != cudaSuccess) {

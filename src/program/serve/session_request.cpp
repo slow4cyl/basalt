@@ -1,7 +1,6 @@
 // src/program/serve/session_request.cpp - a session server request's decode: a window's drafts, its run, the accepts and
 // the commit, and the request flow's hooks.
 #include "session_runtime.hpp"
-#include "fields.hpp"
 
 namespace basalt::program::serve {
 
@@ -49,27 +48,6 @@ void SessionRequest::lookup_window(int& T, bool& from_sfx, int& sfx_match) {
     if (!rt_.sfx || first_window || (ppl != nullptr && req_ppl_force == 0)) return;
     const int most = (int) std::min<int64_t>(max_window(), most_rows());
     if (most < 2) return;
-    // A lone greedy conversion can verify an entire line at once. Only the target
-    // emits tokens. A neural proposal, if any, must agree at the first position.
-    if (produced_n >= 24 && req_sp.greedy && ppl == nullptr && max_window() == 4 && !runtime_.o.reproducible &&
-        req_logprobs < 0 && hist_n == 0 && !req_bias_present && runtime_.req_imgs.empty() &&
-        !script_guard.on && (!gguard || !gguard->on()) && rt_.session().copy_drafts() &&
-        rt_.session().measured_rounds() && rt_.session().batch_rows() == 0) {
-        const int cap = (int) std::min<int64_t>({32, max_verify_window(), most_rows(), max_new - produced_n});
-        int32_t candidate[31];
-        const int n = fields::forecast(runtime_, consumed, x, produced_n, cap, candidate);
-        if (n && (!n_draft_ || candidate[0] == drafts_[0])) {
-            T = n + 1;
-            if ((int) window.size() < T) {
-                window.resize(T);
-                outv.resize(T);
-            }
-            if ((int) sbuf_.size() < n) sbuf_.resize(n);
-            std::copy_n(candidate, n, sbuf_.begin());
-            from_sfx = true;
-            return;
-        }
-    }
     const int k = rt_.sfx->propose(most - 1, sbuf_.data());
     sfx_match = rt_.sfx->last_match();
     const bool is_tree = n_draft_ > 0 && conf_[0] > 1.5f;
@@ -201,7 +179,7 @@ void SessionRequest::window_timing(int T, int a, bool from_sfx, Clock::time_poin
 }
 
 void SessionRequest::observe_policy(bool from_sfx, bool from_grammar, int n_neural, int T, int a, int sfx_match, Clock::time_point round0) {
-    if (ppl != nullptr || (from_sfx && T > max_window())) return;   // forced rows and full lines are outside this policy
+    if (ppl != nullptr) return;   // a quality gate's windows are forced, not drafted
     const basalt::model::ModelSession& s = rt_.session();
     const double ms = s.window_cold() ? 0.0 : std::chrono::duration<double, std::milli>(Clock::now() - round0).count() - s.window_capture_ms();
     if (!from_grammar) rt_.policy->observe_round(drafter_before_ && !from_sfx, drafter_after_, T, a + 1, ms);

@@ -36,7 +36,6 @@ class Dialect:
     in_engine_vision = False                # the image encoder always lives in the engine (only --vision dynamic)
     vision_layers_key = ""                  # metadata for encoders stored with the text tensors instead of vision/mmproj
     effort_turn = ""                        # a trailing turn that states the reasoning effort ("{}" for its text)
-    capped_finish = False                   # the parser accepts a flag for length-limited calls
     marked_controls: tuple[str, ...] = ()   # control tokens the reply parser reads by id, as the Detokenizer's marks
     thinks_in_blocks = False                # its thinking is a block of its reply: the grammar is told when it is off
     closes_message_for_call = False         # a reply of messages: a forced call after an open text message first closes it
@@ -46,10 +45,6 @@ class Dialect:
     # what the model's template does with a conversation, as llama.cpp's /props `chat_template_caps` names it
     caps = {"supports_tool_calls": False, "supports_parallel_tool_calls": False, "supports_reasoning_effort": False,
             "supports_system_role": False, "supports_preserve_reasoning": False}
-
-    def control_mark(self, tag: str) -> str:
-        """The mark the Detokenizer writes for `tag`, one of `marked_controls`."""
-        return frontend.LITERAL_TAGS[tag]
 
     def template_kwargs(self, kwargs: dict) -> dict:
         """The frontend's template kwargs as this model's template names them: `preserve_reasoning` (keep earlier

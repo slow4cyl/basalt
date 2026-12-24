@@ -1,11 +1,5 @@
 # Mistral 5 Nano precision
 
-> [!NOTE]
-> The quality table and reference runs below are upstream Basalt results for the original Nano Preview checkpoint.
-> This [RTX 5090 prerelease](../mistral5-nano-5090.md) was tested with a separate Heretic conversion.
-> Its [paired comparisons](../mistral5-nano-5090/history.md) measure differences between successive local builds
-> using the same pack. They do not measure agreement with a full-precision Heretic reference.
-
 What the `mistral5` pack of Mistral 5 Nano Preview costs against the model as the vLLM reference runs it. The release is not
 BF16: its routed experts are MXFP4, the format they were trained in, and no BF16 copy of them exists, so the pack's experts are
 the release's own bits. The method is the [quality suite](quality-suite.md); the pack and its converter are in
@@ -45,11 +39,10 @@ Nothing is rounded twice: every MXFP8 tensor comes from the BF16 checkpoint in o
   range. The correspondence is empirical on this device and build. Other GPU architectures bypass it.
 - **Indexer:** the scores that choose each row's best 2,048 keys use the FP8 indexer keys the release specifies; the attention
   itself reads the FP8 key and value rows.
-- **Drafting** uses MTP or lookup to propose tokens. The target model verifies them. With `--spec 0` there is no
-  drafter to load, and automatic placement can then put different experts on the GPU. CPU and GPU reductions
-  can round differently. The [RTX 5090 verification policy](../mistral5-nano-5090/changes.md#verification-and-sampling)
-  can also use a corrected draft draw for eligible unseeded sampling. Keep the input IDs, KV format, placement
-  and sampling settings fixed when comparing runs.
+- **Drafting:** the MTP drafter only proposes; verify keeps what plain decoding would have produced, and the kernels' sums are in
+  a fixed order per row, so a row's bits do not depend on the rows beside it. Greedy output is the same with drafting on or off
+  and at any window width when the experts sit in the same places. A start with `--spec 0` loads no drafter, so its expert cache
+  holds a different number of experts per layer than a drafting start, and the card and the CPU can round an expert differently.
 - **Vision:** the encoder runs its BF16 weights with BF16 activations and FP32 accumulation. Against a float32 reference of the
   same tower on the CPU, the rows' cosine averages 0.993 to 0.9999 over a picture (relative L2 error 0.01 to 0.13, growing with
   the number of patches); the same tower run in BF16 in torch lands about twice as far from the float32 rows as the engine does.

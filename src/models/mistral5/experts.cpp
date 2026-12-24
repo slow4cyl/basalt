@@ -469,7 +469,7 @@ struct TierExperts::Impl {
             // The last window can finish after ownership moves to the prompt.
             // Still train frequencies, but do not evict the resident counterpart
             // of a complete bank just handed to the prompt reader.
-            const bool retained = kept && !kept->prompt_only(l) && kept->holds(l);
+            const bool retained = kept && (l == 1 || l == 2) && kept->bank[l - 1].data;
             if (!routed.held(l) && !retained) {
                 const int64_t prior = tier->promotions();
                 tier->promote(l, lk);

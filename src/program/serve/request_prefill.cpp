@@ -151,17 +151,11 @@ Flow Request::read_prompt() {
         document_at = repeated_document_after_root(runtime_.live, ids32, turn_at, read_from, packets);
         if (document_at < 0 && parked_split && parked_document >= read_from + 256) document_at = parked_document;
     }
-    // A new system document needs only its own tokens to choose an edit point.
-    // The outgoing chat may contain pictures. Never borrow that chat's state
-    // or consult its text when starting this document from position zero.
-    const bool fresh_system = read_from == 0 && root_at > 49152 && turn_at >= root_at &&
-                              turn_at <= 262144 && turn_at - root_at <= 256 &&
-                              runtime_.o.prompt_cache >= 6;
     // Save one split on the first read of a document with a distinct final question.
     if (document_at < 0 && !from_live && !resumed_partial && !resumed_from0 && !reply_drawn() && !geni &&
         !ppl && req_score < 0 && runtime_.o.batch == 1 && runtime_.o.prompt_cache >= 4 &&
         runtime_.o.prompt_cache_root == 256 && !runtime_.o.reproducible && runtime_.o.reply_role_token < 0 &&
-        runtime_.req_imgs.empty() && (runtime_.live_imgs.empty() || fresh_system)) {
+        runtime_.req_imgs.empty() && runtime_.live_imgs.empty()) {
         const auto bytes = [this](int32_t id) { return runtime_.token_bytes(id); };
         const bool edit = runtime_.o.prompt_cache >= 6 &&
                           edit_first_user(ids32, turn_at, runtime_.o.turn_token);

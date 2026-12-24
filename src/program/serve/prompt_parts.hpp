@@ -458,31 +458,6 @@ int64_t media_prefix_boundary(const std::vector<ImageKey>& imgs, int64_t floor, 
     return at > floor && at < below ? at : -1;
 }
 
-/// A system document can have edit points before the complete system. Keep the
-/// actual boundary when there is one, otherwise keep the chain's original pin.
-template <class Checkpoint>
-size_t checkpoint_pin(const std::vector<Checkpoint>& checks, size_t fallback = 0) {
-    for (size_t i = 0; i < checks.size(); ++i)
-        if (checks[i].system_root) return i;
-    return fallback;
-}
-
-/// The latest already captured point inside the system prompt can save a full
-/// reread after a late edit. No additional checkpoint is taken. The points are
-/// from one conversation and restoration always revalidates the exact prefix.
-template <class Checkpoint>
-size_t system_edit_point(const std::vector<Checkpoint>& checks, size_t pin) {
-    size_t edit = checks.size();
-    if (pin >= checks.size() || !checks[pin].system_root || !checks[pin].imgs.empty()) return edit;
-    const size_t limit = checks[pin].ids.size();
-    for (size_t i = 0; i < checks.size(); ++i) {
-        const size_t at = checks[i].ids.size();
-        if (at && at < limit && checks[i].imgs.empty() &&
-            (edit == checks.size() || at > checks[edit].ids.size())) edit = i;
-    }
-    return edit;
-}
-
 /// The oldest non-root checkpoint, leaving retained media boundaries and the chain's anchor (the turn end the next user
 /// turn resumes from, ConversationCheckpoint::anchor) in place while turn ends rotate.  With nothing else left, the
 /// oldest that is not the root.
@@ -491,14 +466,11 @@ size_t slot_checkpoint_victim(const std::vector<Checkpoint>& checks, int64_t med
     size_t root = 0;
     for (size_t i = 1; i < checks.size(); ++i)
         if (checks[i].ids.size() < checks[root].ids.size()) root = i;
-    root = checkpoint_pin(checks, root);
-    const size_t edit = checks.size() >= 3 ? system_edit_point(checks, root) : checks.size();
     size_t oldest = checks.size(), any = checks.size();
     for (size_t i = 0; i < checks.size(); ++i) {
         if (i == root) continue;
         if (any == checks.size() || checks[i].ids.size() < checks[any].ids.size()) any = i;
-        if (i != edit && (int64_t) checks[i].ids.size() != media_a &&
-            (int64_t) checks[i].ids.size() != media_b && !checks[i].anchor &&
+        if ((int64_t) checks[i].ids.size() != media_a && (int64_t) checks[i].ids.size() != media_b && !checks[i].anchor &&
             (oldest == checks.size() || checks[i].ids.size() < checks[oldest].ids.size())) oldest = i;
     }
     return oldest < checks.size() ? oldest : any;
@@ -512,7 +484,7 @@ void mark_turn_anchor(std::vector<Checkpoint>& checks, int64_t to) {
     for (Checkpoint& c : checks) c.anchor = (int64_t) c.ids.size() == to && c.source == Checkpoint::kTurnEnd;
 }
 
-/// The checkpoints a batch slot keeps at admission, moved out of `checks`: the conversation's pinned root (the system prompt,
+/// The checkpoints a batch slot keeps at admission, moved out of `checks`: the conversation's shortest (the system prompt,
 /// which other requests may share) and its longest ones, conv_cache::kSlotCheckpoints in all (its next turn, and the
 /// turn before it, where the next turn resumes when a side request ran in between), and the anchor (one more), where
 /// the next user turn resumes after tool calls whose reasoning its history drops.  Includes a checkpoint whose length
@@ -533,23 +505,11 @@ void select_slot_checkpoints(std::vector<Checkpoint>& checks, const std::vector<
     if (on.empty()) return;
     std::stable_sort(on.begin(), on.end(),
                      [&](size_t a, size_t b) { return checks[a].ids.size() < checks[b].ids.size(); });
-    // Keep the actual system boundary, the preceding edit when present, and
-    // the newest turn. The same slot and pool limits apply.
+    // the root and the longest ones; with an anchor past the root, one more
     const bool anchored = std::any_of(on.begin() + 1, on.end(), [&](size_t i) { return checks[i].anchor; });
     const size_t most = basalt::program::conv_cache::kSlotCheckpoints + (anchored ? 1 : 0);
-    const auto system = std::find_if(on.begin(), on.end(), [&](size_t i) { return checks[i].system_root; });
-    const size_t pin = system == on.end() ? on.front() : *system;
-    std::vector<size_t> keep{pin};
-    size_t edit = checks.size();
-    if (system != on.end() && system != on.begin() && checks[pin].imgs.empty()) {
-        const size_t i = *(system - 1);
-        if (checks[i].ids.size() < checks[pin].ids.size() && checks[i].imgs.empty()) {
-            edit = i;
-            keep.push_back(edit);
-        }
-    }
-    for (size_t k = on.size(); k > 0 && keep.size() < most; --k)
-        if (on[k - 1] != pin && on[k - 1] != edit) keep.push_back(on[k - 1]);
+    std::vector<size_t> keep{on.front()};
+    for (size_t k = on.size() > most ? on.size() - (most - 1) : 1; k < on.size(); ++k) keep.push_back(on[k]);
     // Optional media anchors share the existing checkpoint pool; pressure may evict them as usual.
     for (const size_t i : on)
         if (((int64_t) checks[i].ids.size() == media_a || (int64_t) checks[i].ids.size() == media_b) &&
@@ -632,7 +592,7 @@ SlotStart<Checkpoint> chain_or_slot(SlotStart<Checkpoint> best, int slot, const 
 }
 
 /// Moves an idle slot's checkpoints back into the solo chain without duplicating checkpoints already held there, and
-/// keeps the chain shortest first, as conv_cache.hpp has it: the first is pinned unless a system boundary is marked.
+/// keeps the chain shortest first, as conv_cache.hpp has it: the evictors pin a chain's first checkpoint as its root.
 /// Appended, the slot's root would sit behind the turn ends its admission left in the chain, unpinned and with the
 /// stalest stamp of all (a turn that continues the conversation never mounts it): the first to leave once the chain
 /// passes --prompt-cache, and a new chat would read the whole system prompt again.

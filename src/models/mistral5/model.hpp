@@ -154,6 +154,12 @@ public:
     uint64_t prompt_room() const;
 
 private:
+    float* small(const std::string& name, uint64_t floats, core::LoadPlan& reads, int file, std::string& err);
+    bool mx8(const std::string& name, int64_t rows, int64_t K, core::LoadPlan& reads, int file, Mx8& m, std::string& err);
+    bool bf16(const std::string& name, int64_t rows, int64_t K, core::LoadPlan& reads, int file, Bf16& m, std::string& err);
+    bool ports(const std::string& b, const char* port, core::LoadPlan& reads, int file, Ports& p, std::string& err);
+    bool sdsa(const std::string& b, core::LoadPlan& reads, int file, SdsaWeights& w, std::string& err);
+    bool moe(const std::string& b, int layer, core::LoadPlan& reads, int file, MoeWeights& w, std::string& err);
     void* device_buf(uint64_t bytes);
     bool draft_vocab(std::string& err);
     bool resident_sectors(const model::LoadRequest& req) const;
@@ -181,7 +187,7 @@ private:
     int32_t* dctx_ids_ = nullptr;      // the spare rows' tokens, staged for their gather
     int32_t* dctx_host_ = nullptr;     // page-locked: their copy's source
     std::mutex dctx_mu_;
-    const float *readout_ = nullptr, *output_norm_ = nullptr;
+    float *readout_ = nullptr, *output_norm_ = nullptr;
     uint64_t weight_bytes_ = 0;
     KvFmt kv_ = KvFmt::Fp8;
     int device_ = 0, fd_ = -1;

@@ -66,32 +66,35 @@ inline bool recent(View text, View delim, Row (&ex)[3], View& partial) {
 // Stable output and punctuation are copied exactly from the last full row.
 inline bool continue_rows(View source, const Row (&ex)[3], View partial, std::string& tail) {
     Row last[3];
+    int map[Row::limit];
     int n = 0;
-    bool found = false;
+    size_t follow = 0;
     const Row& e = ex[2];
     while (!source.empty()) {
         const size_t pos = source.find('\n');
+        if (pos == View::npos) break;
         Row& row = last[n % 3];
         const bool parsed = row.parse(source.substr(0, pos));
-        source.remove_prefix(pos == View::npos ? source.size() : pos + 1);
+        source.remove_prefix(pos + 1);
         if (!parsed) { n = 0; continue; }
-        if (++n < 3 || !row.same(last[n % 3]) || !row.same(last[(n + 1) % 3])) continue;
+        if (++n < 3 || !row.same(last[n % 3]) || !row.same(last[(n+1) % 3])) continue;
         int candidate[Row::limit];
-        bool ok = true, ambiguous = false;
+        bool ok = true;
         for (int j = 0; j < e.n && ok; ++j) {
             candidate[j] = -1;
             if (ex[0].word[j] == e.word[j] && ex[1].word[j] == e.word[j]) continue;
             for (int i = 0; i < row.n; ++i) {
                 if (row.word[i] != e.word[j] || last[n % 3].word[i] != ex[0].word[j] ||
-                    last[(n + 1) % 3].word[i] != ex[1].word[j]) continue;
-                if (candidate[j] >= 0) ambiguous = true;
+                    last[(n+1) % 3].word[i] != ex[1].word[j]) continue;
+                if (candidate[j] >= 0) { ok = false; break; }
                 candidate[j] = i;
             }
             if (candidate[j] < 0) ok = false;
         }
         if (!ok) continue;
-        if (ambiguous || found) return false;
-        found = true;
+        if (follow) return false;
+        follow = source.size() + 1;
+        std::copy_n(candidate, e.n, map);
         tail.clear();
         View ahead = source;
         for (int r = 0; !ahead.empty() && r < 8 && tail.size() < 512; ++r) {
@@ -100,26 +103,26 @@ inline bool continue_rows(View source, const Row (&ex)[3], View partial, std::st
             if (!next.parse(ahead.substr(0, stop)) || !row.same(next)) break;
             for (int j = 0; j < e.n; ++j) {
                 tail.append(e.gap[j]);
-                tail.append(candidate[j] < 0 ? e.word[j] : next.word[candidate[j]]);
+                tail.append(map[j] < 0 ? e.word[j] : next.word[map[j]]);
             }
             tail.append(e.gap[e.n]);
             if (stop == View::npos) break;
             ahead.remove_prefix(stop + 1);
         }
     }
-    if (!found || tail.size() <= partial.size() || tail.compare(0, partial.size(), partial) != 0) return false;
+    if (!follow || tail.size() <= partial.size() || tail.compare(0, partial.size(), partial) != 0) return false;
     tail.erase(0, partial.size());
     return true;
 }
 
 // Recompute on the current anchor. A stop, different request, grammar,
 // truncated prefix or failed check must never inherit a speculative tail.
-template<class R>
-int forecast(const R& rt, const std::vector<int32_t>& history, int32_t anchor, int64_t produced, int cap, int32_t* out) {
-    const int64_t prompt = (int64_t) history.size() + 1 - produced;
-    if (cap < 8 || produced < 20 || prompt < 20) return 0;
-    const int n = (int)std::min<int64_t>(produced, 192);
-    auto last = [&](int back) { return rt.token_bytes(back ? history[history.size() - back] : anchor); };
+template<class R, class S>
+int forecast(const R& rt, const S& sl, int cap, int32_t* out) {
+    const int64_t prompt = (int64_t)sl.ids.size() + 1 - sl.produced;
+    if (cap < 8 || sl.produced < 20 || prompt < 20 || (sl.guard && sl.guard->on())) return 0;
+    const int n = (int)std::min<int64_t>(sl.produced, 192);
+    auto last = [&](int back) { return rt.token_bytes(back ? sl.ids[sl.ids.size() - back] : sl.x); };
     int lines = 0, records = 0, kept = 0;
     for (; kept < n; ++kept) {
         const View t = last(kept);
@@ -138,7 +141,7 @@ int forecast(const R& rt, const std::vector<int32_t>& history, int32_t anchor, i
     const int64_t begin = std::max<int64_t>(0, prompt - 4096);
     std::string source;
     for (int64_t i = begin; i < prompt; ++i) {
-        View t = rt.token_bytes(history[(size_t)i]);
+        View t = rt.token_bytes(sl.ids[(size_t)i]);
         if (t.empty()) source.append("\n\n");
         else source.append(t);
         if (source.size() > 32768) return 0;
