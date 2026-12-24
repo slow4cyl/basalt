@@ -1,5 +1,7 @@
 # Mistral 5 Nano precision
 
+> The accuracy results below are upstream’s reference for the original model. See the [Heretic validation report](../mistral5-nano-5090/validation.md) for this release’s engine comparison.
+
 What the `mistral5` pack of Mistral 5 Nano Preview costs against the model as the vLLM reference runs it. The release is not
 BF16: its routed experts are MXFP4, the format they were trained in, and no BF16 copy of them exists, so the pack's experts are
 the release's own bits. The method is the [quality suite](quality-suite.md); the pack and its converter are in
