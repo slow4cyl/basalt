@@ -65,9 +65,11 @@ bool Session::ensure(int64_t positions, bool& refused, std::string& err) {
         return false;
     }
     core::SharedKvPool& pool = m_.kv_pool();
+    bool maps_pages = false;
     {
         const std::lock_guard<std::mutex> lk(pool.mu);
         const uint64_t need = pk_.growth(positions);
+        maps_pages = need != 0;
         if (need > pool.pool.free()) {
             refused = true;
             err = "the KV pool has no room for " + std::to_string(positions) + " positions in this slot (" +
@@ -84,7 +86,16 @@ bool Session::ensure(int64_t positions, bool& refused, std::string& err) {
     for (;;) {
         bool short_pool = false;
         std::string e;
-        const uint64_t prompt_room = m_.prompt_room();   // read again each attempt: ending the prompt frees its buffers
+        uint64_t prompt_room = m_.prompt_room();   // ending the prompt frees its buffers
+        // The next prompt releases the solo decode copies before it stages experts. Do not
+        // reserve that space twice on every new KV page. Never credit the hard VRAM floor.
+        if (maps_pages && st.keep_prompt && prompt_room && m_.slots() == 1 &&
+            (m_.experts()->has_draft_copies() || m_.experts()->has_saved_draft())) {
+            int64_t unused_slots = 0;
+            uint64_t copies = 0;
+            m_.experts()->report_copies(unused_slots, copies, nullptr);
+            prompt_room -= std::min(prompt_room, copies);
+        }
         const uint64_t keep_free = kv_ensure_keep_free(tier->free_floor(), prompt_room, st);
         if (back_prompt(pk_, pool, stream_, positions, m_.slots() == 1, short_pool, e, keep_free)) break;
         bool pool_short = false;
