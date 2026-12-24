@@ -88,6 +88,34 @@ For longer documents, stop the server and repeat the setup with `profile=docs/mi
 </details>
 
 <details>
+<summary><strong>Nano preview vs upstream Basalt 0.11.0</strong></summary>
+
+With automatic expert placement, the preview generated **39.9% more chat tokens per second** and **44.2% more prose tokens per second** than upstream. With the same experts fixed on the GPU, the gains narrowed to **4.4% in chat** and **1.7% in prose**.
+
+Both portable builds ran on one RTX 5090 with a 600 W limit, the same Nano Heretic weights, FP8 KV, `--spec 4` and a 1M context limit.
+
+<picture>
+  <source media="(max-width: 700px)" srcset="mistral5-nano-5090/images/upstream-phone.png">
+  <img src="mistral5-nano-5090/images/upstream-web.png" alt="Generation and prompt reading speeds on upstream and preview builds. The table below gives their rates and changes with automatic and fixed placement.">
+</picture>
+
+| Test | Upstream tok/s, auto | Preview tok/s, auto | Change, auto | Change, fixed |
+| --- | ---: | ---: | ---: | ---: |
+| Chat | 315.3 | 441.3 | +39.9% | +4.4% |
+| Prose | 328.7 | 474.0 | +44.2% | +1.7% |
+| Structured output | 1,493.1 | 1,984.2 | +32.9% | +2.6% |
+| Read 14,856 tokens | 21,961.5 | 21,895.3 | −0.3% | −2.3% |
+| Read 59,331 tokens | 22,710.4 | 23,713.4 | +4.4% | +4.3% |
+
+On automatic settings, upstream kept 143 experts per layer on the GPU and the preview kept 163. The fixed runs used 143 and the same upstream ranking on both sides. Freezing placement also disables promotions, so this test cannot isolate the effect of the extra 20 experts. None of these eight runs spilled experts to disk.
+
+Each number averages two runs per build. Small differences can reflect run-to-run variation. These are `basalt-bench` fixtures. The 515 tok/s figure at the top uses different prompts and a locally profiled server.
+
+[Comparison and exact commands](mistral5-nano-5090/upstream.md) · [All eight runs](mistral5-nano-5090/upstream-runs.csv) · [Benchmark JSON](mistral5-nano-5090/upstream-results.json)
+
+</details>
+
+<details>
 <summary><strong>Chat and prose speeds, answer latency and tool tests</strong></summary>
 
 The server ran one request at a time with a 1,048,576-token limit, FP8 KV, `--spec 4` and a 15-worker CPU pool. These were short input prompts with room for long replies. See the long-prompt section for speeds as the context fills.
@@ -206,7 +234,7 @@ Both builds ran the same three `basalt-bench` fixtures on the EPYC 4585PX. The c
 | 3 | Zen 5 | 414.5 | 417.8 | 1,471.9 |
 | 4 | Portable | 400.5 | 411.9 | 1,496.0 |
 
-The benchmark uses short, fixed fixtures, seed 1, a 65,536-token limit, FP8 KV, automatic expert placement and `--spec 4`. Neither build used PGO or BOLT. This comparison isolates the helper’s tuning option on the same host. It does not estimate the gain over upstream Basalt.
+The benchmark uses short, fixed fixtures, seed 1, a 65,536-token limit, FP8 KV, automatic expert placement and `--spec 4`. Neither build used PGO or BOLT. This 64K test compares only the compiler settings. The upstream comparison above uses a 1M context limit.
 
 [Benchmark data](https://github.com/slow4cyl/basalt/releases/download/v0.11.0-nano-mxfp4-5090.1/benchmarks.json) · [Exact command](mistral5-nano-5090/validation.md#reproduce-the-build-comparison)
 
@@ -232,7 +260,7 @@ This preview starts from [Basalt v0.11.0](https://github.com/jesdga95/basalt/rel
 <details>
 <summary><strong>Correctness checks and known limits</strong></summary>
 
-The 20-reply chat and prose panel ran on the optimized local server. The native benchmark and context sweep use builds from the public helper. We did not measure a speedup over stock Basalt.
+The 20-reply chat and prose panel ran on the optimized local server. The upstream comparison uses two portable builds. The profiled HTTP server has no matched upstream timing.
 
 **Long prompts can produce different outputs.** With automatic placement, this build and the previous local engine preferred the same next token on 1,601 of 1,733 forced positions. Mean KLD was 0.194502 nats. This measures a change in probabilities between two engines with the same weights. It cannot establish a loss of model intelligence.
 

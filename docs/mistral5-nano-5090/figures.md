@@ -20,3 +20,7 @@ The renderer emits a 2,152-pixel desktop version and a 724-pixel phone version. 
 | Builds | `decode.json` gives the arithmetic mean per fixture and build. See `benchmarks.json` for individual results. To recreate the summary, pass the four original result files to `collect.py` in portable, Zen 5, Zen 5, portable order. |
 
 The chart data comes from the same tested engine revision. Service, benchmark and context runs use different generation settings. Comparing their absolute speeds does not isolate the effect of a compiler flag.
+
+## Upstream comparison
+
+Use the [release branch](https://github.com/slow4cyl/basalt/tree/release/mistral5-nano-5090) for this later comparison. Run `python3 docs/mistral5-nano-5090/upstream_chart.py` from the source root. This reads the [paired results](upstream-results.json) and writes `images/upstream-web.png` and `images/upstream-phone.png` beside the script. The release and stock rates are arithmetic means. The bars compare those means using one common percentage scale centered on zero. See [the benchmark procedure](upstream.md).

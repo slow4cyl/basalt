@@ -4,7 +4,7 @@
 
 The starting point is the [official v0.11.0 tag](https://github.com/jesdga95/basalt/releases/tag/v0.11.0), commit `14a54d7236`. Basalt already runs Nano, including the MXFP4 experts, MXFP8 projections, multi-token prediction (MTP), dynamic vision and the two-stage verification head. The optional host build switches also ship upstream. This fork builds on those features for one active request on one RTX 5090.
 
-For an exact comparison, [download the patch](https://github.com/slow4cyl/basalt/releases/download/v0.11.0-nano-mxfp4-5090.1/nano-engine.patch) or inspect the [changed files](files.md). The patch includes tests and the execution profile. The release adds this guide, charts and measurements after the tested engine commit. Timings on this page describe the fork. There is no paired stock 0.11 performance baseline.
+For an exact comparison, [download the patch](https://github.com/slow4cyl/basalt/releases/download/v0.11.0-nano-mxfp4-5090.1/nano-engine.patch) or inspect the [changed files](files.md). The patch includes tests and the execution profile. The release adds this guide, charts and measurements after the tested engine commit. [See the paired runs against upstream](upstream.md) with automatic and fixed expert placement.
 
 ## Where time goes
 

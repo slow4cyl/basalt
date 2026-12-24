@@ -105,7 +105,7 @@ bin/basalt-bench --engine bin/basalt --model "$PACK" --gpu 0 --spec 4 \
 echo "$out/result.json"
 ~~~
 
-[All four runs](benchmarks.json) include every measured fixture, with two observations per build. Each bar is their arithmetic mean. This sample size cannot establish a small advantage. No paired run against unmodified upstream is included.
+[All four runs](benchmarks.json) include every measured fixture, with two observations per build. Each bar is their arithmetic mean. This sample size cannot establish a small advantage. For the separate [comparison with unmodified upstream](upstream.md), both sides used the portable configuration with a 1M limit.
 
 ## Context sweep
 
