@@ -1,0 +1,10 @@
+basalt-bench: starting $LAB/bin/base/basalt (log: $LAB/logs/nano-fixed/7-base/engine/engine.log)
+basalt-bench: loading 52.0 GiB
+basalt-bench: loading weights 52.0 / 52.0 GiB done (8 s)
+basalt-bench: engine ready in 8 s
+  run 1 conv    212.8 tok/s, 1200 tokens
+  run 1 prose   292.8 tok/s, 1200 tokens
+  run 1 pp16384 14856 tokens, 23104 t/s engine, 22629 t/s wall
+  run 2 conv    212.9 tok/s, 1200 tokens
+  run 2 prose   293.0 tok/s, 1200 tokens
+  run 2 pp16384 14856 tokens, 24235 t/s engine, 23681 t/s wall

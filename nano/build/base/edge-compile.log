@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -std=c++20 -Wall -Werror -DBASALT_CUDA_CC=120 -I$LAB/src/include -isystem /opt/cuda/include $LAB/verify/edge.cpp $LAB/logs/base/objects/mx_vhead.cu.o -o $LAB/bin/base/edge -L/opt/cuda/lib libkernels.a libkernels_tile.a libcore.a libmodel_file.a libplatform.a -lcudadevrt -lcudart_static -lrt -lpthread -ldl -lcrypto 

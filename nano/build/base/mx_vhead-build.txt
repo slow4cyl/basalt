@@ -1,0 +1,168 @@
+/opt/cuda/bin/nvcc -forward-unknown-to-host-compiler -DBASALT_CUDA_CC=120 -I$LAB/src/include -isystem /opt/cuda/targets/x86_64-linux/include -O3 -DNDEBUG -std=c++20 '--generate-code=arch=compute_120,code=[sm_120]' --Werror all-warnings -x cu -c $LAB/src/src/kernels/cuda/mx_vhead.cu -o $LAB/logs/base/mx_vhead.obj --time $LAB/logs/base/mx_vhead-time.csv -Xptxas=-v
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701618mx_vrescore_kernelILi4096EEEvPKhPKjPfiiPKNS1_8VScratchEPKil' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701618mx_vrescore_kernelILi4096EEEvPKhPKjPfiiPKNS1_8VScratchEPKil
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 128 registers, used 1 barriers, 25136 bytes smem
+ptxas info    : Compile time = 23.120 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701618mx_vrescore_kernelILi3072EEEvPKhPKjPfiiPKNS1_8VScratchEPKil' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701618mx_vrescore_kernelILi3072EEEvPKhPKjPfiiPKNS1_8VScratchEPKil
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 128 registers, used 1 barriers, 25136 bytes smem
+ptxas info    : Compile time = 20.838 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701618mx_vrescore_kernelILi2048EEEvPKhPKjPfiiPKNS1_8VScratchEPKil' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701618mx_vrescore_kernelILi2048EEEvPKhPKjPfiiPKNS1_8VScratchEPKil
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 64 registers, used 1 barriers, 25136 bytes smem
+ptxas info    : Compile time = 21.074 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi7EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi7EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 122 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 28.066 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi6EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi6EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 122 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 27.734 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi5EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi5EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 122 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 27.938 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi4EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi4EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 123 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 27.962 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi3EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi3EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 122 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 27.704 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi2EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi2EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 123 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 28.081 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi1EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi1EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 124 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 27.314 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi8EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi4096ELi8EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 126 registers, used 1 barriers, 12816 bytes smem
+ptxas info    : Compile time = 26.815 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vscore_wide_kernelILi4096EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vscore_wide_kernelILi4096EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 172 registers, used 1 barriers, 8720 bytes smem
+ptxas info    : Compile time = 45.063 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi7EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi7EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 94 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 24.044 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi6EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi6EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 94 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 24.136 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi5EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi5EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 94 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 24.166 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi4EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi4EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 94 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 24.026 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi3EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi3EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 94 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 23.974 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi2EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi2EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 94 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 23.649 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi1EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi1EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 95 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 23.426 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi8EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi3072ELi8EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 96 registers, used 1 barriers, 10768 bytes smem
+ptxas info    : Compile time = 22.564 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vscore_wide_kernelILi3072EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vscore_wide_kernelILi3072EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 128 registers, used 1 barriers, 8720 bytes smem
+ptxas info    : Compile time = 38.785 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi7EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi7EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 123 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 29.713 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi6EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi6EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 122 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 29.490 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi5EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi5EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 122 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 29.464 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi4EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi4EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 123 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 27.457 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi3EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi3EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 122 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 27.342 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi2EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi2EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 123 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 27.461 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi1EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi1EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 124 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 26.948 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi8EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701616mx_vscore_kernelILi2048ELi8EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 124 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 28.216 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vscore_wide_kernelILi2048EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiiPNS1_8VScratchEPKilf' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vscore_wide_kernelILi2048EEEvPK5uint4S5_PKNS1_8Q81BlockEPfiiPNS1_8VScratchEPKilf
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 168 registers, used 1 barriers, 6416 bytes smem
+ptxas info    : Compile time = 43.683 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vproxy_pack_kernelILi4096EEEvPKhlPjP6__half' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vproxy_pack_kernelILi4096EEEvPKhlPjP6__half
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 60 registers, used 0 barriers
+ptxas info    : Compile time = 58.733 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vproxy_pack_kernelILi3072EEEvPKhlPjP6__half' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vproxy_pack_kernelILi3072EEEvPKhlPjP6__half
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 60 registers, used 0 barriers
+ptxas info    : Compile time = 58.936 ms
+ptxas info    : Compiling entry function '_ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vproxy_pack_kernelILi2048EEEvPKhlPjP6__half' for 'sm_120'
+ptxas info    : Function properties for _ZN6basalt7kernels44_GLOBAL__N__4e10b25e_11_mx_vhead_cu_bcde701621mx_vproxy_pack_kernelILi2048EEEvPKhlPjP6__half
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 60 registers, used 0 barriers
+ptxas info    : Compile time = 59.496 ms
+compile seconds 3.948583443998359

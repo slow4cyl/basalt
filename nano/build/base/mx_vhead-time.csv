@@ -1,0 +1,9 @@
+source file name , phase name , phase input files , phase output file , arch , tool, metric , unit
+$LAB/src/src/kernels/cuda/mx_vhead.cu , g++ (preprocessing 4) , $LAB/src/src/kernels/cuda/mx_vhead.cu  , /tmp/tmpxft_001cba24_00000000-5_mx_vhead.cpp4.ii ,  , nvcc , 68.5100 , ms
+$LAB/src/src/kernels/cuda/mx_vhead.cu , cudafe++ , /tmp/tmpxft_001cba24_00000000-5_mx_vhead.cpp4.ii  , /tmp/tmpxft_001cba24_00000000-6_mx_vhead.cudafe1.cpp , compute_120 , nvcc , 299.3490 , ms
+$LAB/src/src/kernels/cuda/mx_vhead.cu , g++ (preprocessing 1) , $LAB/src/src/kernels/cuda/mx_vhead.cu  , /tmp/tmpxft_001cba24_00000000-7_mx_vhead.cpp1.ii , compute_120 , nvcc , 71.9230 , ms
+$LAB/src/src/kernels/cuda/mx_vhead.cu , cicc ,  /tmp/tmpxft_001cba24_00000000-7_mx_vhead.cpp1.ii  , /tmp/tmpxft_001cba24_00000000-6_mx_vhead.ptx , compute_120 , nvcc , 1741.4340 , ms
+$LAB/src/src/kernels/cuda/mx_vhead.cu , ptxas , /tmp/tmpxft_001cba24_00000000-6_mx_vhead.ptx  , /tmp/tmpxft_001cba24_00000000-8_mx_vhead.cubin , sm_120 , nvcc , 1181.4819 , ms
+$LAB/src/src/kernels/cuda/mx_vhead.cu , fatbinary , /tmp/tmpxft_001cba24_00000000-8_mx_vhead.cubin  , /tmp/tmpxft_001cba24_00000000-3_mx_vhead.fatbin ,  , nvcc , 5.0030 , ms
+$LAB/src/src/kernels/cuda/mx_vhead.cu , g++ (compiling) ,   , $LAB/logs/base/mx_vhead.obj , compute_120 , nvcc , 575.8710 , ms
+ , nvcc (driver) ,  , $LAB/logs/base/mx_vhead.obj ,  , nvcc , 0.1831 , ms

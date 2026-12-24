@@ -1,0 +1,21 @@
+ninja: Entering directory `$LAB/build'
+[1/19] Refreshing the commit stamp
+[2/19] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_options.cpp.o
+[3/19] Building CXX object CMakeFiles/mx_vhead_parity.dir/tests/kernels/mx_vhead_parity.cpp.o
+[4/19] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_main.cpp.o
+[5/19] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_report.cpp.o
+[6/19] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_sessions.cpp.o
+[7/19] Building CXX object CMakeFiles/serve_shared.dir/src/program/serve/protocol.cpp.o
+[8/19] Building CUDA object CMakeFiles/kernels.dir/src/kernels/cuda/mx_vhead.cu.o
+[9/19] Linking CXX static library libkernels.a
+[10/19] Linking CXX static library libserve_shared.a
+[11/19] Linking CXX executable q8_gemm_long_test
+[12/19] Linking CXX executable mx_vhead_parity
+[13/19] Linking CXX executable q8_gemm_test
+[14/19] Measuring qwen4exp kernel stack sizes
+-- Largest kernel stack is 976 bytes (limit 976)
+[15/19] Building CXX object CMakeFiles/basalt.dir/src/program/cli/startup.cpp.o
+[16/19] Building CXX object CMakeFiles/model_qwen4exp.dir/src/models/qwen4exp/adapter.cpp.o
+[17/19] Linking CXX static library libmodel_qwen4exp.a
+[18/19] Linking CXX executable $LAB/src/bin/basalt
+[19/19] Linking CXX executable $LAB/src/bin/basalt-bench

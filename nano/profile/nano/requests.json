@@ -1,0 +1,58 @@
+[
+  {
+    "case": "conv",
+    "gen": 768,
+    "sha256": "5936dc6255ac8f416c1e4cfe97bd3a1f9e0beec56331a1bdb5f4c9f1bc710f49",
+    "reply": "DONE 768 39 77.5 3651.7 length 359 746 0 155947 251055 0 0 0.0 39 0 409 77.5",
+    "wall_ms": 3729.305
+  },
+  {
+    "case": "struct",
+    "gen": 768,
+    "sha256": "39481e1d7d398434948732520317dc392b8e1ca525d50b6ac1278c29c8995fb4",
+    "reply": "DONE 768 97 182.1 3299.3 length 523 625 0 92074 185953 0 0 0.0 97 0 247 180.9",
+    "wall_ms": 3481.465
+  },
+  {
+    "case": "prose",
+    "gen": 768,
+    "sha256": "33fd38cea95ecfa79b188c92bc7c183c8b7f76926e592cdae30c98eb63b42a1b",
+    "reply": "DONE 768 22 41.4 2757.7 length 308 675 0 172732 233787 0 0 0.0 22 0 460 39.6",
+    "wall_ms": 2799.14
+  },
+  {
+    "case": "forced",
+    "width": 1,
+    "scored": 96,
+    "sha256": "0414a6e8aad57f561799eeddee0d72bd417ef085fd31774f2bbc46cbfbb17845",
+    "wall_ms": 759.943
+  },
+  {
+    "case": "forced",
+    "width": 2,
+    "scored": 96,
+    "sha256": "8af91114c48d3f6c6b93460eceed8bd16a6d3c0171beaacb62d0a838d8e6bafc",
+    "wall_ms": 657.946
+  },
+  {
+    "case": "forced",
+    "width": 3,
+    "scored": 96,
+    "sha256": "eab2e2c425d4c5b7e6374a49c575131fd040efbefb44c59b9fc821c5717002d7",
+    "wall_ms": 642.011
+  },
+  {
+    "case": "forced",
+    "width": 4,
+    "scored": 96,
+    "sha256": "4ab6fc3f8c15afcc6a5dc4af2242a8ecbbe92d6fb1c5e32084ce4a2933f9719a",
+    "wall_ms": 583.658
+  },
+  {
+    "case": "forced",
+    "width": 5,
+    "scored": 96,
+    "sha256": "addfd4d1561c6d76207354f5609d3052e052b959a02a2aa7b20255ab0fdd7cce",
+    "wall_ms": 570.63
+  }
+]

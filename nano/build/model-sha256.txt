@@ -1,0 +1,1 @@
+SHA2-256(stdin)= fa971b9b3335488ff39688beb3fbdb8372d37e76cc4e7163caddd52348c4bdf3

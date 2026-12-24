@@ -1,0 +1,7 @@
+INFO logit_bias=262144 context=32768 spec=4 mtp_max=0 lookup=3 batch_slots=1 slot_cache=1 slot0_solo=1 solo_any_slot=1 continuous=1 engine=0.11.0
+INFO prefix_min=0
+INFO eos_ids=2
+INFO text_prompt=1
+INFO commit=b6b0120405 cpu_l3=0-7,16-23;8-15,24-31
+INFO quant=MXFP4 gpus=0000:01:00.0 expert_slots=5510 expert_slots_primary=5510 ram_experts_mib=29857 kv=fp8 spill_experts=0 spill_total=14848 spill_bytes=0 media_cache=1
+READY 32768 stop

@@ -1,0 +1,5 @@
+cdf612de5557e82b5e2d85d77dc5cb4e9e4642aba41a73df6ec0a37d00ef89dd  src/data/profiles/mistral5-72x512.prof
+caf39b5b4f96be6e8f42c55e97af6411da302e1fe06eea0ebf900adc2ffe1474  src/data/bench/mistral5/conv.ids
+a72154b8f358b7f45c71622a89b0c4ffa40bbd3649c76f5bf461b00f0ed41988  src/data/bench/mistral5/prefill.ids
+c9926c398ea7a0f26a7ee12b992a5587060c4d619bdd81e7132df914fb6c572c  src/data/bench/mistral5/prose.ids
+99071eddbe985513d58f44bbd61b629fafcb44f51b4c004310375e8dd2701f42  src/data/bench/mistral5/struct.ids

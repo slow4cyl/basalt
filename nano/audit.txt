@@ -1,0 +1,103 @@
+replay depth 0 all widths 1210 calls 3124715 selected 849367573 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 1210 faster 1210 tied 0 slower 0 mean, median, min, max -12.0172 -9.764 -74.016 -1.024
+replay depth 7 all widths 1210 calls 90540201 selected 761952087 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 1210 faster 1175 tied 0 slower 35 mean, median, min, max -32.6223 -29.992 -111.112 7.92
+synthetic depth 0 all widths 240 calls 155648674 selected 33095006 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 144 faster 30 tied 1 slower 113 mean, median, min, max 2.3643 2.728 -4.16 9.672
+synthetic depth 7 all widths 240 calls 188743680 selected 0 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 144 faster 29 tied 0 slower 115 mean, median, min, max 1.9877 1.952 -5.12 7.112
+equal depth 0 all widths 240 calls 1277002 selected 187466678 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 144 faster 114 tied 4 slower 26 mean, median, min, max -0.6118 -0.16 -3.48 1.528
+equal depth 7 all widths 240 calls 107871014 selected 80872666 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 144 faster 30 tied 1 slower 113 mean, median, min, max 2.6078 3.476 -4.112 7.44
+band depth 0 all widths 240 calls 197048 selected 188546632 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 144 faster 144 tied 0 slower 0 mean, median, min, max -18.8751 -18.956 -34.288 -8.32
+band depth 7 all widths 240 calls 1545103 selected 187198577 untouched
+  eligible windows compared by index across 4 launches per arm, B-A in us
+  n 144 faster 144 tied 0 slower 0 mean, median, min, max -55.7173 -55.86 -93.336 -18.488
+engine ABBABAAB counts 2102, 2106, 2105, 2105, 2108, 2107, 2109, 2107
+  sequence of width / accepted / from_lookup in draft log 8 launches 8 distinct sequences
+  width counts [{1: 544, 2: 969, 3: 286, 4: 75, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 570, 2: 951, 3: 282, 4: 72, 7: 1, 9: 1, 10: 1, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 567, 2: 941, 3: 299, 4: 67, 7: 1, 9: 1, 10: 1, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 564, 2: 954, 3: 285, 4: 71, 7: 1, 9: 1, 10: 1, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 572, 2: 951, 3: 283, 4: 71, 7: 1, 9: 1, 10: 1, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 569, 2: 945, 3: 296, 4: 69, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 575, 2: 949, 3: 281, 4: 73, 7: 1, 9: 1, 10: 1, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 564, 2: 957, 3: 289, 4: 66, 7: 1, 9: 1, 10: 1, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}]
+  prefill ms by launch [[649], [646], [644], [647], [643], [644], [643], [645]]
+  decode ms per window (per token if no windows) 12.404757, 12.457123, 12.392114, 12.414489, 12.433729, 12.381253, 12.449739, 12.374656
+  B/A 0.0149%, A span 0.5517%, without slowest A 0.1148%
+  adjacent pair deltas, B/A percent 0.4221, -0.1802, 0.4238, -0.6031
+  four-run block deltas, B/A percent 0.1208, -0.091
+fixed ABBABAAB counts 2839, 2839, 2839, 2839, 2839, 2839, 2839, 2839
+  sequence of width / accepted / from_lookup in draft log 8 launches 1 distinct sequences
+  sha256 09e5496c6006b0ca2a877c2c68d68116f1221c068c8411d62f94e0d2601c27d7
+  width counts {1: 76, 2: 1496, 3: 1054, 4: 213}
+  prefill ms by launch [[643, 613], [643, 613], [645, 613], [643, 613], [643, 614], [643, 613], [643, 613], [644, 614]]
+  decode ms per window (per token if no windows) 6.855548, 6.829553, 6.799753, 6.830891, 6.822931, 6.854385, 6.857555, 6.842198
+  B/A -0.3794%, A span 0.3893%, without slowest A -0.3408%
+  adjacent pair deltas, B/A percent -0.3792, -0.4558, -0.4589, -0.224
+  four-run block deltas, B/A percent -0.4174, -0.3414
+matched ABBABAAB counts 1889, 1889, 1889, 1889, 1889, 1889, 1889, 1889
+  sequence of width / accepted / from_lookup in draft log 8 launches 1 distinct sequences
+  sha256 ce3bfceecf5448b0b04f89cabba470d9b2cf0c91eb248e6edc962d51740f66b2
+  width counts {1: 39, 2: 784, 3: 610, 4: 220, 5: 1, 6: 1, 7: 2, 8: 1, 9: 1, 11: 1, 14: 1, 16: 1, 18: 1, 23: 1, 26: 2, 28: 2, 29: 1, 30: 3, 31: 1, 32: 216}
+  prefill ms by launch [[644], [644], [644], [643], [645], [645], [643], [643]]
+  decode ms per window (per token if no windows) 14.27729, 14.322393, 14.345738, 14.371043, 14.255109, 14.323293, 14.459026, 14.391318
+  B/A -0.2021%, A span 1.2658%, without slowest A 0.0333%
+  adjacent pair deltas, B/A percent 0.3159, -0.1761, -0.476, -0.4683
+  four-run block deltas, B/A percent 0.0691, -0.4721
+profile/base {'general': 1336, 'general_in_graph': 1327}
+  conv striped/total 0 409 striped in graph 0
+  struct striped/total 0 247 striped in graph 0
+  prose striped/total 0 460 striped in graph 0
+  forced1 striped/total 0 96 striped in graph 0
+  forced2 striped/total 0 48 striped in graph 0
+  forced3 striped/total 0 32 striped in graph 0
+  forced4 striped/total 0 24 striped in graph 0
+  forced5 striped/total 0 20 striped in graph 0
+profile/nano {'general': 119, 'striped': 1217, 'striped_in_graph': 1211, 'general_in_graph': 116}
+  conv striped/total 408 409 striped in graph 405
+  struct striped/total 246 247 striped in graph 246
+  prose striped/total 459 460 striped in graph 459
+  forced1 striped/total 0 96 striped in graph 0
+  forced2 striped/total 48 48 striped in graph 47
+  forced3 striped/total 32 32 striped in graph 31
+  forced4 striped/total 24 24 striped in graph 23
+  forced5 striped/total 0 20 striped in graph 0
+profile AB counts 1116, 1116
+  sequence of width / accepted / from_lookup in draft log 2 launches 1 distinct sequences
+  sha256 124ffb78275af85b3935f72ca87822c4c1a4d56aadd3bc75ddba14ade0c19bc2
+  width counts {1: 3, 2: 447, 3: 399, 4: 267}
+  generated token SHA-256 strings joined with LF 2 launches 1 distinct sequences
+  sha256 621dbba56cc8994f36f7913b0c9d651779e11732ce9023df1060f1a088c70477
+  forced rows CSV 2 launches 1 distinct sequences
+  sha256 20a8b5be7535a087bfb9a90fa962b4c7530ff1bb879a6f3a7953b333e4602d35
+minp ABBABAAB counts 1116, 1116, 1116, 1116, 1116, 1116, 1116, 1116
+  sequence of width / accepted / from_lookup in draft log 8 launches 1 distinct sequences
+  sha256 124ffb78275af85b3935f72ca87822c4c1a4d56aadd3bc75ddba14ade0c19bc2
+  width counts {1: 3, 2: 447, 3: 399, 4: 267}
+  generated token SHA-256 strings joined with LF 8 launches 1 distinct sequences
+  sha256 621dbba56cc8994f36f7913b0c9d651779e11732ce9023df1060f1a088c70477
+  forced rows CSV 8 launches 1 distinct sequences
+  sha256 20a8b5be7535a087bfb9a90fa962b4c7530ff1bb879a6f3a7953b333e4602d35
+  decode ms per window (per token if no windows) 8.47052, 8.429211, 8.512724, 8.556362, 8.464158, 8.54552, 8.553495, 8.443638
+  B/A -0.8093%, A span 1.0062%, without slowest A -0.7127%
+  adjacent pair deltas, B/A percent -0.4877, -0.51, -0.9521, -1.2843
+  four-run block deltas, B/A percent -0.4989, -1.1183
+control ABBABAAB counts 2400, 2400, 2400, 2400, 2400, 2400, 2400, 2400
+  sequence of width / accepted / from_lookup in draft log 8 launches 1 distinct sequences
+  sha256 3edea6e38020c69912152196cafd77f0402f546c695bd15ec696e77de922c979
+  width counts {1: 2400}
+  prefill ms by launch [[648], [647], [653], [656], [645], [647], [648], [648]]
+  decode ms per window (per token if no windows) 3.594792, 3.605958, 3.620875, 3.6035, 3.596458, 3.606292, 3.588042, 3.592125
+  B/A 0.1584%, A span 0.5072%, without slowest A 0.2339%
+  adjacent pair deltas, B/A percent 0.3106, 0.4822, -0.2727, 0.1138
+  four-run block deltas, B/A percent 0.3965, -0.0799
+proof/1-base {'general': 2110, 'general_in_graph': 2083}
+proof/2-nano {'general': 721, 'general_in_graph': 706, 'striped': 1391, 'striped_in_graph': 1379}
+proof AB counts 2091, 2093
+  sequence of width / accepted / from_lookup in draft log 2 launches 2 distinct sequences
+  width counts [{1: 482, 2: 1023, 3: 298, 4: 60, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}, {1: 491, 2: 1015, 3: 296, 4: 63, 14: 1, 19: 1, 23: 1, 26: 1, 27: 2, 28: 2, 30: 3, 31: 1, 32: 216}]
+  prefill ms by launch [[663], [651]]

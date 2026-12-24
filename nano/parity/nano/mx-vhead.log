@@ -1,0 +1,39 @@
+n_in 3072 rows 262144 copy: 0 of 9259008 levels and 0 scales differ from the CPU fit
+rescore masks: 0 bad, dense vs CPU max abs 1.809676e-06 rel 0.0002246067
+spread T=1   exact=   1520 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   439 us  vhead=   149 us  x2.96  OK
+        split: 0 bad, rescored rows/column 2462 at each shard's cutoff, 2462 at their max
+spread T=2   exact=   1517 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   440 us  vhead=   152 us  x2.89  OK
+spread T=3   exact=   1499 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   443 us  vhead=   156 us  x2.85  OK
+spread T=4   exact=   1492 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   441 us  vhead=   160 us  x2.76  OK
+        split: 0 bad, rescored rows/column 2372 at each shard's cutoff, 2292 at their max
+spread T=5   exact=   1479 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   442 us  vhead=   163 us  x2.72  OK
+spread T=6   exact=   1459 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   442 us  vhead=   167 us  x2.65  OK
+spread T=7   exact=   1460 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   444 us  vhead=   172 us  x2.59  OK
+spread T=8   exact=   1423 ( 0.5%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   445 us  vhead=   174 us  x2.56  OK
+spread T=9   exact=   1419 ( 0.5%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   450 us  vhead=   245 us  (8x=   310 us)  x1.84  OK
+        split: 0 bad, rescored rows/column 2331 at each shard's cutoff, 2248 at their max
+spread T=12  exact=   1409 ( 0.5%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   456 us  vhead=   267 us  (8x=   319 us)  x1.70  OK
+spread T=16  exact=   1408 ( 0.5%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   462 us  vhead=   287 us  (8x=   337 us)  x1.61  OK
+spread T=32  exact=   1408 ( 0.5%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   738 us  vhead=   557 us  (8x=   659 us)  x1.33  OK
+spread T=40  exact=   1391 ( 0.5%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=  1171 us  vhead=   677 us  (8x=   816 us)  x1.73  OK
+spread T=64  exact=   1383 ( 0.5%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=  1433 us  vhead=  1050 us  (8x=  1292 us)  x1.36  OK
+        split: 0 bad, rescored rows/column 2304 at each shard's cutoff, 2207 at their max
+flat   T=1   exact=   1520 ( 0.6%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   438 us  vhead=   149 us  x2.94  OK
+        split: 0 bad, rescored rows/column 2462 at each shard's cutoff, 2462 at their max
+flat   T=2   exact= 131832 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   440 us  vhead=   606 us  x0.73  OK
+flat   T=3   exact=  88375 (33.7%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   441 us  vhead=   606 us  x0.73  OK
+flat   T=4   exact= 131818 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   441 us  vhead=   611 us  x0.72  OK
+        split: 0 bad, rescored rows/column 132266 at each shard's cutoff, 132225 at their max
+flat   T=5   exact= 105740 (40.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   441 us  vhead=   609 us  x0.72  OK
+flat   T=6   exact= 131807 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   445 us  vhead=   612 us  x0.73  OK
+flat   T=7   exact= 150427 (57.4%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   443 us  vhead=   611 us  x0.73  OK
+flat   T=8   exact= 131768 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   444 us  vhead=   615 us  x0.72  OK
+flat   T=9   exact= 117281 (44.7%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   450 us  vhead=   687 us  (8x=   748 us)  x0.66  OK
+        split: 0 bad, rescored rows/column 117819 at each shard's cutoff, 117765 at their max
+flat   T=12  exact= 131775 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   456 us  vhead=  1133 us  (8x=  1191 us)  x0.40  OK
+flat   T=16  exact= 131782 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   463 us  vhead=  1149 us  (8x=  1199 us)  x0.40  OK
+flat   T=32  exact= 131792 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=   737 us  vhead=  2245 us  (8x=  2358 us)  x0.33  OK
+flat   T=40  exact= 131788 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=  1170 us  vhead=  2793 us  (8x=  2943 us)  x0.42  OK
+flat   T=64  exact= 131774 (50.3%)  missed=0 off=0 argmax=0 wbad=0 skip=0 graph=0 stride=0 depth=0  mmvq=  1435 us  vhead=  4403 us  (8x=  4696 us)  x0.33  OK
+        split: 0 bad, rescored rows/column 132245 at each shard's cutoff, 132189 at their max
+tp_allmax_f32: fewer than two cards, skipped
