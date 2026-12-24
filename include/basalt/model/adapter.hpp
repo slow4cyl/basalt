@@ -101,6 +101,7 @@ struct LoadRequest {
     GpuCards gpus;                    ///< the cards, main first, their mode and shares (multi_gpu.hpp)
     int64_t max_context = 0;          ///< --max-context, or the default every model shares
     int sessions = 1;                 ///< sessions the model will be asked for (its slots)
+    bool vision_stream = false;       ///< Read the Nano vision layers on demand.
     bool vision = false;              ///< --vision: requests may carry images (each slot keeps buffers for one)
     std::string expert_profile;       ///< the routing order of the experts (empty: the file's own order)
     int expert_cache = 0;             ///< VRAM expert slots over all layers (0 or -1: from the free memory)

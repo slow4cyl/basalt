@@ -168,6 +168,7 @@ struct CommonOptions {
     bool generates = true;             ///< false: this run produces no tokens (a model flag says so)
     /// The vision path: keep a per-cell (t, h, w) rotary position table so --serve can take GENI requests (--vision and
     /// --vision-external).
+    bool vision_stream = false;       ///< Read the Nano vision layers on demand.
     bool vision = false;
     /// --vision (not --vision-external): the image encoder runs in this process on the model's GPU.  It reads the
     /// model file's `vision/mmproj` section in place; its weights stay in pinned host memory; each ENC command borrows

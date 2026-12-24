@@ -36,7 +36,7 @@ ImagePlan plan_image(int w, int h, int image_size);
 /// 0-255 values, then (v / 255 - mean) / std with the CLIP statistics.
 void preprocess(const vision::Image& src, const ImagePlan& p, std::vector<float>& planar);
 
-/// --vision: the encoder's BF16 weights staged in page-locked RAM once; an encode streams them through the card a layer at
+/// Stage the weights once in pinned RAM or read them from the pack on demand. Upload one layer at
 /// a time and takes its work buffers for the picture, then gives them back.
 class ImageEncoder {
 public:
@@ -46,10 +46,10 @@ public:
     ImageEncoder& operator=(const ImageEncoder&) = delete;
 
     /// Stages the pack's v.* tensors (read from `fd`).
-    bool stage(const Pack& pack, int fd, std::string& err);
+    bool stage(const Pack& pack, int fd, bool stream, std::string& err);
     bool staged() const { return impl_ != nullptr; }
     uint64_t weights_bytes() const;
-    /// The page-locked bytes `stage` takes for this geometry.
+    /// The page-locked bytes for the pinned mode. Streaming uses transient buffers.
     static uint64_t staged_bytes(const Geometry& g);
     /// The device bytes an encode of the largest picture takes.
     uint64_t region_bytes() const;
@@ -62,6 +62,9 @@ public:
     bool run(const std::vector<float>& planar, const ImagePlan& p, std::vector<float>& rows, std::string& err);
 
 private:
+    static constexpr int kMaxGroup = 8;
+    struct Picture;
+    bool run_group(Picture* pics, int count, std::string& err);
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
