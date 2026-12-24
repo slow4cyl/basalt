@@ -1,0 +1,355 @@
+{
+  "summary": {
+    "settings": {
+      "commit": "74085edc1d",
+      "gpu": "NVIDIA GeForce RTX 5090",
+      "quantization": "MXFP4",
+      "expert_slots": 7395,
+      "max_context": 65536,
+      "kv": "fp8",
+      "spec": 4
+    },
+    "runs": [
+      {
+        "build": "portable",
+        "result_sha256": "f388976a804fa7f709ffab113553b85b6be7398f3ebf6ac0310d136428a30ed6",
+        "tok_s": {
+          "conversation": 418.6,
+          "structured": 1529.1,
+          "prose": 422.008
+        }
+      },
+      {
+        "build": "zen5",
+        "result_sha256": "09769d3daaea6144ffe7bd09d51614d7880911319f8e685eab7b0f9c30623536",
+        "tok_s": {
+          "conversation": 413.024,
+          "structured": 1532.42,
+          "prose": 417.987
+        }
+      },
+      {
+        "build": "zen5",
+        "result_sha256": "11480e16b38e13f93013d59dc4c2a47ec5b6808ebe0cef99f3954be6903850ec",
+        "tok_s": {
+          "conversation": 414.451,
+          "structured": 1471.94,
+          "prose": 417.784
+        }
+      },
+      {
+        "build": "portable",
+        "result_sha256": "52d5e5607e04cfc07009c4ffc1b868ba8f5762a749030e21436a4ac79912f906",
+        "tok_s": {
+          "conversation": 400.521,
+          "structured": 1496.01,
+          "prose": 411.862
+        }
+      }
+    ],
+    "portable": {
+      "conversation": 409.5605,
+      "prose": 416.935,
+      "structured": 1512.555
+    },
+    "zen5": {
+      "conversation": 413.7375,
+      "prose": 417.8855,
+      "structured": 1502.18
+    }
+  },
+  "runs": [
+    {
+      "mode": "portable",
+      "order": 1,
+      "original_sha256": "f388976a804fa7f709ffab113553b85b6be7398f3ebf6ac0310d136428a30ed6",
+      "engine_info": {
+        "engine": "0.11.0",
+        "commit": "74085edc1d",
+        "context": "65536",
+        "expert_slots": "7395",
+        "expert_slots_primary": "7395",
+        "kv": "fp8",
+        "spec": "4",
+        "quant": "MXFP4",
+        "lookup": "3",
+        "ram_experts_mib": "25512",
+        "spill_bytes": "0",
+        "spill_experts": "0",
+        "spill_total": "14848"
+      },
+      "results": [
+        {
+          "test": "tg conv",
+          "repetition": 1,
+          "tokens": 1200,
+          "windows": 615,
+          "decode_ms": 2866.7,
+          "tok_s": 418.6,
+          "finish": "length",
+          "accepted": 587,
+          "drafted": 1080,
+          "acceptance_pct": 54.3519,
+          "tokens_per_window": 1.95447,
+          "mean_draft_len": 1.7561,
+          "mean_t": 2.7561,
+          "hit_pct": 92.6322,
+          "ms_per_window": 4.6613
+        },
+        {
+          "test": "tg struct",
+          "repetition": 1,
+          "tokens": 6597,
+          "windows": 343,
+          "decode_ms": 4314.3,
+          "tok_s": 1529.1,
+          "finish": "stop",
+          "accepted": 6255,
+          "drafted": 6445,
+          "acceptance_pct": 97.052,
+          "tokens_per_window": 19.2362,
+          "mean_draft_len": 18.7901,
+          "mean_t": 19.7901,
+          "hit_pct": 94.3253,
+          "ms_per_window": 12.5781
+        },
+        {
+          "test": "tg prose",
+          "repetition": 1,
+          "tokens": 1172,
+          "windows": 643,
+          "decode_ms": 2777.2,
+          "tok_s": 422.008,
+          "finish": "stop",
+          "accepted": 530,
+          "drafted": 939,
+          "acceptance_pct": 56.443,
+          "tokens_per_window": 1.82426,
+          "mean_draft_len": 1.46034,
+          "mean_t": 2.46034,
+          "hit_pct": 92.6017,
+          "ms_per_window": 4.31913
+        }
+      ]
+    },
+    {
+      "mode": "zen5",
+      "order": 2,
+      "original_sha256": "09769d3daaea6144ffe7bd09d51614d7880911319f8e685eab7b0f9c30623536",
+      "engine_info": {
+        "engine": "0.11.0",
+        "commit": "74085edc1d",
+        "context": "65536",
+        "expert_slots": "7395",
+        "expert_slots_primary": "7395",
+        "kv": "fp8",
+        "spec": "4",
+        "quant": "MXFP4",
+        "lookup": "3",
+        "ram_experts_mib": "25512",
+        "spill_bytes": "0",
+        "spill_experts": "0",
+        "spill_total": "14848"
+      },
+      "results": [
+        {
+          "test": "tg conv",
+          "repetition": 1,
+          "tokens": 1200,
+          "windows": 635,
+          "decode_ms": 2905.4,
+          "tok_s": 413.024,
+          "finish": "length",
+          "accepted": 567,
+          "drafted": 1075,
+          "acceptance_pct": 52.7442,
+          "tokens_per_window": 1.89291,
+          "mean_draft_len": 1.69291,
+          "mean_t": 2.69291,
+          "hit_pct": 93.0095,
+          "ms_per_window": 4.57543
+        },
+        {
+          "test": "tg struct",
+          "repetition": 1,
+          "tokens": 6598,
+          "windows": 342,
+          "decode_ms": 4305.6,
+          "tok_s": 1532.42,
+          "finish": "stop",
+          "accepted": 6257,
+          "drafted": 6426,
+          "acceptance_pct": 97.3701,
+          "tokens_per_window": 19.2953,
+          "mean_draft_len": 18.7895,
+          "mean_t": 19.7895,
+          "hit_pct": 94.4347,
+          "ms_per_window": 12.5895
+        },
+        {
+          "test": "tg prose",
+          "repetition": 1,
+          "tokens": 1200,
+          "windows": 661,
+          "decode_ms": 2870.9,
+          "tok_s": 417.987,
+          "finish": "length",
+          "accepted": 540,
+          "drafted": 1059,
+          "acceptance_pct": 50.9915,
+          "tokens_per_window": 1.81694,
+          "mean_draft_len": 1.60212,
+          "mean_t": 2.60212,
+          "hit_pct": 92.8846,
+          "ms_per_window": 4.34327
+        }
+      ]
+    },
+    {
+      "mode": "zen5",
+      "order": 3,
+      "original_sha256": "11480e16b38e13f93013d59dc4c2a47ec5b6808ebe0cef99f3954be6903850ec",
+      "engine_info": {
+        "engine": "0.11.0",
+        "commit": "74085edc1d",
+        "context": "65536",
+        "expert_slots": "7395",
+        "expert_slots_primary": "7395",
+        "kv": "fp8",
+        "spec": "4",
+        "quant": "MXFP4",
+        "lookup": "3",
+        "ram_experts_mib": "25512",
+        "spill_bytes": "0",
+        "spill_experts": "0",
+        "spill_total": "14848"
+      },
+      "results": [
+        {
+          "test": "tg conv",
+          "repetition": 1,
+          "tokens": 1200,
+          "windows": 629,
+          "decode_ms": 2895.4,
+          "tok_s": 414.451,
+          "finish": "length",
+          "accepted": 572,
+          "drafted": 1058,
+          "acceptance_pct": 54.0643,
+          "tokens_per_window": 1.90938,
+          "mean_draft_len": 1.68203,
+          "mean_t": 2.68203,
+          "hit_pct": 92.8458,
+          "ms_per_window": 4.60318
+        },
+        {
+          "test": "tg struct",
+          "repetition": 1,
+          "tokens": 6662,
+          "windows": 382,
+          "decode_ms": 4526,
+          "tok_s": 1471.94,
+          "finish": "stop",
+          "accepted": 6281,
+          "drafted": 6548,
+          "acceptance_pct": 95.9224,
+          "tokens_per_window": 17.4424,
+          "mean_draft_len": 17.1414,
+          "mean_t": 18.1414,
+          "hit_pct": 94.5833,
+          "ms_per_window": 11.8482
+        },
+        {
+          "test": "tg prose",
+          "repetition": 1,
+          "tokens": 1200,
+          "windows": 661,
+          "decode_ms": 2872.3,
+          "tok_s": 417.784,
+          "finish": "length",
+          "accepted": 539,
+          "drafted": 1059,
+          "acceptance_pct": 50.8971,
+          "tokens_per_window": 1.81543,
+          "mean_draft_len": 1.60212,
+          "mean_t": 2.60212,
+          "hit_pct": 92.7315,
+          "ms_per_window": 4.34539
+        }
+      ]
+    },
+    {
+      "mode": "portable",
+      "order": 4,
+      "original_sha256": "52d5e5607e04cfc07009c4ffc1b868ba8f5762a749030e21436a4ac79912f906",
+      "engine_info": {
+        "engine": "0.11.0",
+        "commit": "74085edc1d",
+        "context": "65536",
+        "expert_slots": "7395",
+        "expert_slots_primary": "7395",
+        "kv": "fp8",
+        "spec": "4",
+        "quant": "MXFP4",
+        "lookup": "3",
+        "ram_experts_mib": "25512",
+        "spill_bytes": "0",
+        "spill_experts": "0",
+        "spill_total": "14848"
+      },
+      "results": [
+        {
+          "test": "tg conv",
+          "repetition": 1,
+          "tokens": 1200,
+          "windows": 665,
+          "decode_ms": 2996.1,
+          "tok_s": 400.521,
+          "finish": "length",
+          "accepted": 536,
+          "drafted": 1056,
+          "acceptance_pct": 50.7576,
+          "tokens_per_window": 1.80602,
+          "mean_draft_len": 1.58797,
+          "mean_t": 2.58797,
+          "hit_pct": 92.9532,
+          "ms_per_window": 4.50541
+        },
+        {
+          "test": "tg struct",
+          "repetition": 1,
+          "tokens": 7485,
+          "windows": 455,
+          "decode_ms": 5003.3,
+          "tok_s": 1496.01,
+          "finish": "stop",
+          "accepted": 7031,
+          "drafted": 7257,
+          "acceptance_pct": 96.8858,
+          "tokens_per_window": 16.4527,
+          "mean_draft_len": 15.9495,
+          "mean_t": 16.9495,
+          "hit_pct": 95.0536,
+          "ms_per_window": 10.9963
+        },
+        {
+          "test": "tg prose",
+          "repetition": 1,
+          "tokens": 1200,
+          "windows": 678,
+          "decode_ms": 2913.6,
+          "tok_s": 411.862,
+          "finish": "length",
+          "accepted": 522,
+          "drafted": 978,
+          "acceptance_pct": 53.3742,
+          "tokens_per_window": 1.76991,
+          "mean_draft_len": 1.44248,
+          "mean_t": 2.44248,
+          "hit_pct": 92.5019,
+          "ms_per_window": 4.29735
+        }
+      ]
+    }
+  ]
+}

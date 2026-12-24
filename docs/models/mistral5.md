@@ -1,5 +1,7 @@
 # Mistral 5 Nano
 
+> This page covers the original model. For this fork’s measured Heretic pack, Zen 5 option and server settings, see the [RTX 5090 guide](../mistral5-nano-5090.md).
+
 Mistral's **Mistral 5 Nano Preview** ([Hugging Face](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview),
 under the Mistral 5 Ecosystem Open-Weight License, a modified MIT: see the checkpoint's `LICENSE.md` for its commercial
 terms): 95B parameters, about 7B active a token, text and images. Runs with the same command as any model:

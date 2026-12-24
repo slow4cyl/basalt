@@ -1,0 +1,97 @@
+# Credits and source history
+
+[RTX 5090 guide](../mistral5-nano-5090.md) · [Weights](weights.md) · [Engine changes](changes.md)
+
+Thank you to [Jesús Gulfo](https://github.com/jesdga95) and the
+[Basalt contributors](https://github.com/jesdga95/basalt/graphs/contributors) for the inference engine,
+the Nano implementation, the converter, the server and the tools used to check this work.
+
+We started with [the official Basalt v0.11.0 release](https://github.com/jesdga95/basalt/releases/tag/v0.11.0).
+The integrated single-card changes come from [slow4cyl’s #3678](https://github.com/jesdga95/basalt/pull/3678)
+at [4f771b38e](https://github.com/slow4cyl/basalt/commit/4f771b38e3fde1936a4fa801ea85b976f0b92360).
+The links below identify original work, adaptations and design influences. Some changes already ship in Basalt. Others apply to narrower paths in this fork. Credit does not imply endorsement.
+
+The single-request memory fix adapts [slow4cyl’s #4112](https://github.com/jesdga95/basalt/pull/4112) to Basalt 0.11’s separate draft and routed expert copies.
+
+## Model and conversion
+
+- [Mistral AI](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) released Mistral 5 Nano
+  Preview, including its tokenizer, vision tower and multi-token prediction block.
+  [jesdga](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt) publishes the stock Basalt conversion.
+- The measured pack was a local conversion of
+  [synthetic0x’s Heretic checkpoint at 10de1c68](https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic/tree/10de1c683c072e9aa50965cd629faad8e1e76a1c)
+  using [Basalt at d2028fcb](https://github.com/jesdga95/basalt/commit/d2028fcb863f09a668ece90dad193a2fd0f1f2c4).
+  Heretic is a community modification of Nano. The stock pack and other conversions can produce different results.
+- The [conversion guide](weights.md) identifies the exact file and checksum. No model weights ship with this release. See the [original model license](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md)
+  and [Heretic model card](https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic).
+
+## Contributions and adaptations in this build
+
+| Contributor and source | Where the work appears |
+| --- | --- |
+| [zohaib-a-ahmed #4327](https://github.com/jesdga95/basalt/pull/4327) | Allocate older suffix positions only for repeated keys. |
+| [RBozydar #4329](https://github.com/jesdga95/basalt/pull/4329) and [#4330](https://github.com/jesdga95/basalt/pull/4330) | Pack dense tensors into a single aligned allocation and share staging space on short reads. The staging adaptation starts from [d3525677](https://github.com/jesdga95/basalt/commit/d352567771dd0e138846e0219328253b0d391355). This fork keeps two early transfer regions and limits reuse of the third retained layer to prompt transfers. |
+| [MrRoza #4271](https://github.com/jesdga95/basalt/pull/4271) | Finish clearing the expert cache before another CUDA stream can read it. |
+| [shear99 #3594](https://github.com/jesdga95/basalt/pull/3594) and [giveen #3369](https://github.com/jesdga95/basalt/pull/3369) | Drop truncated calls and validate complete arguments before sending any tool events. |
+| [stondo 7cf4cdea](https://github.com/jesdga95/basalt/commit/7cf4cdeaf68eb4796e11df91b49e33ade3c54faa) and [hvboq 40b513b8](https://github.com/jesdga95/basalt/commit/40b513b8b9b7c127f9ea6826efb35002a9b392d9) | Let the model dialect identify control tokens and clear log probabilities for discarded calls. |
+| [MarrasFederico #4132](https://github.com/jesdga95/basalt/pull/4132) and [#4334](https://github.com/jesdga95/basalt/pull/4334) | Detect a tool header inside malformed arguments and allow one bounded retry. |
+| [TheDyXer #4281](https://github.com/jesdga95/basalt/pull/4281) | Pass the Messages request to disable parallel tool use through to the grammar. |
+| [slow4cyl #4314](https://github.com/jesdga95/basalt/pull/4314) and [94915bb9](https://github.com/jesdga95/basalt/commit/94915bb9f132ca516f9dc7b94e8486c2080f4748) | Propose regular rows in the slot server and protect the full system boundary when rotating checkpoints. The later direct-path extension in #4314 is separate. |
+| [M4trixm4n #3508](https://github.com/jesdga95/basalt/pull/3508), [Pascal Börner and M4trixm4n #4079](https://github.com/jesdga95/basalt/pull/4079) | Two-stage MXFP8 verification head. The implementation used here comes with 0.11.0. |
+| [giveen #4126](https://github.com/jesdga95/basalt/pull/4126) | Correct zero proxy steps and preserve radix ranks before selection. |
+| [Pascal Börner 47594035](https://github.com/jesdga95/basalt/commit/47594035629cc3073cafcf865a4cc1d6b95b1af7) | Synchronize the sampled top-K count reset and test the exact-cutoff case. |
+
+## Kernel and serving history
+
+### GPU kernels and memory
+
+- **7catdev** contributed [single-GPU work in #3827](https://github.com/jesdga95/basalt/pull/3827).
+  Earlier single-GPU work drew on BasaltTP’s [paired TMA projections](https://github.com/7catdev/BasaltTP/commit/6d500ed60558bd6aa2f07c6755a5fdefe583edcc)
+  and [stable expert routing](https://github.com/7catdev/BasaltTP/commit/74cb9f135ad4029e1d60bad80eac12fc3fb8fed3).
+  The [sampled cutoff](https://github.com/7catdev/BasaltTP/commit/9e469c878d5b1d2e750702bdedf2cfaa6b221e5c)
+  and [spare KV space](https://github.com/7catdev/BasaltTP/commit/607bf38ec7d8245e8583d945c69632477e580993)
+  informed the long-prompt design here.
+- **Noir-Lime** developed [wide index scoring #3373](https://github.com/jesdga95/basalt/pull/3373),
+  [two-pass selection #3429](https://github.com/jesdga95/basalt/pull/3429) and
+  [direct histogram updates and read-ahead #3443](https://github.com/jesdga95/basalt/pull/3443).
+  [Pascal Börner #4095](https://github.com/jesdga95/basalt/pull/4095) supplied the cutoff strategy
+  [adapted in v0.1.1](https://github.com/slow4cyl/basalt/commit/cb2e03f4db32244fcf2b48b778043366a9c3a8df)
+  for one to four verification rows.
+- [woodsonl #3783](https://github.com/jesdga95/basalt/pull/3783) informed the four-warp DeltaProduct scan.
+  [iggerask 21b97319](https://github.com/jesdga95/basalt/commit/21b97319750696a081b9d7c96646cd06810f826a)
+  fixed the empty expert group check before GPU copies.
+- [Amekn #3308](https://github.com/jesdga95/basalt/pull/3308) and
+  [njetty #3748](https://github.com/jesdga95/basalt/pull/3748) contributed memory recovery for prompts,
+  vision and KV growth. [giveen #3578](https://github.com/jesdga95/basalt/pull/3578) checked CUDA pinning
+  before batching host expert transfers.
+
+### Drafting, input and scheduling
+
+- [jesdga95 #3741](https://github.com/jesdga95/basalt/pull/3741) addressed longer greedy verification
+  and temporary expert copies. [hagudelom #3745](https://github.com/jesdga95/basalt/pull/3745) refined
+  how the draft policy looks up measured window costs.
+- [T910317 #3714](https://github.com/jesdga95/basalt/pull/3714) joined adjacent text runs in one pass.
+  [GautamtmD #3668](https://github.com/jesdga95/basalt/pull/3668) explored mixed image
+  and text chunks in earlier work. This tag uses the upstream image grid. [FalconDD #3375](https://github.com/jesdga95/basalt/pull/3375) developed image
+  encoder streaming, adapted here for Nano following [StevenPereiraCS’s request](https://github.com/jesdga95/basalt/issues/3823).
+- Useful design references include [M4trixm4n #3406](https://github.com/jesdga95/basalt/pull/3406)
+  on sparse CPU expert products, [Noir-Lime #3279](https://github.com/jesdga95/basalt/pull/3279)
+  on repacking activations, and [bvisible #3453](https://github.com/jesdga95/basalt/pull/3453) and
+  [robatum #4028](https://github.com/jesdga95/basalt/pull/4028) on splitting short prompt work
+  between CPU and GPU. This fork has its own layout, transfer schedule and dispatch conditions.
+
+## Integration and notices
+
+[slow4cyl](https://github.com/slow4cyl/basalt) maintains this single-card integration, including local
+kernel selection, expert placement and transfer policies, checkpoint handling, verification scheduling,
+and the measurements with the Heretic pack. The [host build options #3861](https://github.com/jesdga95/basalt/pull/3861) and
+[router test work #3944](https://github.com/jesdga95/basalt/pull/3944) predate this release.
+
+- See the [Basalt MIT license](../../LICENSE), [third-party notices](../../THIRD_PARTY_LICENSES)
+  and [upstream credits](https://github.com/jesdga95/basalt/blob/14a54d72362ff3c92d15acc19fd3054cf20bc3b6/README.md#credits)
+  for Strata, Infernix, ggml, llama.cpp, NInfer and other dependencies.
+- [Prompt projection code](../../src/prefill/mx8_dense.cu) credits
+  [NInfer](https://github.com/Neroued/ninfer). See also [BasaltTP’s license](https://github.com/7catdev/BasaltTP/blob/607bf38ec7d8245e8583d945c69632477e580993/LICENSE)
+  for the original kernel work.
+- The release illustrations use the [Basalt mark](../../assets/basalt-mark.svg) and
+  [Geist](https://github.com/vercel/geist-font) under the [bundled font license](../../serve/web/fonts/OFL.txt).
