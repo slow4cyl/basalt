@@ -1,0 +1,88 @@
+sliding window 2048, ring of 4128, rows 3000..3299: max abs error 0.000185, relative rms 8.19e-05, hash 259d4a413d451fec
+ok   sliding window 2048, ring of 4128, rows 3000..3299
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+fp16 direct, sliding window, ring wrap: max abs error 0.000171, relative rms 8.39e-05, hash f2c859af699f2737
+ok   fp16 direct, sliding window, ring wrap
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+global, rows 2048..2347 over every key: max abs error 0.000192, relative rms 8.12e-05, hash 73896cfcf7302a4d
+ok   global, rows 2048..2347 over every key
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+global, sharp scores, rows 0..199: max abs error 0.000311, relative rms 4.6e-05, hash 6468a0f65d1db355
+ok   global, sharp scores, rows 0..199
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+ok   INT8 prompt with expanded planes matches inline bits
+ok   undersized planes fall back to inline
+int8, global, expanded planes: max abs error 0.000179, relative rms 8.45e-05, hash 4bcfc997a5813553
+ok   int8, global, expanded planes
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+fp8 staged, global, rows 2048..2347: max abs error 0.000179, relative rms 8.08e-05, hash 929dea556ffe3563
+ok   fp8 staged, global, rows 2048..2347
+ok   the same bits on a second call
+FAIL staged path populated FP16 staging plane
+ok   staged path matches inline path bit-for-bit
+ok   the same bits alone and across batch/tile offsets
+fp8 staged, sliding window, ring wrap: max abs error 0.000153, relative rms 8.48e-05, hash 211ade6ff2f7f373
+ok   fp8 staged, sliding window, ring wrap
+ok   the same bits on a second call
+FAIL staged path populated FP16 staging plane
+ok   staged path matches inline path bit-for-bit
+ok   the same bits alone and across batch/tile offsets
+fp8 staged, global, sharp scores, rows 0..199: max abs error 0.000294, relative rms 4.46e-05, hash ba1961e03771d803
+ok   fp8 staged, global, sharp scores, rows 0..199
+ok   the same bits on a second call
+FAIL staged path populated FP16 staging plane
+ok   staged path matches inline path bit-for-bit
+ok   the same bits alone and across batch/tile offsets
+ok   INT8 prompt with expanded planes matches inline bits
+ok   undersized planes fall back to inline
+int8, global, both sides of a tile boundary: max abs error 0.000375, relative rms 7.32e-05, hash ea486526e6934e31
+ok   int8, global, both sides of a tile boundary
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+ok   INT8 prompt with expanded planes matches inline bits
+ok   undersized planes fall back to inline
+int8, sliding window, ring wrap: max abs error 0.000138, relative rms 8.46e-05, hash 0e94354b8caacb51
+ok   int8, sliding window, ring wrap
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+int8 decode, unequal cell strides: max abs error 0.00389, relative rms 0.00163, hash 1a5af7820a237add
+max relative error 50.3 at reference -1.46754e-06, output -7.53403e-05
+ok   int8 decode, unequal cell strides
+ok   the same bits on a second call
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+ok   the same bits alone and across batch/tile offsets
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+int8 decode, one and two tiles in the same group: max abs error 0.00776, relative rms 0.00169, hash a87def0bd2054981
+max relative error 0.378 at reference -4.4121e-06, output -6.07967e-06
+ok   int8 decode, one and two tiles in the same group
+ok   the same bits on a second call
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+ok   the same bits alone and across batch/tile offsets
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+int8 decode, across 4096 keys: max abs error 0.0035, relative rms 0.00168, hash def447fa306c310c
+max relative error 0.705 at reference 3.30879e-06, output 9.76026e-07
+ok   int8 decode, across 4096 keys
+ok   the same bits on a second call
+ok   global decode partials and output match at full grid size
+ok   global decode partials and output match at full grid size
+ok   the same bits alone and across batch/tile offsets
+int8 decode, unequal strides across ring wrap: max abs error 0.00389, relative rms 0.00166, hash c495bc76b3406435
+max relative error 0.595 at reference 5.8381e-07, output 9.31323e-07
+ok   int8 decode, unequal strides across ring wrap
+ok   the same bits on a second call
+ok   the same bits alone and across batch/tile offsets
+FAILED

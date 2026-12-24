@@ -1,0 +1,1 @@
+python3 $LAB/src/tools/greedy_identity.py $LAB/bin/base/basalt $LAB/bin/glimmer/basalt --model $TMPROOT/Muse-Glimmer-1.5-30B-NVFP4.basalt --fixtures $LAB/src/data/bench --tokens 512 -- --spec 16 --max-context 131072 --kv int8 --max-running 1 --ram-reserve-mib 4096 --vram-reserve-mib 512 --kv-resident host 

@@ -1,0 +1,9 @@
+source file name , phase name , phase input files , phase output file , arch , tool, metric , unit
+$LAB/src/src/models/museglimmer/kernels/attn_prompt.cu , g++ (preprocessing 4) , $LAB/src/src/models/museglimmer/kernels/attn_prompt.cu  , /tmp/tmpxft_001d1ce6_00000000-5_attn_prompt.cpp4.ii ,  , nvcc , 73.0990 , ms
+$LAB/src/src/models/museglimmer/kernels/attn_prompt.cu , cudafe++ , /tmp/tmpxft_001d1ce6_00000000-5_attn_prompt.cpp4.ii  , /tmp/tmpxft_001d1ce6_00000000-6_attn_prompt.cudafe1.cpp , compute_120a , nvcc , 320.0530 , ms
+$LAB/src/src/models/museglimmer/kernels/attn_prompt.cu , g++ (preprocessing 1) , $LAB/src/src/models/museglimmer/kernels/attn_prompt.cu  , /tmp/tmpxft_001d1ce6_00000000-7_attn_prompt.cpp1.ii , compute_120a , nvcc , 76.0610 , ms
+$LAB/src/src/models/museglimmer/kernels/attn_prompt.cu , cicc ,  /tmp/tmpxft_001d1ce6_00000000-7_attn_prompt.cpp1.ii  , /tmp/tmpxft_001d1ce6_00000000-6_attn_prompt.ptx , compute_120a , nvcc , 838.0030 , ms
+$LAB/src/src/models/museglimmer/kernels/attn_prompt.cu , ptxas , /tmp/tmpxft_001d1ce6_00000000-6_attn_prompt.ptx  , /tmp/tmpxft_001d1ce6_00000000-8_attn_prompt.cubin , sm_120a , nvcc , 759.2050 , ms
+$LAB/src/src/models/museglimmer/kernels/attn_prompt.cu , fatbinary , /tmp/tmpxft_001d1ce6_00000000-8_attn_prompt.cubin  , /tmp/tmpxft_001d1ce6_00000000-3_attn_prompt.fatbin ,  , nvcc , 2.8480 , ms
+$LAB/src/src/models/museglimmer/kernels/attn_prompt.cu , g++ (compiling) ,   , $LAB/logs/base/attn_prompt.obj , compute_120a , nvcc , 577.7490 , ms
+ , nvcc (driver) ,  , $LAB/logs/base/attn_prompt.obj ,  , nvcc , 0.1790 , ms

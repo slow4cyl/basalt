@@ -1,0 +1,2 @@
+c6e6dc840db262aaee0c11b9056a66604dfbb4160ec194ed36effe06fea8b71c  research/glim-combined.cu
+5cd785a2af92c9f2bb2b42e3328f0d8b9e8eb0868ed61f134c04007bff6d9f7b  research/combined-attn.cpp

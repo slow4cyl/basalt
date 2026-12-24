@@ -1,0 +1,14 @@
+base ready in 999.61 ms
+base +503000 reused 0 read 503000 in 159254.8 ms, first 159599.34 ms, 1 tokens
+base +59 reused 503000 read 59 in 269.0 ms, first 351.32 ms, 1 tokens
+base +65 reused 503059 read 65 in 268.6 ms, first 350.69 ms, 1 tokens
+base +47 reused 503124 read 47 in 268.5 ms, first 349.98 ms, 1 tokens
+base +59 reused 503171 read 59 in 268.5 ms, first 349.62 ms, 1 tokens
+base +65 reused 503230 read 65 in 268.6 ms, first 349.42 ms, 1 tokens
+base +47 reused 503295 read 47 in 268.6 ms, first 349.61 ms, 1 tokens
+base +59 reused 503342 read 59 in 268.6 ms, first 349.67 ms, 1 tokens
+base +65 reused 503401 read 65 in 268.6 ms, first 349.20 ms, 1 tokens
+base +47 reused 503466 read 47 in 268.6 ms, first 349.37 ms, 1 tokens
+base +1 reused 503513 read 1 in 0.0 ms, first 80.55 ms, 1 tokens
+base +17 reused 503514 read 17 in 269.2 ms, first 350.11 ms, 1 tokens
+base +31 reused 503531 read 31 in 269.4 ms, first 350.12 ms, 32 tokens

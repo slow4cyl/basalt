@@ -1,0 +1,19 @@
+base ready in 1009.61 ms
+base +66048 reused 0 read 66048 in 5896.7 ms, first 5948.72 ms, 1 tokens
+base +59 reused 66048 read 59 in 46.3 ms, first 59.52 ms, 1 tokens
+base +65 reused 66107 read 65 in 45.1 ms, first 57.35 ms, 1 tokens
+base +47 reused 66172 read 47 in 44.6 ms, first 56.85 ms, 1 tokens
+base +59 reused 66219 read 59 in 45.4 ms, first 57.67 ms, 1 tokens
+base +65 reused 66278 read 65 in 45.1 ms, first 57.26 ms, 1 tokens
+base +47 reused 66343 read 47 in 44.7 ms, first 56.85 ms, 1 tokens
+base +1 reused 66390 read 1 in 0.0 ms, first 11.72 ms, 1 tokens
+base +17 reused 66391 read 17 in 53.6 ms, first 65.76 ms, 1 tokens
+base +31 reused 66408 read 31 in 53.4 ms, first 65.50 ms, 1 tokens
+base +85 reused 66439 read 85 in 45.4 ms, first 57.61 ms, 1 tokens
+base +86 reused 66524 read 86 in 45.4 ms, first 57.61 ms, 1 tokens
+base +87 reused 66610 read 87 in 45.5 ms, first 57.70 ms, 1 tokens
+base +128 reused 66697 read 128 in 46.6 ms, first 58.86 ms, 1 tokens
+base +129 reused 66825 read 129 in 48.5 ms, first 60.75 ms, 1 tokens
+base +170 reused 66954 read 170 in 51.7 ms, first 64.04 ms, 1 tokens
+base +171 reused 67124 read 171 in 51.4 ms, first 63.76 ms, 1 tokens
+base +172 reused 67295 read 172 in 51.5 ms, first 63.86 ms, 32 tokens

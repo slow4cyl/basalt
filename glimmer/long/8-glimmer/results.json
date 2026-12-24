@@ -1,0 +1,254 @@
+[
+  {
+    "index": 0,
+    "requested": 503000,
+    "request_sha256": "b93ab3b001a4a67b13fc9cc6a974716776b3625445289e8274f5498b4bcd5560",
+    "n": 503000,
+    "reused": 0,
+    "read": 503000,
+    "read_ms": 159375.2,
+    "prompt_ms": 159375.2,
+    "first_ms": 159721.889,
+    "wall_ms": 159721.901,
+    "wall_end_ns": 1798131703535197825,
+    "tokens": [
+      328
+    ],
+    "reply": "DONE 1 503000 159375.2 63.0 length 0 0 0 0 0 0 0 0.0 503000 0 1 159375.2"
+  },
+  {
+    "index": 1,
+    "requested": 59,
+    "request_sha256": "20e9c3895459632ffe39de34c5a0caac7012caeaa20fa20fed4b820168cadb37",
+    "n": 503059,
+    "reused": 503000,
+    "read": 59,
+    "read_ms": 159.1,
+    "prompt_ms": 159.3,
+    "first_ms": 241.109,
+    "wall_ms": 241.116,
+    "wall_end_ns": 1798131703797171573,
+    "tokens": [
+      277
+    ],
+    "reply": "DONE 1 503059 159.3 63.6 length 0 0 503000 0 0 0 0 0.0 59 0 1 159.1"
+  },
+  {
+    "index": 2,
+    "requested": 65,
+    "request_sha256": "68b3b7842f57214a28877f53fa3f9eba8e36c1378a3f82391afa7158690470fb",
+    "n": 503124,
+    "reused": 503059,
+    "read": 65,
+    "read_ms": 158.7,
+    "prompt_ms": 158.9,
+    "first_ms": 240.251,
+    "wall_ms": 240.258,
+    "wall_end_ns": 1798131704057479537,
+    "tokens": [
+      1208
+    ],
+    "reply": "DONE 1 503124 158.9 63.1 length 0 0 503059 0 0 0 0 0.0 65 0 1 158.7"
+  },
+  {
+    "index": 3,
+    "requested": 47,
+    "request_sha256": "0ad2a4e6d694cbdf4c72ebae05f1e90e1816875337acfe49f3f23b78ca2207d6",
+    "n": 503171,
+    "reused": 503124,
+    "read": 47,
+    "read_ms": 158.5,
+    "prompt_ms": 158.6,
+    "first_ms": 239.619,
+    "wall_ms": 239.626,
+    "wall_end_ns": 1798131704317457091,
+    "tokens": [
+      11945
+    ],
+    "reply": "DONE 1 503171 158.6 63.1 length 0 0 503124 0 0 0 0 0.0 47 0 1 158.5"
+  },
+  {
+    "index": 4,
+    "requested": 59,
+    "request_sha256": "26807d6b731dbf5071ae8f2fe6eceffae22bce7c64252ca29974f7ed97e204d7",
+    "n": 503230,
+    "reused": 503171,
+    "read": 59,
+    "read_ms": 158.8,
+    "prompt_ms": 158.9,
+    "first_ms": 239.616,
+    "wall_ms": 239.624,
+    "wall_end_ns": 1798131704577194904,
+    "tokens": [
+      1965
+    ],
+    "reply": "DONE 1 503230 158.9 63.1 length 0 0 503171 0 0 0 0 0.0 59 0 1 158.8"
+  },
+  {
+    "index": 5,
+    "requested": 65,
+    "request_sha256": "debf36c1fb7b523846a08844730bb1963f9ba6631807f0086942d4513459f897",
+    "n": 503295,
+    "reused": 503230,
+    "read": 65,
+    "read_ms": 158.7,
+    "prompt_ms": 158.9,
+    "first_ms": 239.642,
+    "wall_ms": 239.648,
+    "wall_end_ns": 1798131704836541367,
+    "tokens": [
+      600
+    ],
+    "reply": "DONE 1 503295 158.9 63.1 length 0 0 503230 0 0 0 0 0.0 65 0 1 158.7"
+  },
+  {
+    "index": 6,
+    "requested": 47,
+    "request_sha256": "f0e6a4a222b16d99ed9adfea0e3e2b29cd291c55cb2ded9e56f280ce4aceabd5",
+    "n": 503342,
+    "reused": 503295,
+    "read": 47,
+    "read_ms": 158.4,
+    "prompt_ms": 158.6,
+    "first_ms": 239.153,
+    "wall_ms": 239.159,
+    "wall_end_ns": 1798131705095533649,
+    "tokens": [
+      335
+    ],
+    "reply": "DONE 1 503342 158.6 63.1 length 0 0 503295 0 0 0 0 0.0 47 0 1 158.4"
+  },
+  {
+    "index": 7,
+    "requested": 59,
+    "request_sha256": "fa06d5d6b468e35ea1ec4d825bcb283de82f6e5275efe07f72af56375d6cf597",
+    "n": 503401,
+    "reused": 503342,
+    "read": 59,
+    "read_ms": 158.6,
+    "prompt_ms": 158.8,
+    "first_ms": 239.48,
+    "wall_ms": 239.486,
+    "wall_end_ns": 1798131705355258712,
+    "tokens": [
+      1390
+    ],
+    "reply": "DONE 1 503401 158.8 63.1 length 0 0 503342 0 0 0 0 0.0 59 0 1 158.6"
+  },
+  {
+    "index": 8,
+    "requested": 65,
+    "request_sha256": "0dab7673c83a5aea7501e5f53cb0f5b1466af1b04dea4cb10fb950766da76698",
+    "n": 503466,
+    "reused": 503401,
+    "read": 65,
+    "read_ms": 158.8,
+    "prompt_ms": 159.0,
+    "first_ms": 239.594,
+    "wall_ms": 239.6,
+    "wall_end_ns": 1798131705614780735,
+    "tokens": [
+      3854
+    ],
+    "reply": "DONE 1 503466 159.0 63.2 length 0 0 503401 0 0 0 0 0.0 65 0 1 158.8"
+  },
+  {
+    "index": 9,
+    "requested": 47,
+    "request_sha256": "78bbb0f0ef28d2a212165ca88ce0cc9ee09c08bac35460c917a77c0cb7248608",
+    "n": 503513,
+    "reused": 503466,
+    "read": 47,
+    "read_ms": 158.6,
+    "prompt_ms": 158.8,
+    "first_ms": 239.509,
+    "wall_ms": 239.514,
+    "wall_end_ns": 1798131705874216887,
+    "tokens": [
+      2763
+    ],
+    "reply": "DONE 1 503513 158.8 63.2 length 0 0 503466 0 0 0 0 0.0 47 0 1 158.6"
+  },
+  {
+    "index": 10,
+    "requested": 1,
+    "request_sha256": "d0ac154512b69f0a317859367bc5d75f6b2964f5c9e314692ae207b2d9ffcc02",
+    "n": 503514,
+    "reused": 503513,
+    "read": 1,
+    "read_ms": 0.0,
+    "prompt_ms": 0.2,
+    "first_ms": 80.434,
+    "wall_ms": 80.44,
+    "wall_end_ns": 1798131705974518719,
+    "tokens": [
+      1960
+    ],
+    "reply": "DONE 1 503514 0.2 62.8 length 0 0 503513 0 0 0 0 0.0 1 0 1 0.0"
+  },
+  {
+    "index": 11,
+    "requested": 17,
+    "request_sha256": "8060245e97f55bb104462e742f253e50b6bf11b0618e9cfdd1f1923825ed9e0e",
+    "n": 503531,
+    "reused": 503514,
+    "read": 17,
+    "read_ms": 159.1,
+    "prompt_ms": 159.3,
+    "first_ms": 239.676,
+    "wall_ms": 239.683,
+    "wall_end_ns": 1798131706234175412,
+    "tokens": [
+      1390
+    ],
+    "reply": "DONE 1 503531 159.3 63.1 length 0 0 503514 0 0 0 0 0.0 17 0 1 159.1"
+  },
+  {
+    "index": 12,
+    "requested": 31,
+    "request_sha256": "3b372d4cfefbdcabb106093bec5e1bda12cc5106d3ea31b3b2c61a513eed2eaa",
+    "n": 503562,
+    "reused": 503531,
+    "read": 31,
+    "read_ms": 159.3,
+    "prompt_ms": 159.4,
+    "first_ms": 240.223,
+    "wall_ms": 369.502,
+    "wall_end_ns": 1798131706624045698,
+    "tokens": [
+      93545,
+      131968,
+      2737,
+      529,
+      11126,
+      8042,
+      2463,
+      20313,
+      1608,
+      5868,
+      1333,
+      370,
+      919,
+      16860,
+      9930,
+      517,
+      1472,
+      14904,
+      11296,
+      583,
+      1936,
+      4598,
+      198,
+      370,
+      5093,
+      101852,
+      4575,
+      73373,
+      9638,
+      402,
+      370,
+      563
+    ],
+    "reply": "DONE 32 503562 159.4 192.4 length 30 30 503531 0 0 0 0 0.0 31 0 3 159.3"
+  }
+]

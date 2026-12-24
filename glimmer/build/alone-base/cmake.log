@@ -1,0 +1,29 @@
+-- basalt: nvcc /opt/cuda/bin/nvcc (CUDA 13.5, 13.0 or newer needed)
+-- The C compiler identification is GNU 16.2.1
+-- The CXX compiler identification is GNU 16.2.1
+-- The CUDA compiler identification is NVIDIA 13.5.79 with host compiler GNU 16.2.1
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Detecting CUDA compiler ABI info
+-- Detecting CUDA compiler ABI info - done
+-- Check for working CUDA compiler: /opt/cuda/bin/nvcc - skipped
+-- Detecting CUDA compile features
+-- Detecting CUDA compile features - done
+-- basalt: x86-64, AVX2 / AVX-512 CPU kernels; CUDA arch 120-real
+-- Found CUDAToolkit: /opt/cuda/targets/x86_64-linux/include (found version "13.5.79")
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- basalt: CUDA arch 120-real
+-- basalt: models museglimmer
+-- Configuring done (1.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: $LAB/alone

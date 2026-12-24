@@ -1,0 +1,6 @@
+compute-sanitizer --tool racecheck --kernel-name kns=attn_prompt_kernelILi0ELi32ELi4ELi0ELb0E --error-exitcode 71 bin/glimmer/glimmer-bench 1 4096 1\,86 
+========= COMPUTE-SANITIZER
+prefix,rows,repetition,us,tf_s,unique_read_GB_s,stage_used,bad,maxabs_cpu,maxrel_cpu,rms_rel_cpu,sha256
+4096,1,0,87065.5938,0.00077,0.02560,1,0,1.37394145e-05,0.0308328448,0.000178676359,467fbd24bc6690a5087a0673269fe6bcc58ef3b881800cae8d734fc7566cd418
+4096,86,0,883712.0000,0.00660,0.00257,1,0,1.41930348e-05,2.26760365,0.000142739701,324b276585cdd94491ff861f6f5dcdd48bee014020391cb771dec88ff163c195
+========= RACECHECK SUMMARY: 0 hazards displayed (0 errors, 0 warnings)

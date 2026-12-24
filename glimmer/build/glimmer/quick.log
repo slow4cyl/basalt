@@ -1,0 +1,11 @@
+8a895ced56749ca6c50774c8b620617742a52034
+tools/check_platform_boundary.sh
+platform boundary: ok
+tools/check_stderr_logging.sh
+stderr logging: ok
+tools/check_cu_includes.sh
+tools/check_model_layering.sh
+python3 tools/check_file_lines.py
+python3 tools/check_changelog.py
+python3 tools/flags/gen.py --check
+Local quick checks passed

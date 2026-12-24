@@ -1,0 +1,1 @@
+$LAB/bin/base/basalt --serve --model $TMPROOT/Muse-Glimmer-1.5-30B-NVFP4.basalt --gpu 0 --kv fp16 --spec 0 --max-context 20480 --max-running 1 --ram-reserve-mib 4096 --vram-reserve-mib 512 --prompt-cache 2 --draft-log $LAB/logs/glimmer-formats/fp16-base/draft.log --kv-resident host

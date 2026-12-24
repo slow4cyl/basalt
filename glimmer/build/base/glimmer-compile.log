@@ -1,0 +1,1 @@
+/usr/bin/c++ -O3 -DNDEBUG -std=c++20 -Wall -Werror -DBASALT_CUDA_CC=120 -I$LAB/src/include -isystem /opt/cuda/include $LAB/verify/glimmer.cpp $LAB/logs/base/objects/attn_prompt.cu.o -o $LAB/bin/base/glimmer-bench -L/opt/cuda/lib libmuseglimmer_kernels.a libmuseglimmer_stq_mxfp8.a -lcudadevrt -lcudart_static -lrt -lpthread -ldl -lcrypto 

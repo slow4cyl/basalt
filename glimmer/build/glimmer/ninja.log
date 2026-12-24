@@ -1,0 +1,16 @@
+ninja: Entering directory `$LAB/build'
+[1/15] Refreshing the commit stamp
+[2/15] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_options.cpp.o
+[3/15] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_main.cpp.o
+[4/15] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_report.cpp.o
+[5/15] Building CUDA object CMakeFiles/museglimmer_kv_nvfp4_parity.dir/tests/models/museglimmer/kv_nvfp4_parity.cu.o
+[6/15] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_sessions.cpp.o
+[7/15] Building CXX object CMakeFiles/serve_shared.dir/src/program/serve/protocol.cpp.o
+[8/15] Linking CXX static library libserve_shared.a
+[9/15] Building CXX object CMakeFiles/basalt.dir/src/program/cli/startup.cpp.o
+[10/15] Building CUDA object CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/attn_prompt.cu.o
+[11/15] Linking CUDA static library libmuseglimmer_kernels.a
+[12/15] Linking CXX executable museglimmer_attn_parity
+[13/15] Linking CUDA executable museglimmer_kv_nvfp4_parity
+[14/15] Linking CXX executable $LAB/src/bin/basalt
+[15/15] Linking CXX executable $LAB/src/bin/basalt-bench

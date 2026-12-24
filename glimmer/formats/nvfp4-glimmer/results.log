@@ -1,0 +1,10 @@
+glimmer ready in 929.39 ms
+glimmer +16541 reused 0 read 16541 in 1011.2 ms, first 1031.77 ms, 1 tokens
+glimmer +59 reused 16541 read 59 in 23.3 ms, first 34.28 ms, 1 tokens
+glimmer +65 reused 16600 read 65 in 23.0 ms, first 32.57 ms, 1 tokens
+glimmer +47 reused 16665 read 47 in 22.4 ms, first 32.00 ms, 1 tokens
+glimmer +128 reused 16712 read 128 in 23.5 ms, first 33.06 ms, 1 tokens
+glimmer +129 reused 16840 read 129 in 24.6 ms, first 34.12 ms, 1 tokens
+glimmer +170 reused 16969 read 170 in 27.2 ms, first 36.80 ms, 1 tokens
+glimmer +171 reused 17139 read 171 in 27.4 ms, first 36.97 ms, 1 tokens
+glimmer +172 reused 17310 read 172 in 27.4 ms, first 36.98 ms, 64 tokens

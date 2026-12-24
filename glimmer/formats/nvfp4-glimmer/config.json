@@ -1,0 +1,19 @@
+{
+  "tag": "glimmer",
+  "prefix": 16541,
+  "tails": [
+    59,
+    65,
+    47,
+    128,
+    129,
+    170,
+    171,
+    172
+  ],
+  "placement": "host",
+  "ctx": 20480,
+  "spec": 0,
+  "kv": "nvfp4",
+  "last": 64
+}

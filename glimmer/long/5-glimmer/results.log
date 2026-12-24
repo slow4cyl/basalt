@@ -1,0 +1,14 @@
+glimmer ready in 1018.93 ms
+glimmer +503000 reused 0 read 503000 in 159324.6 ms, first 159671.03 ms, 1 tokens
+glimmer +59 reused 503000 read 59 in 159.1 ms, first 241.39 ms, 1 tokens
+glimmer +65 reused 503059 read 65 in 158.8 ms, first 240.38 ms, 1 tokens
+glimmer +47 reused 503124 read 47 in 158.4 ms, first 240.05 ms, 1 tokens
+glimmer +59 reused 503171 read 59 in 158.5 ms, first 239.30 ms, 1 tokens
+glimmer +65 reused 503230 read 65 in 158.7 ms, first 239.83 ms, 1 tokens
+glimmer +47 reused 503295 read 47 in 158.5 ms, first 239.26 ms, 1 tokens
+glimmer +59 reused 503342 read 59 in 158.6 ms, first 239.33 ms, 1 tokens
+glimmer +65 reused 503401 read 65 in 158.9 ms, first 239.72 ms, 1 tokens
+glimmer +47 reused 503466 read 47 in 158.6 ms, first 239.35 ms, 1 tokens
+glimmer +1 reused 503513 read 1 in 0.0 ms, first 80.44 ms, 1 tokens
+glimmer +17 reused 503514 read 17 in 159.1 ms, first 239.82 ms, 1 tokens
+glimmer +31 reused 503531 read 31 in 159.1 ms, first 240.03 ms, 32 tokens

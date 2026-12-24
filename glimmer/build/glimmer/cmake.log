@@ -1,0 +1,8 @@
+-- basalt: nvcc /opt/cuda/bin/nvcc (CUDA 13.5, 13.0 or newer needed)
+-- basalt: x86-64, AVX2 / AVX-512 CPU kernels; CUDA arch 120-real
+-- basalt: CUDA arch 120-real
+-- basalt: models mistral5;museglimmer;qwen4exp;inkling2
+-- basalt tests: no python3 with numpy was found (the configured interpreter and .venv were probed) - the iq_parity fixtures and its test and the converter tests are not registered; they need python3 with numpy and gguf-py
+-- Configuring done (0.2s)
+-- Generating done (0.1s)
+-- Build files have been written to: $LAB/build

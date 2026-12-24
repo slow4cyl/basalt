@@ -1,0 +1,10 @@
+base ready in 923.34 ms
+base +16541 reused 0 read 16541 in 1015.6 ms, first 1039.32 ms, 1 tokens
+base +59 reused 16541 read 59 in 24.3 ms, first 35.05 ms, 1 tokens
+base +65 reused 16600 read 65 in 24.0 ms, first 33.30 ms, 1 tokens
+base +47 reused 16665 read 47 in 23.5 ms, first 32.85 ms, 1 tokens
+base +128 reused 16712 read 128 in 24.5 ms, first 33.89 ms, 1 tokens
+base +129 reused 16840 read 129 in 25.3 ms, first 34.66 ms, 1 tokens
+base +170 reused 16969 read 170 in 28.0 ms, first 37.39 ms, 1 tokens
+base +171 reused 17139 read 171 in 28.1 ms, first 37.50 ms, 1 tokens
+base +172 reused 17310 read 172 in 28.3 ms, first 37.72 ms, 64 tokens

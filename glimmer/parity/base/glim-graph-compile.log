@@ -1,0 +1,4 @@
+/usr/bin/c++ -O3 -DNDEBUG -std=c++20 -Wall -Werror -DBASALT_CUDA_CC=120 -I$LAB/q8/include -isystem /opt/cuda/include $LAB/verify/glimmer-graph.cpp $LAB/logs/base/objects/attn_prompt.cu.o -o $LAB/bin/base/glim-graph -L/opt/cuda/lib libmuseglimmer_kernels.a libmuseglimmer_stq_mxfp8.a -lcudadevrt -lcudart_static -lrt -lpthread -ldl -lcrypto 
+74d1c5296db529ccf0e2096d09b98982d4810786483bd1cba92ceaccbe772290  $LAB/bin/base/glim-graph
+117c3e1d3ec7d94d5c6f1566ee37683ab9a37ce72d7acb24fcb67a7230b26323  $LAB/logs/base/objects/attn_prompt.cu.o
+e253a1e30cc246ad49f9564ca89a79dcdfaa05749387ac65069a3f151b1eb673  $LAB/verify/glimmer-graph.cpp

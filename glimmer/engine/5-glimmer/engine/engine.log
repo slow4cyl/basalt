@@ -1,0 +1,221 @@
+basalt: system: Linux, CUDA driver 13.5 / runtime 13.5
+basalt: gpus: RTX 5090 (nvidia-smi 0)
+basalt load: planning
+basalt museglimmer: drafter: DFlash 2, 5 layers, blocks of 16, 1.74 GiB on the card as the release stores it
+basalt museglimmer: VRAM reserve: 512 MiB (--vram-reserve-mib)
+basalt museglimmer: weights: 16.33 GiB of NVFP4 on the card (projections, embedding and head); context 131072 x 1 sessions, int8 KV (global layers in host NUMA VMM)
+basalt load: total 17537525336
+basalt load: weights 0 17537525336
+basalt load: share cuda0 0 17537525336
+basalt load: stages cuda0
+basalt load: into cuda0
+basalt load: weights 184549376 17537525336
+basalt load: share cuda0 184549376 17537525336
+basalt load: weights 369098752 17537525336
+basalt load: share cuda0 369098752 17537525336
+basalt load: weights 553648128 17537525336
+basalt load: share cuda0 553648128 17537525336
+basalt load: weights 739930116 17537525336
+basalt load: share cuda0 739930116 17537525336
+basalt load: weights 924479492 17537525336
+basalt load: share cuda0 924479492 17537525336
+basalt load: weights 1109028868 17537525336
+basalt load: share cuda0 1109028868 17537525336
+basalt load: weights 1293578244 17537525336
+basalt load: share cuda0 1293578244 17537525336
+basalt load: weights 1479860240 17537525336
+basalt load: share cuda0 1479860240 17537525336
+basalt load: weights 1658200092 17537525336
+basalt load: share cuda0 1658200092 17537525336
+basalt load: weights 1835376684 17537525336
+basalt load: share cuda0 1835376684 17537525336
+basalt load: weights 2011750452 17537525336
+basalt load: share cuda0 2011750452 17537525336
+basalt load: weights 2202673228 17537525336
+basalt load: share cuda0 2202673228 17537525336
+basalt load: weights 2378276952 17537525336
+basalt load: share cuda0 2378276952 17537525336
+basalt load: weights 2558484588 17537525336
+basalt load: share cuda0 2558484588 17537525336
+basalt load: weights 2739363968 17537525336
+basalt load: share cuda0 2739363968 17537525336
+basalt load: weights 2915737736 17537525336
+basalt load: share cuda0 2915737736 17537525336
+basalt load: weights 3099009184 17537525336
+basalt load: share cuda0 3099009184 17537525336
+basalt load: weights 3288293544 17537525336
+basalt load: share cuda0 3288293544 17537525336
+basalt load: weights 3472056500 17537525336
+basalt load: share cuda0 3472056500 17537525336
+basalt load: weights 3652722892 17537525336
+basalt load: share cuda0 3652722892 17537525336
+basalt load: weights 3843449056 17537525336
+basalt load: share cuda0 3843449056 17537525336
+basalt load: weights 4024115440 17537525336
+basalt load: share cuda0 4024115440 17537525336
+basalt load: weights 4215349508 17537525336
+basalt load: share cuda0 4215349508 17537525336
+basalt load: weights 4396982552 17537525336
+basalt load: share cuda0 4396982552 17537525336
+basalt load: weights 4577648936 17537525336
+basalt load: share cuda0 4577648936 17537525336
+basalt load: weights 4759757116 17537525336
+basalt load: share cuda0 4759757116 17537525336
+basalt load: weights 4941390160 17537525336
+basalt load: share cuda0 4941390160 17537525336
+basalt load: weights 5122056544 17537525336
+basalt load: share cuda0 5122056544 17537525336
+basalt load: weights 5304164724 17537525336
+basalt load: share cuda0 5304164724 17537525336
+basalt load: weights 5485797768 17537525336
+basalt load: share cuda0 5485797768 17537525336
+basalt load: weights 5666464152 17537525336
+basalt load: share cuda0 5666464152 17537525336
+basalt load: weights 5848097196 17537525336
+basalt load: share cuda0 5848097196 17537525336
+basalt load: weights 6030205372 17537525336
+basalt load: share cuda0 6030205372 17537525336
+basalt load: weights 6210871760 17537525336
+basalt load: share cuda0 6210871760 17537525336
+basalt load: weights 6393946596 17537525336
+basalt load: share cuda0 6393946596 17537525336
+basalt load: weights 6574612980 17537525336
+basalt load: share cuda0 6574612980 17537525336
+basalt load: weights 6755279368 17537525336
+basalt load: share cuda0 6755279368 17537525336
+basalt load: weights 6937387548 17537525336
+basalt load: share cuda0 6937387548 17537525336
+basalt load: weights 7119020592 17537525336
+basalt load: share cuda0 7119020592 17537525336
+basalt load: weights 7299686976 17537525336
+basalt load: share cuda0 7299686976 17537525336
+basalt load: weights 7481795156 17537525336
+basalt load: share cuda0 7481795156 17537525336
+basalt load: weights 7663428196 17537525336
+basalt load: share cuda0 7663428196 17537525336
+basalt load: weights 7844094584 17537525336
+basalt load: share cuda0 7844094584 17537525336
+basalt load: weights 8026202764 17537525336
+basalt load: share cuda0 8026202764 17537525336
+basalt load: weights 8207835800 17537525336
+basalt load: share cuda0 8207835800 17537525336
+basalt load: weights 8388502192 17537525336
+basalt load: share cuda0 8388502192 17537525336
+basalt load: weights 8577786568 17537525336
+basalt load: share cuda0 8577786568 17537525336
+basalt load: weights 8769020636 17537525336
+basalt load: share cuda0 8769020636 17537525336
+basalt load: weights 8949687016 17537525336
+basalt load: share cuda0 8949687016 17537525336
+basalt load: weights 9139446528 17537525336
+basalt load: share cuda0 9139446528 17537525336
+basalt load: weights 9321079576 17537525336
+basalt load: share cuda0 9321079576 17537525336
+basalt load: weights 9501745952 17537525336
+basalt load: share cuda0 9501745952 17537525336
+basalt load: weights 9682412344 17537525336
+basalt load: share cuda0 9682412344 17537525336
+basalt load: weights 9857835852 17537525336
+basalt load: share cuda0 9857835852 17537525336
+basalt load: weights 10038502232 17537525336
+basalt load: share cuda0 10038502232 17537525336
+basalt load: weights 10226819952 17537525336
+basalt load: share cuda0 10226819952 17537525336
+basalt load: weights 10402243460 17537525336
+basalt load: share cuda0 10402243460 17537525336
+basalt load: weights 10582909840 17537525336
+basalt load: share cuda0 10582909840 17537525336
+basalt load: weights 10771227560 17537525336
+basalt load: share cuda0 10771227560 17537525336
+basalt load: weights 10954302400 17537525336
+basalt load: share cuda0 10954302400 17537525336
+basalt load: weights 11144094664 17537525336
+basalt load: share cuda0 11144094664 17537525336
+basalt load: weights 11334820832 17537525336
+basalt load: share cuda0 11334820832 17537525336
+basalt load: weights 11523646456 17537525336
+basalt load: share cuda0 11523646456 17537525336
+basalt load: weights 11705279488 17537525336
+basalt load: share cuda0 11705279488 17537525336
+basalt load: weights 11895039000 17537525336
+basalt load: share cuda0 11895039000 17537525336
+basalt load: weights 12076672048 17537525336
+basalt load: share cuda0 12076672048 17537525336
+basalt load: weights 12257338424 17537525336
+basalt load: share cuda0 12257338424 17537525336
+basalt load: weights 12438004816 17537525336
+basalt load: share cuda0 12438004816 17537525336
+basalt load: weights 12621079656 17537525336
+basalt load: share cuda0 12621079656 17537525336
+basalt load: weights 12801746032 17537525336
+basalt load: share cuda0 12801746032 17537525336
+basalt load: weights 12982412424 17537525336
+basalt load: share cuda0 12982412424 17537525336
+basalt load: weights 13165487264 17537525336
+basalt load: share cuda0 13165487264 17537525336
+basalt load: weights 13346153640 17537525336
+basalt load: share cuda0 13346153640 17537525336
+basalt load: weights 13526820032 17537525336
+basalt load: share cuda0 13526820032 17537525336
+basalt load: weights 13709894872 17537525336
+basalt load: share cuda0 13709894872 17537525336
+basalt load: weights 13890561248 17537525336
+basalt load: share cuda0 13890561248 17537525336
+basalt load: weights 14071227640 17537525336
+basalt load: share cuda0 14071227640 17537525336
+basalt load: weights 14254302480 17537525336
+basalt load: share cuda0 14254302480 17537525336
+basalt load: weights 14434968856 17537525336
+basalt load: share cuda0 14434968856 17537525336
+basalt load: weights 14615635248 17537525336
+basalt load: share cuda0 14615635248 17537525336
+basalt load: weights 14798710088 17537525336
+basalt load: share cuda0 14798710088 17537525336
+basalt load: weights 14979376464 17537525336
+basalt load: share cuda0 14979376464 17537525336
+basalt load: weights 15160042856 17537525336
+basalt load: share cuda0 15160042856 17537525336
+basalt load: weights 15335466368 17537525336
+basalt load: share cuda0 15335466368 17537525336
+basalt load: weights 15523784072 17537525336
+basalt load: share cuda0 15523784072 17537525336
+basalt load: weights 15704450464 17537525336
+basalt load: share cuda0 15704450464 17537525336
+basalt load: weights 15887525304 17537525336
+basalt load: share cuda0 15887525304 17537525336
+basalt load: weights 16068191680 17537525336
+basalt load: share cuda0 16068191680 17537525336
+basalt load: weights 16248858072 17537525336
+basalt load: share cuda0 16248858072 17537525336
+basalt load: weights 16431932912 17537525336
+basalt load: share cuda0 16431932912 17537525336
+basalt load: weights 16612599288 17537525336
+basalt load: share cuda0 16612599288 17537525336
+basalt load: weights 16793265680 17537525336
+basalt load: share cuda0 16793265680 17537525336
+basalt load: weights 16976340520 17537525336
+basalt load: share cuda0 16976340520 17537525336
+basalt load: weights 17157006896 17537525336
+basalt load: share cuda0 17157006896 17537525336
+basalt load: weights 17337673288 17537525336
+basalt load: share cuda0 17337673288 17537525336
+basalt load: weights 17520748120 17537525336
+basalt load: share cuda0 17520748120 17537525336
+basalt load: share cuda0 17537525336 17537525336
+basalt museglimmer: KV pool: 0.22 GiB for the running slots' logits (142 MiB each at least) and window rings; global layers in host NUMA VMM (up to 131072 positions/slot, 6.9 KiB each, 0.86 GiB at full)
+basalt load: weights 17537525336 17537525336
+basalt serve: checkpoint pool: 9 checkpoints of 41.4 MiB and one for a save, 414 MiB page-locked
+basalt serve: 14052 MiB of VRAM free with everything loaded
+basalt batch: slot 0 takes 164 tokens (copied in 0.1 ms)
+basalt serve: prompt 164 tokens = 0 reused + 164 read in 42 ms (3945.9 tok/s), net read in 42 ms (3946.7 tok/s), 1200 generated in 3035 ms (395.4 tok/s), drafts accepted 914 of 4271, 1 checkpoints
+basalt serve: conversation cache: the outgoing conversation of 1363 tokens went to RAM (40 MiB) in 2 ms
+basalt batch: slot 0 takes 223 tokens (copied in 0.0 ms)
+basalt serve: prompt 223 tokens = 0 reused + 223 read in 24 ms (9459.9 tok/s), net read in 21 ms (10485.5 tok/s), 8192 generated in 3669 ms (2232.8 tok/s), drafts accepted 7961 of 8247, 1 checkpoints
+basalt serve: conversation cache: the outgoing conversation of 8414 tokens went to RAM (103 MiB) in 6 ms
+basalt batch: slot 0 takes 148 tokens (copied in 0.0 ms)
+basalt serve: prompt 148 tokens = 0 reused + 148 read in 26 ms (5672.3 tok/s), net read in 18 ms (8039.0 tok/s), 966 generated in 3423 ms (282.2 tok/s), drafts accepted 642 of 4837, 1 checkpoints
+basalt serve: conversation cache: the outgoing conversation of 1113 tokens went to RAM (33 MiB) in 1 ms
+basalt batch: slot 0 takes 16546 tokens (copied in 0.1 ms)
+basalt serve: prompt 16546 tokens = 0 reused + 16546 read in 1072 ms (15434.7 tok/s), net read in 1071 ms (15452.9 tok/s), 32 generated in 125 ms (255.6 tok/s), drafts accepted 25 of 150, 1 checkpoints
+basalt serve: conversation cache: the outgoing conversation of 16577 tokens went to RAM (195 MiB) in 8 ms
+basalt serve: prompt 65698 tokens = 0 reused + 65698 read in 5885 ms (11163.8 tok/s), net read in 5877 ms (11179.6 tok/s), 1 generated in 10 ms (101.0 tok/s), drafts accepted 0 of 0, 1 checkpoints

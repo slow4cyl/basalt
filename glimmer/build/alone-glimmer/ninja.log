@@ -1,0 +1,33 @@
+ninja: Entering directory `$LAB/alone'
+[1/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/places.cpp.o
+[2/32] Refreshing the commit stamp
+[3/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/batch_draft.cpp.o
+[4/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/drafter.cpp.o
+[5/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/drafter_load.cpp.o
+[6/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/prompt.cpp.o
+[7/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/adapter.cpp.o
+[8/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/session_prompt.cpp.o
+[9/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/placement.cpp.o
+[10/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/pack.cpp.o
+[11/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/session_decode.cpp.o
+[12/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/session_state.cpp.o
+[13/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/split_forward.cpp.o
+[14/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/split.cpp.o
+[15/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/session_forward.cpp.o
+[16/32] Building CUDA object CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/attn.cu.o
+[17/32] Building CUDA object CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/glue.cu.o
+[18/32] Building CXX object CMakeFiles/basalt.dir/src/program/cli/startup.cpp.o
+[19/32] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_options.cpp.o
+[20/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/session.cpp.o
+[21/32] Building CXX object CMakeFiles/model_museglimmer.dir/src/models/museglimmer/model.cpp.o
+[22/32] Building CXX object CMakeFiles/serve_shared.dir/src/program/serve/protocol.cpp.o
+[23/32] Linking CXX static library libserve_shared.a
+[24/32] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_main.cpp.o
+[25/32] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_report.cpp.o
+[26/32] Building CXX object CMakeFiles/basalt_bench_objects.dir/src/program/bench_sessions.cpp.o
+[27/32] Building CUDA object CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/attn_mma.cu.o
+[28/32] Building CUDA object CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/attn_prompt.cu.o
+[29/32] Linking CUDA static library libmuseglimmer_kernels.a
+[30/32] Linking CXX static library libmodel_museglimmer.a
+[31/32] Linking CXX executable $LAB/src/bin/basalt
+[32/32] Linking CXX executable $LAB/src/bin/basalt-bench

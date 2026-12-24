@@ -1,0 +1,504 @@
+Internal ctest changing into directory: $LAB/build
+UpdateCTestConfiguration  from :$LAB/build/DartConfiguration.tcl
+UpdateCTestConfiguration  from :$LAB/build/DartConfiguration.tcl
+Test project $LAB/build
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 46
+    Start 46: museglimmer_split_test
+
+46: Test command: $LAB/build/museglimmer_split_test
+46: Working Directory: $LAB/build
+46: Test timeout computed to be: 10000000
+46: ok a lone slot on a pair can use wide lookup
+46: ok batch slots keep the neural width
+46: ok short speculation keeps the neural width
+46: ok plain decoding stays narrow
+46: ok a simulated pair stays narrow
+46: ok MXFP8 stays narrow
+46: ok STQ stays narrow
+46: ok a longer split stays narrow
+46: ok a boundary on the second card alone caps lookup
+46: ok a new page for the neural block also admits a full lookup
+46: ok only wait on submitted producers, including the return to the main card
+46: ok only wait on submitted producers, including the return to the main card
+46: ok only wait on submitted producers, including the return to the main card
+46: ok only wait on submitted producers, including the return to the main card
+46: ok only wait on submitted producers, including the return to the main card
+46: ok only wait on submitted producers, including the return to the main card
+46: ok only wait on submitted producers, including the return to the main card
+46:    peer copy: invalid argument
+46: ok peer copy error identifies the operation and the error
+46: ok both cards can stage long INT8 reads
+46: ok staging follows the split in either order
+46: ok split staging is limited to INT8 cells
+46: ok split staging is limited to INT8 cells
+46: ok split staging is limited to INT8 cells
+46: ok STQ keeps its prompt workspace
+46: ok MXFP8 has no packed NVFP4 down input
+46: ok a repeated device cannot lend the down input
+46: ok other split widths keep their existing attention
+46: ok a window layer: its allocated tensors and its ring (128 + 2048, whole 96s)
+46: ok a global layer: its allocated tensors and its cells at the context
+46: ok host-VMM split excludes global KV from VRAM layer bytes while keeping SWA rings
+46: ok the main card's fixed part and each card's own
+46: ok card 0 keeps reserve only (no extra kSplitMargin) and card 1 keeps kSplitMargin
+46: ok BF16 norm widens to fp32 and ffn_up.input_scale is skipped
+46: ok zero reserve keeps card 0 room exact while card 1 keeps kSplitMargin
+46: ok 2x 16 GiB split_spec_of matches split_fit and attach at 8k context
+46: ok 2x 16 GiB split_spec_of matches split_fit and attach at 128k context
+46: ok 2x 16 GiB split_spec_of matches split_fit and attach at 256k context
+46: ok 2x 16 GiB split_spec_of matches split_fit and attach at reserve 0
+46: ok removing card 0 double margin fits more layers on card 0
+46: ok card 0 layer count responds monotonically to reserve and context
+46: ok NVFP4 layer cudaMalloc rounding and BF16 norm widening exceed raw bytes
+46: ok 52-layer NVFP4 1M INT8 auto-split satisfies post-load split_fit and attach on both cards
+46: ok split_auto_cut accepts automatic split
+46: ok split_auto_cut rejects explicit gpu-share
+46: ok split_auto_cut rejects --diag-gpu-cut
+46: ok split_auto_cut rejects --diag-gpu-same
+46: ok auto-split retries nearby cut on post-load floor miss while moving layers off card 0
+46: ok retried auto-split keeps KV pool budget and logged positions capped to max-context
+46: ok auto-split retry terminates cleanly when no feasible cut exists
+46: ok cap_kv_pool_budget caps room above max_need
+46: ok cap_kv_pool_budget leaves room below max_need untouched
+46: ok cap_kv_pool_budget keeps equal room
+46: ok cap_kv_pool_budget keeps zero room
+46: ok cap_kv_pool_positions caps single-slot positions to max-context
+46: ok cap_kv_pool_positions leaves positions below cap untouched
+46: ok cap_kv_pool_positions scales cap by active slots
+46: ok cap_kv_pool_positions clamps non-positive sessions to one slot
+46: ok cap_kv_pool_positions handles zero and negative inputs
+46: ok cap_kv_pool_positions avoids signed overflow
+46: ok card_of and the ranges
+46: ok one card runs every layer
+46: ok four later taps fit the projection and activation buffers
+46: ok without projection room only plain reads overlap
+46: ok two later taps fit
+46: ok no later taps
+46: ok STQ keeps its normed inputs
+46: ok MXFP8 keeps its normed inputs
+46: ok no overlap on one card
+46: ok no overlap on a repeated device
+46: ok no overlap on three cards
+46: ok STQ global layer bytes include all 5 STQ blobs + KV
+46: ok PromptPath::bytes aliases STQ activation scratch (< 40 MiB delta vs NVFP4)
+46: ok the existing projection buffers cover 106496 INT8 cells
+46: ok host staging reserves the excess of both FP16 planes at 256K
+46: ok single-card device KV stages inside the projection buffers at every context
+46: ok single-card device KV stages inside the projection buffers at every context
+46: ok single-card device KV stages inside the projection buffers at every context
+46: ok host INT8 still fits both decode slots in the prompt planes
+46: ok each ping-pong buffer holds both 192K windows
+46: ok a single session needs one window per buffer
+46: ok the low-memory path keeps its one-window footprint
+46: ok split workspace also stays bounded at 256K
+46: ok split workspace also stays bounded at 256K
+46: ok split workspace also stays bounded at 256K
+46: ok a roomy cut counts the wide scratch on both cards
+46: ok the image encoder can borrow the prompt plane, so the head stays separate
+46: ok an oversized, batched or ordinary head keeps its own scratch
+46: ok the ordinary split fits at the reference cut
+46: ok wider scratch keeps the original share's cut when both cards have room
+46: ok one tight card retains the original cut with 16-row scratch and logits
+46: ok a wider main-first split must not take a layer away from the main card
+46: ok one tight card retains the original cut with 16-row scratch and logits
+46: ok stq_decode_scratch_bytes scales with batch window rows
+46: ok an 8-bit global layer: its four MXFP8 matrices and its cells
+46: ok PromptPath::bytes counts an 8-bit pack's fp16 SwiGLU rows
+46: ok wide-K (19968) CPU PAIR1 chunked SIMD matches f64 reference (rel=0.000204)
+46: ok hybrid kv_floor_shape matches host (0) and device (all) at every q
+46: basalt museglimmer: host-VMM auto: 7 of 13 global layers in VRAM, 6 in host NUMA VMM
+46: ok hybrid auto 16-slot --kv-pool full never double-credits first slot pages
+46:    16-slot auto: kept=7/13, full_need=26508001280 <= room=26998734848
+1/5 Test #46: museglimmer_split_test ...........   Passed    0.30 sec
+test 54
+    Start 54: museglimmer_kv_state
+
+54: Test command: $LAB/build/museglimmer_kv_state_test
+54: Working Directory: $LAB/build
+54: Test timeout computed to be: 10000000
+54: skip: no Muse Glimmer pack (argument or BASALT_MUSEGLIMMER_PACK) or no GPU
+2/5 Test #54: museglimmer_kv_state .............***Failed    0.00 sec
+test 56
+    Start 56: museglimmer_attn_parity
+
+56: Test command: $LAB/build/museglimmer_attn_parity
+56: Working Directory: $LAB/build
+56: Test timeout computed to be: 10000000
+56: sliding window 2048, ring of 4128, rows 3000..3299: max abs error 0.000185, relative rms 8.19e-05
+56: ok   sliding window 2048, ring of 4128, rows 3000..3299
+56: ok   the same bits on a second call
+56: ok   the same bits alone and at the end of a batch
+56: global, rows 2048..2347 over every key: max abs error 0.000192, relative rms 8.12e-05
+56: ok   global, rows 2048..2347 over every key
+56: ok   the same bits on a second call
+56: ok   the same bits alone and at the end of a batch
+56: global, sharp scores, rows 0..199: max abs error 0.000311, relative rms 4.6e-05
+56: ok   global, sharp scores, rows 0..199
+56: ok   the same bits on a second call
+56: ok   the same bits alone and at the end of a batch
+56: ok   INT8 prompt with expanded planes matches inline bits
+56: ok   undersized planes fall back to inline
+56: int8, global, expanded planes: max abs error 0.000179, relative rms 8.45e-05
+56: ok   int8, global, expanded planes
+56: ok   the same bits on a second call
+56: ok   the same bits alone and at the end of a batch
+56: ok   INT8 prompt with expanded planes matches inline bits
+56: ok   undersized planes fall back to inline
+56: int8, global, both sides of a tile boundary: max abs error 0.000375, relative rms 7.32e-05
+56: ok   int8, global, both sides of a tile boundary
+56: ok   the same bits on a second call
+56: ok   the same bits alone and at the end of a batch
+56: ok   INT8 prompt with expanded planes matches inline bits
+56: ok   undersized planes fall back to inline
+56: int8, sliding window, ring wrap: max abs error 0.000138, relative rms 8.46e-05
+56: ok   int8, sliding window, ring wrap
+56: ok   the same bits on a second call
+56: ok   the same bits alone and at the end of a batch
+56: ok   global decode partials and output match at full grid size
+56: ok   global decode partials and output match at full grid size
+56: int8 decode, unequal cell strides: max abs error 0.00389, relative rms 0.00163
+56: max relative error 50.3 at reference -1.46754e-06, output -7.53403e-05
+56: ok   int8 decode, unequal cell strides
+56: ok   the same bits on a second call
+56: ok   global decode partials and output match at full grid size
+56: ok   the same bits alone and at the end of a batch
+56: ok   global decode partials and output match at full grid size
+56: ok   global decode partials and output match at full grid size
+56: int8 decode, one and two tiles in the same group: max abs error 0.00776, relative rms 0.00169
+56: max relative error 0.378 at reference -4.4121e-06, output -6.07967e-06
+56: ok   int8 decode, one and two tiles in the same group
+56: ok   the same bits on a second call
+56: ok   global decode partials and output match at full grid size
+56: ok   the same bits alone and at the end of a batch
+56: ok   global decode partials and output match at full grid size
+56: ok   global decode partials and output match at full grid size
+56: int8 decode, across 4096 keys: max abs error 0.0035, relative rms 0.00168
+56: max relative error 0.705 at reference 3.30879e-06, output 9.76026e-07
+56: ok   int8 decode, across 4096 keys
+56: ok   the same bits on a second call
+56: ok   global decode partials and output match at full grid size
+56: ok   the same bits alone and at the end of a batch
+56: int8 decode, unequal strides across ring wrap: max abs error 0.00389, relative rms 0.00166
+56: max relative error 0.595 at reference 5.8381e-07, output 9.31323e-07
+56: ok   int8 decode, unequal strides across ring wrap
+56: ok   the same bits on a second call
+56: ok   the same bits alone and at the end of a batch
+56: all ok
+3/5 Test #56: museglimmer_attn_parity ..........   Passed   16.66 sec
+test 57
+    Start 57: museglimmer_attn_decode_parity
+
+57: Test command: $LAB/build/museglimmer_attn_decode_parity
+57: Working Directory: $LAB/build
+57: Test timeout computed to be: 180
+57: ok   chain SWA 16r fp16                               | fnv=13d516edca5383ea | bit_diffs=0 | cpu_max=0.000467 cpu_rms_rel=0.0017 cpu_max_rel=0.0039 (floor=1e-2)
+57: ok   chain GLB 16r (5K, RG=8) fp16                    | fnv=529eaae559c9b6ed | bit_diffs=0 | cpu_max=0.000238 cpu_rms_rel=0.00168 cpu_max_rel=0.00388 (floor=1e-2)
+57: ok   chain GLB 3r partial fp16                        | fnv=f86fd282f96aa093 | bit_diffs=0 | cpu_max=0.000475 cpu_rms_rel=0.00167 cpu_max_rel=0.00399 (floor=1e-2)
+57: ok   tree GLB w0=0 16r fp16                           | fnv=189ac64bd3c2994c | bit_diffs=0 | cpu_max=0.00369 cpu_rms_rel=0.00168 cpu_max_rel=0.0141 (floor=1e-2)
+57: ok   tree GLB w0=5 12r fp16                           | fnv=c69942d07bf19040 | bit_diffs=0 | cpu_max=0.00197 cpu_rms_rel=0.00166 cpu_max_rel=0.0121 (floor=1e-2)
+57: ok   tree GLB w0=16 8r fp16                           | fnv=8d375ed7cb60362c | bit_diffs=0 | cpu_max=0.00187 cpu_rms_rel=0.00165 cpu_max_rel=0.0112 (floor=1e-2)
+57: ok   tree SWA ring-wrap w0=4120 16r fp16              | fnv=821c5e090ece4c38 | bit_diffs=0 | cpu_max=0.000232 cpu_rms_rel=0.00163 cpu_max_rel=0.00404 (floor=1e-2)
+57: ok   tree GLB unaligned w0=4900 16r (RG=8) fp16       | fnv=1dddccbc671ca013 | bit_diffs=0 | cpu_max=0.000191 cpu_rms_rel=0.00167 cpu_max_rel=0.00387 (floor=1e-2)
+57: ok   batch 3-seg 5+7+4 strided (RG=8) fp16            | fnv=da5ea66ce60f5f2c | bit_diffs=0 | cpu_max=0.000926 cpu_rms_rel=0.00164 cpu_max_rel=0.00424 (floor=1e-2)
+57: ok   batch 2-seg 10+6 split (RG=8) fp16               | fnv=3a5781116e5674ca | bit_diffs=0 | cpu_max=0.000244 cpu_rms_rel=0.00167 cpu_max_rel=0.00402 (floor=1e-2)
+57: ok   batch 2-seg 10+6 SWA split (RG=4) fp16           | fnv=ca026a1e86bcbebf | bit_diffs=0 | cpu_max=0.000222 cpu_rms_rel=0.00167 cpu_max_rel=0.00387 (floor=1e-2)
+57: ok   batch 8-seg 1r-each SWA (RG=1) fp16              | fnv=931329ba61dbc036 | bit_diffs=0 | cpu_max=0.00191 cpu_rms_rel=0.00165 cpu_max_rel=0.00618 (floor=1e-2)
+57: ok   chain SWA 16r fp8                                | fnv=cc00a60545764965 | bit_diffs=0 | cpu_max=0.000239 cpu_rms_rel=0.00165 cpu_max_rel=0.00388 (floor=1e-2)
+57: ok   chain GLB 16r (5K, RG=8) fp8                     | fnv=07b13ec8d1f71911 | bit_diffs=0 | cpu_max=0.000189 cpu_rms_rel=0.00164 cpu_max_rel=0.00397 (floor=1e-2)
+57: ok   chain GLB 3r partial fp8                         | fnv=88b33e1abafffdb5 | bit_diffs=0 | cpu_max=0.000687 cpu_rms_rel=0.00166 cpu_max_rel=0.00395 (floor=1e-2)
+57: ok   tree GLB w0=0 16r fp8                            | fnv=e203d3282fc2d78f | bit_diffs=0 | cpu_max=0.00379 cpu_rms_rel=0.00164 cpu_max_rel=0.00622 (floor=1e-2)
+57: ok   tree GLB w0=5 12r fp8                            | fnv=df8fff72605e55d2 | bit_diffs=0 | cpu_max=0.00196 cpu_rms_rel=0.00167 cpu_max_rel=0.00772 (floor=1e-2)
+57: ok   tree GLB w0=16 8r fp8                            | fnv=0966d8a50d4b6ce5 | bit_diffs=0 | cpu_max=0.0019 cpu_rms_rel=0.00167 cpu_max_rel=0.00667 (floor=1e-2)
+57: ok   tree SWA ring-wrap w0=4120 16r fp8               | fnv=e76548a87750badc | bit_diffs=0 | cpu_max=0.00024 cpu_rms_rel=0.00166 cpu_max_rel=0.00393 (floor=1e-2)
+57: ok   tree GLB unaligned w0=4900 16r (RG=8) fp8        | fnv=b61ed3105e8a98a9 | bit_diffs=0 | cpu_max=0.00024 cpu_rms_rel=0.00167 cpu_max_rel=0.0038 (floor=1e-2)
+57: ok   batch 3-seg 5+7+4 strided (RG=8) fp8             | fnv=734e66eca71ea320 | bit_diffs=0 | cpu_max=0.000872 cpu_rms_rel=0.00172 cpu_max_rel=0.00429 (floor=1e-2)
+57: ok   batch 2-seg 10+6 split (RG=8) fp8                | fnv=1bdb9cbdd4b7db6d | bit_diffs=0 | cpu_max=0.000217 cpu_rms_rel=0.00168 cpu_max_rel=0.00385 (floor=1e-2)
+57: ok   batch 2-seg 10+6 SWA split (RG=4) fp8            | fnv=3a8972fbd0c06129 | bit_diffs=0 | cpu_max=0.000483 cpu_rms_rel=0.00167 cpu_max_rel=0.00392 (floor=1e-2)
+57: ok   batch 8-seg 1r-each SWA (RG=1) fp8               | fnv=a36a0c97c7595d5c | bit_diffs=0 | cpu_max=0.00187 cpu_rms_rel=0.00162 cpu_max_rel=0.0101 (floor=1e-2)
+57: ok   chain SWA 16r int8                               | fnv=e3e72024df934b42 | bit_diffs=0 | cpu_max=0.000354 cpu_rms_rel=0.00167 cpu_max_rel=0.00391 (floor=1e-2)
+57: ok   chain GLB 16r (5K, RG=8) int8                    | fnv=9040717434c82b5f | bit_diffs=0 | cpu_max=0.000222 cpu_rms_rel=0.00166 cpu_max_rel=0.00392 (floor=1e-2)
+57: ok   chain GLB 3r partial int8                        | fnv=afc0239cde66617f | bit_diffs=0 | cpu_max=0.000485 cpu_rms_rel=0.00167 cpu_max_rel=0.00425 (floor=1e-2)
+57: ok   tree GLB w0=0 16r int8                           | fnv=8efb99e6e677d141 | bit_diffs=0 | cpu_max=0.00371 cpu_rms_rel=0.00165 cpu_max_rel=0.00715 (floor=1e-2)
+57: ok   tree GLB w0=5 12r int8                           | fnv=f3f1b235a9021dd3 | bit_diffs=0 | cpu_max=0.00196 cpu_rms_rel=0.00167 cpu_max_rel=0.00768 (floor=1e-2)
+57: ok   tree GLB w0=16 8r int8                           | fnv=465dcc63798e24e5 | bit_diffs=0 | cpu_max=0.00194 cpu_rms_rel=0.00168 cpu_max_rel=0.00738 (floor=1e-2)
+57: ok   tree SWA ring-wrap w0=4120 16r int8              | fnv=77b551d28062cc49 | bit_diffs=0 | cpu_max=0.000464 cpu_rms_rel=0.00172 cpu_max_rel=0.00387 (floor=1e-2)
+57: ok   tree GLB unaligned w0=4900 16r (RG=8) int8       | fnv=d8031aebb9f577ce | bit_diffs=0 | cpu_max=0.000185 cpu_rms_rel=0.00167 cpu_max_rel=0.00389 (floor=1e-2)
+57: ok   batch 3-seg 5+7+4 strided (RG=8) int8            | fnv=58ed97dd865fd601 | bit_diffs=0 | cpu_max=0.000882 cpu_rms_rel=0.00162 cpu_max_rel=0.00397 (floor=1e-2)
+57: ok   batch 2-seg 10+6 split (RG=8) int8               | fnv=3efb02afa34fdc63 | bit_diffs=0 | cpu_max=0.000123 cpu_rms_rel=0.00167 cpu_max_rel=0.00395 (floor=1e-2)
+57: ok   batch 2-seg 10+6 SWA split (RG=4) int8           | fnv=90436fb2113bf636 | bit_diffs=0 | cpu_max=0.000234 cpu_rms_rel=0.00166 cpu_max_rel=0.00411 (floor=1e-2)
+57: ok   batch 8-seg 1r-each SWA (RG=1) int8              | fnv=6030848b4b1faf36 | bit_diffs=0 | cpu_max=0.00359 cpu_rms_rel=0.00171 cpu_max_rel=0.00557 (floor=1e-2)
+57: ok   chain SWA 16r nvfp4                              | fnv=af4035f0a5a590ca | bit_diffs=0 | cpu_max=0.00032 cpu_rms_rel=0.00167 cpu_max_rel=0.00401 (floor=1e-2)
+57: ok   chain GLB 16r (5K, RG=8) nvfp4                   | fnv=e851edffc6716bfb | bit_diffs=0 | cpu_max=0.000217 cpu_rms_rel=0.00166 cpu_max_rel=0.00386 (floor=1e-2)
+57: ok   chain GLB 3r partial nvfp4                       | fnv=813ce18d11b5b63e | bit_diffs=0 | cpu_max=0.000479 cpu_rms_rel=0.00167 cpu_max_rel=0.00392 (floor=1e-2)
+57: ok   tree GLB w0=0 16r nvfp4                          | fnv=36f0a822140148e8 | bit_diffs=0 | cpu_max=0.0038 cpu_rms_rel=0.00168 cpu_max_rel=0.0111 (floor=1e-2)
+57: ok   tree GLB w0=5 12r nvfp4                          | fnv=02f48f93f576334e | bit_diffs=0 | cpu_max=0.00193 cpu_rms_rel=0.00166 cpu_max_rel=0.00567 (floor=1e-2)
+57: ok   tree GLB w0=16 8r nvfp4                          | fnv=d7060a0df9479d3b | bit_diffs=0 | cpu_max=0.00189 cpu_rms_rel=0.00163 cpu_max_rel=0.00662 (floor=1e-2)
+57: ok   tree SWA ring-wrap w0=4120 16r nvfp4             | fnv=5d57fea75a41a32e | bit_diffs=0 | cpu_max=0.000247 cpu_rms_rel=0.00165 cpu_max_rel=0.00392 (floor=1e-2)
+57: ok   tree GLB unaligned w0=4900 16r (RG=8) nvfp4      | fnv=e8ddb53859ac0fdb | bit_diffs=0 | cpu_max=0.000162 cpu_rms_rel=0.00166 cpu_max_rel=0.00387 (floor=1e-2)
+57: ok   batch 3-seg 5+7+4 strided (RG=8) nvfp4           | fnv=1a44e29b38c117b3 | bit_diffs=0 | cpu_max=0.000954 cpu_rms_rel=0.00163 cpu_max_rel=0.00417 (floor=1e-2)
+57: ok   batch 2-seg 10+6 split (RG=8) nvfp4              | fnv=dbbb7eb1ac8504d8 | bit_diffs=0 | cpu_max=0.000183 cpu_rms_rel=0.00168 cpu_max_rel=0.00383 (floor=1e-2)
+57: ok   batch 2-seg 10+6 SWA split (RG=4) nvfp4          | fnv=fa420ae4abd362be | bit_diffs=0 | cpu_max=0.000469 cpu_rms_rel=0.00167 cpu_max_rel=0.00392 (floor=1e-2)
+57: ok   batch 8-seg 1r-each SWA (RG=1) nvfp4             | fnv=d1a5e449183e8c33 | bit_diffs=0 | cpu_max=0.00195 cpu_rms_rel=0.00172 cpu_max_rel=0.0055 (floor=1e-2)
+57: ok   tree GLB 64K aligned w0=65536 16r int8           | fnv=1fa54d1fb393848b | bit_diffs=0 | cpu=skipped
+57: ok   tree GLB 64K unaligned w0=65540 16r int8         | fnv=ddbb238fe5a40d7f | bit_diffs=0 | cpu=skipped
+57: ok   tree GLB 64K unaligned w0=65540 16r fp16         | fnv=15a3914e1c317846 | bit_diffs=0 | cpu=skipped
+57: ok   tree GLB 64K unaligned w0=65540 16r nvfp4        | fnv=437419588026255d | bit_diffs=0 | cpu=skipped
+57: all ok
+4/5 Test #57: museglimmer_attn_decode_parity ...   Passed    7.43 sec
+test 60
+    Start 60: museglimmer_kv_nvfp4_parity
+
+60: Test command: $LAB/build/museglimmer_kv_nvfp4_parity
+60: Working Directory: $LAB/build
+60: Test timeout computed to be: 300
+60: ok   NVFP4 values written as the format defines them (every byte)
+60:   keys: largest error 0.917 scales
+60: ok   NVFP4 keys written within a code step of their normed values
+60: ok   a cell not written is left as it was
+60: ok   NVFP4 values written as the format defines them (every byte)
+60:   keys: largest error 0.973 scales
+60: ok   NVFP4 keys written within a code step of their normed values
+60: ok   a cell not written is left as it was
+60: ok   NVFP4 values written as the format defines them (every byte)
+60:   keys: largest error 1.018 scales
+60: ok   NVFP4 keys written within a code step of their normed values
+60: ok   a cell not written is left as it was
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 5000
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 5000
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 5000
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 5000
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 5000
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 5000
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 5000
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 0
+60: ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 0
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 40
+60: ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 40
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 700
+60: ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 700
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 2047
+60: ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 2047
+60: ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 5000
+60: ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 5000
+60:   prompt pos0 0 rows 200: max abs error 0.000308, max rel 11.9 (ref -1.38e-06), relative rms 7.16e-05
+60: ok   prompt NVFP4 against the double reference
+60:   prompt pos0 2048 rows 300: max abs error 0.000152, max rel 20.8 (ref 1.04e-06), relative rms 7.88e-05
+60: ok   prompt NVFP4 against the double reference
+60:   prompt pos0 3000 rows 777: max abs error 0.000191, max rel 215 (ref -8.14e-08), relative rms 8.32e-05
+60: ok   prompt NVFP4 against the double reference
+60: ok   prompt bits, staging and fallback (int8, global strided)
+60: ok   prompt in two parts == whole bitwise (int8, global strided)
+60: ok   prompt bits, staging and fallback (int8, global, a whole chunk)
+60: ok   prompt in two parts == whole bitwise (int8, global, a whole chunk)
+60: ok   prompt bits, staging and fallback (int8, short ring wrap)
+60: ok   prompt bits, staging and fallback (int8, short ring partial tile)
+60: ok   prompt bits, staging and fallback (int8, expanded ring wrap)
+60: ok   prompt bits, staging and fallback (int8, expanded ring partial tile)
+60: ok   prompt bits, staging and fallback (int8, short global)
+60: ok   prompt in two parts == whole bitwise (int8, short global)
+60: ok   prompt bits, staging and fallback (int8, short packed host)
+60: ok   prompt in two parts == whole bitwise (int8, short packed host)
+60: ok   prompt bits, staging and fallback (int8, global, small planes)
+60:   prompt pos0 3968 rows 128: max abs error 0.00229, max rel 68.6 (ref -2.9e-06), relative rms 0.000648
+60: ok   int8, global, small planes against the double reference
+60: ok   prompt in two parts == whole bitwise (int8, global, small planes)
+60: ok   slabs == full planes bitwise (int8, global, small planes)
+60: ok   prompt bits, staging and fallback (int8, global, exact fit)
+60: ok   prompt in two parts == whole bitwise (int8, global, exact fit)
+60: ok   prompt bits, staging and fallback (int8, global, second slab)
+60: ok   prompt in two parts == whole bitwise (int8, global, second slab)
+60: ok   slabs == full planes bitwise (int8, global, second slab)
+60: ok   prompt bits, staging and fallback (int8, global, third slab)
+60: ok   prompt in two parts == whole bitwise (int8, global, third slab)
+60: ok   slabs == full planes bitwise (int8, global, third slab)
+60: ok   prompt bits, staging and fallback (nvfp4, global strided)
+60: ok   prompt in two parts == whole bitwise (nvfp4, global strided)
+60: ok   prompt bits, staging and fallback (nvfp4, global, a whole chunk)
+60: ok   prompt in two parts == whole bitwise (nvfp4, global, a whole chunk)
+60: ok   prompt bits, staging and fallback (nvfp4, short ring wrap)
+60: ok   prompt bits, staging and fallback (nvfp4, short ring partial tile)
+60: ok   prompt bits, staging and fallback (nvfp4, expanded ring wrap)
+60: ok   prompt bits, staging and fallback (nvfp4, expanded ring partial tile)
+60: ok   prompt bits, staging and fallback (nvfp4, short global)
+60: ok   prompt in two parts == whole bitwise (nvfp4, short global)
+60: ok   prompt bits, staging and fallback (nvfp4, other prefetched format)
+60: ok   prompt in two parts == whole bitwise (nvfp4, other prefetched format)
+60: ok   prompt bits, staging and fallback (nvfp4, short packed host)
+60: ok   prompt in two parts == whole bitwise (nvfp4, short packed host)
+60: ok   prompt bits, staging and fallback (nvfp4, global, small planes)
+60:   prompt pos0 3968 rows 128: max abs error 5.34e-06, max rel 38.1 (ref -3.52e-08), relative rms 0.000185
+60: ok   nvfp4, global, small planes against the double reference
+60: ok   prompt in two parts == whole bitwise (nvfp4, global, small planes)
+60: ok   slabs == full planes bitwise (nvfp4, global, small planes)
+60: ok   prompt bits, staging and fallback (nvfp4, global, exact fit)
+60: ok   prompt in two parts == whole bitwise (nvfp4, global, exact fit)
+60: ok   prompt bits, staging and fallback (nvfp4, global, second slab)
+60: ok   prompt in two parts == whole bitwise (nvfp4, global, second slab)
+60: ok   slabs == full planes bitwise (nvfp4, global, second slab)
+60: ok   prompt bits, staging and fallback (nvfp4, global, third slab)
+60: ok   prompt in two parts == whole bitwise (nvfp4, global, third slab)
+60: ok   slabs == full planes bitwise (nvfp4, global, third slab)
+60: ok   prompt bits, staging and fallback (fp8, global strided)
+60: ok   prompt in two parts == whole bitwise (fp8, global strided)
+60: ok   prompt bits, staging and fallback (fp8, global, a whole chunk)
+60: ok   prompt in two parts == whole bitwise (fp8, global, a whole chunk)
+60: ok   prompt bits, staging and fallback (fp8, short ring wrap)
+60: ok   prompt bits, staging and fallback (fp8, short ring partial tile)
+60: ok   prompt bits, staging and fallback (fp8, expanded ring wrap)
+60: ok   prompt bits, staging and fallback (fp8, expanded ring partial tile)
+60: ok   prompt bits, staging and fallback (fp8, short global)
+60: ok   prompt in two parts == whole bitwise (fp8, short global)
+60: ok   prompt bits, staging and fallback (fp8, other prefetched format)
+60: ok   prompt in two parts == whole bitwise (fp8, other prefetched format)
+60: ok   prompt bits, staging and fallback (fp8, short packed host)
+60: ok   prompt in two parts == whole bitwise (fp8, short packed host)
+60: ok   prompt bits, staging and fallback (fp8, global, small planes)
+60:   prompt pos0 3968 rows 128: max abs error 2.1e-05, max rel 22 (ref -1.53e-07), relative rms 0.000138
+60: ok   fp8, global, small planes against the double reference
+60: ok   prompt in two parts == whole bitwise (fp8, global, small planes)
+60: ok   slabs == full planes bitwise (fp8, global, small planes)
+60: ok   prompt bits, staging and fallback (fp8, global, exact fit)
+60: ok   prompt in two parts == whole bitwise (fp8, global, exact fit)
+60: ok   prompt bits, staging and fallback (fp8, global, second slab)
+60: ok   prompt in two parts == whole bitwise (fp8, global, second slab)
+60: ok   slabs == full planes bitwise (fp8, global, second slab)
+60: ok   prompt bits, staging and fallback (fp8, global, third slab)
+60: ok   prompt in two parts == whole bitwise (fp8, global, third slab)
+60: ok   slabs == full planes bitwise (fp8, global, third slab)
+60: ok   prompt bits, staging and fallback (int8, prefetched, below threshold)
+60:   prompt pos0 4036 rows 59: max abs error 0.00162, max rel 17.5 (ref -6.8e-06), relative rms 0.000609
+60: ok   int8, prefetched, below threshold against the double reference
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, below threshold)
+60: ok   prompt bits, staging and fallback (int8, prefetched, exact threshold)
+60:   prompt pos0 4037 rows 59: max abs error 0.00158, max rel 50.4 (ref 7.03e-06), relative rms 0.000671
+60: ok   int8, prefetched, exact threshold against the double reference
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, exact threshold)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+60: ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+60: ok   prompt bits, staging and fallback (int8, partial cache)
+60: ok   prompt in two parts == whole bitwise (int8, partial cache)
+60: ok   prompt bits, staging and fallback (int8, ring)
+60: ok   prompt bits, staging and fallback (int8, packed device cache)
+60: ok   prompt in two parts == whole bitwise (int8, packed device cache)
+60: ok   prompt bits, staging and fallback (int8, strided host, 32-cell slabs)
+60:   prompt pos0 97 rows 64: max abs error 0.00229, max rel 36.1 (ref -2.68e-05), relative rms 0.000485
+60: ok   int8, strided host, 32-cell slabs against the double reference
+60: ok   prompt in two parts == whole bitwise (int8, strided host, 32-cell slabs)
+60: ok   prompt bits, staging and fallback (int8, strided host, partial block)
+60:   prompt pos0 944 rows 127: max abs error 0.00231, max rel 18.1 (ref 1.37e-05), relative rms 0.000601
+60: ok   int8, strided host, partial block against the double reference
+60: ok   prompt in two parts == whole bitwise (int8, strided host, partial block)
+60: ok   prompt bits, staging and fallback (int8, global, partial last stage)
+60: ok   prompt in two parts == whole bitwise (int8, global, partial last stage)
+60: ok   slabs == full planes bitwise (int8, global, partial last stage)
+60: museglimmer nvfp4 kv parity: ok
+5/5 Test #60: museglimmer_kv_nvfp4_parity ......   Passed   18.85 sec
+
+The following tests passed:
+	museglimmer_split_test
+	museglimmer_attn_parity
+	museglimmer_attn_decode_parity
+	museglimmer_kv_nvfp4_parity
+
+80% tests passed, 1 tests failed out of 5
+
+Label Time Summary:
+cpu    =   0.30 sec*proc (1 test)
+gpu    =  42.94 sec*proc (4 tests)
+
+Total Test time (real) =  43.24 sec
+
+The following tests FAILED:
+	 54 - museglimmer_kv_state (Failed)                     gpu
+Errors while running CTest
+Output from these tests are in: $LAB/build/Testing/Temporary/LastTest.log
+Use "--rerun-failed --output-on-failure" to re-run the failed cases verbosely.

@@ -1,0 +1,7 @@
+ninja: Entering directory `$LAB/build'
+[1/6] Building CXX object CMakeFiles/museglimmer_attn_decode_parity.dir/tests/models/museglimmer/attn_decode_parity.cpp.o
+[2/6] Linking CXX executable museglimmer_attn_decode_parity
+[3/6] Building CXX object CMakeFiles/museglimmer_kv_state_test.dir/tests/models/museglimmer/kv_state_test.cpp.o
+[4/6] Linking CXX executable museglimmer_kv_state_test
+[5/6] Building CXX object CMakeFiles/museglimmer_split_test.dir/src/models/museglimmer/split_test.cpp.o
+[6/6] Linking CXX executable museglimmer_split_test

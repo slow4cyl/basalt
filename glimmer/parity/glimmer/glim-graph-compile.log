@@ -1,0 +1,4 @@
+/usr/bin/c++ -O3 -DNDEBUG -std=c++20 -Wall -Werror -DBASALT_CUDA_CC=120 -I$LAB/glimmer/include -isystem /opt/cuda/include $LAB/verify/glimmer-graph.cpp $LAB/build/CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/attn_prompt.cu.o -o $LAB/bin/glimmer/glim-graph -L/opt/cuda/lib libmuseglimmer_kernels.a libmuseglimmer_stq_mxfp8.a -lcudadevrt -lcudart_static -lrt -lpthread -ldl -lcrypto -DPROFILE_PREFETCH 
+c979086cafae7791d32dd9738df07a85ced2a799051add56807b4a553894553e  $LAB/bin/glimmer/glim-graph
+bba60114bf75ec5982866ab083a37180951e94b3db44a3a4c1180af3e7720fd1  $LAB/build/CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/attn_prompt.cu.o
+e253a1e30cc246ad49f9564ca89a79dcdfaa05749387ac65069a3f151b1eb673  $LAB/verify/glimmer-graph.cpp

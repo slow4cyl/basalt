@@ -1,0 +1,7 @@
+INFO logit_bias=202048 context=20480 spec=0 mtp_max=0 lookup=0 batch_slots=1 slot_cache=1 slot0_solo=1 solo_any_slot=1 continuous=1 engine=0.11.0
+INFO prefix_min=0
+INFO eos_ids=200008,200001
+INFO text_prompt=1
+INFO commit=8a895ced56 cpu_l3=0-7,16-23;8-15,24-31
+INFO quant=NVFP4 gpus=0000:01:00.0 kv=fp8 gpu_weight_bytes=15668011008 host_weight_bytes=0 host_embedding_bytes=0 spill_experts=0 spill_total=0 spill_bytes=0 media_cache=1
+READY 20480 stop

@@ -1,0 +1,9 @@
+basalt-bench: starting $LAB/bin/glimmer/basalt (log: $LAB/logs/glimmer-engine/8-glimmer/engine/engine.log)
+basalt-bench: loading 16.3 GiB
+basalt-bench: loading weights 16.3 / 16.3 GiB done (1 s)
+basalt-bench: engine ready in 1 s
+  run 1 conv    396.9 tok/s, 1200 tokens
+  run 1 struct  2238.3 tok/s, 8192 tokens
+  run 1 prose   283.0 tok/s, 966 tokens
+  run 1 pp16384 16546 tokens, 15435 t/s engine, 15158 t/s wall
+  run 1 pp65536 65698 tokens, 11164 t/s engine, 11091 t/s wall

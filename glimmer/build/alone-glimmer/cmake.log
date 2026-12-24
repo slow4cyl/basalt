@@ -1,0 +1,7 @@
+-- basalt: nvcc /opt/cuda/bin/nvcc (CUDA 13.5, 13.0 or newer needed)
+-- basalt: x86-64, AVX2 / AVX-512 CPU kernels; CUDA arch 120-real
+-- basalt: CUDA arch 120-real
+-- basalt: models museglimmer
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: $LAB/alone

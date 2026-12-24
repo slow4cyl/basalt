@@ -1,0 +1,5 @@
+NVIDIA GeForce RTX 5090, 620.85.02, 600.00 W, 56.26, 34 MiB, 32135 MiB, 25 %
+               total        used        free      shared  buff/cache   available
+Mem:           47795       22013       14163       18463       30666       25781
+tmpfs            24G   20G  4.1G  83% /tmp
+/dev/nvme0n1p5  752G  411G  303G  58% /

@@ -1,0 +1,224 @@
+ok   NVFP4 values written as the format defines them (every byte)
+  keys: largest error 0.917 scales
+ok   NVFP4 keys written within a code step of their normed values
+ok   a cell not written is left as it was
+ok   NVFP4 values written as the format defines them (every byte)
+  keys: largest error 0.973 scales
+ok   NVFP4 keys written within a code step of their normed values
+ok   a cell not written is left as it was
+ok   NVFP4 values written as the format defines them (every byte)
+  keys: largest error 1.018 scales
+ok   NVFP4 keys written within a code step of their normed values
+ok   a cell not written is left as it was
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 0
+ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 40
+ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 700
+ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 2047
+ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 2048 pos 5000
+ok   decode NVFP4 rows alone == together: rows 1 window 2048 pos 5000
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 0
+ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 40
+ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 700
+ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 2047
+ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 1 window 0 pos 5000
+ok   decode NVFP4 rows alone == together: rows 1 window 0 pos 5000
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 0
+ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 40
+ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 700
+ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 2047
+ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 2048 pos 5000
+ok   decode NVFP4 rows alone == together: rows 3 window 2048 pos 5000
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 0
+ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 40
+ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 700
+ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 2047
+ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 3 window 0 pos 5000
+ok   decode NVFP4 rows alone == together: rows 3 window 0 pos 5000
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 0
+ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 40
+ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 700
+ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 2047
+ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 2048 pos 5000
+ok   decode NVFP4 rows alone == together: rows 4 window 2048 pos 5000
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 0
+ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 40
+ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 700
+ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 2047
+ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 4 window 0 pos 5000
+ok   decode NVFP4 rows alone == together: rows 4 window 0 pos 5000
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 0
+ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 40
+ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 700
+ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 2047
+ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 2048 pos 5000
+ok   decode NVFP4 rows alone == together: rows 16 window 2048 pos 5000
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 0
+ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 0
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 40
+ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 40
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 700
+ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 700
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 2047
+ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 2047
+ok   decode NVFP4 == fp16 of the decoded values: rows 16 window 0 pos 5000
+ok   decode NVFP4 rows alone == together: rows 16 window 0 pos 5000
+  prompt pos0 0 rows 200: max abs error 0.000308, max rel 11.9 (ref -1.38e-06), relative rms 7.16e-05
+ok   prompt NVFP4 against the double reference
+  prompt pos0 2048 rows 300: max abs error 0.000152, max rel 20.8 (ref 1.04e-06), relative rms 7.88e-05
+ok   prompt NVFP4 against the double reference
+  prompt pos0 3000 rows 777: max abs error 0.000191, max rel 215 (ref -8.14e-08), relative rms 8.32e-05
+ok   prompt NVFP4 against the double reference
+ok   prompt bits, staging and fallback (int8, global strided)
+ok   prompt in two parts == whole bitwise (int8, global strided)
+ok   prompt bits, staging and fallback (int8, global, a whole chunk)
+ok   prompt in two parts == whole bitwise (int8, global, a whole chunk)
+ok   prompt bits, staging and fallback (int8, short ring wrap)
+ok   prompt bits, staging and fallback (int8, short ring partial tile)
+ok   prompt bits, staging and fallback (int8, expanded ring wrap)
+ok   prompt bits, staging and fallback (int8, expanded ring partial tile)
+ok   prompt bits, staging and fallback (int8, short global)
+ok   prompt in two parts == whole bitwise (int8, short global)
+ok   prompt bits, staging and fallback (int8, short packed host)
+ok   prompt in two parts == whole bitwise (int8, short packed host)
+ok   prompt bits, staging and fallback (int8, global, small planes)
+  prompt pos0 3968 rows 128: max abs error 0.00229, max rel 68.6 (ref -2.9e-06), relative rms 0.000648
+ok   int8, global, small planes against the double reference
+ok   prompt in two parts == whole bitwise (int8, global, small planes)
+ok   slabs == full planes bitwise (int8, global, small planes)
+ok   prompt bits, staging and fallback (int8, global, exact fit)
+ok   prompt in two parts == whole bitwise (int8, global, exact fit)
+ok   prompt bits, staging and fallback (int8, global, second slab)
+ok   prompt in two parts == whole bitwise (int8, global, second slab)
+ok   slabs == full planes bitwise (int8, global, second slab)
+ok   prompt bits, staging and fallback (int8, global, third slab)
+ok   prompt in two parts == whole bitwise (int8, global, third slab)
+ok   slabs == full planes bitwise (int8, global, third slab)
+ok   prompt bits, staging and fallback (nvfp4, global strided)
+ok   prompt in two parts == whole bitwise (nvfp4, global strided)
+ok   prompt bits, staging and fallback (nvfp4, global, a whole chunk)
+ok   prompt in two parts == whole bitwise (nvfp4, global, a whole chunk)
+ok   prompt bits, staging and fallback (nvfp4, short ring wrap)
+ok   prompt bits, staging and fallback (nvfp4, short ring partial tile)
+ok   prompt bits, staging and fallback (nvfp4, expanded ring wrap)
+ok   prompt bits, staging and fallback (nvfp4, expanded ring partial tile)
+ok   prompt bits, staging and fallback (nvfp4, short global)
+ok   prompt in two parts == whole bitwise (nvfp4, short global)
+ok   prompt bits, staging and fallback (nvfp4, other prefetched format)
+ok   prompt in two parts == whole bitwise (nvfp4, other prefetched format)
+ok   prompt bits, staging and fallback (nvfp4, short packed host)
+ok   prompt in two parts == whole bitwise (nvfp4, short packed host)
+ok   prompt bits, staging and fallback (nvfp4, global, small planes)
+  prompt pos0 3968 rows 128: max abs error 5.34e-06, max rel 38.1 (ref -3.52e-08), relative rms 0.000185
+ok   nvfp4, global, small planes against the double reference
+ok   prompt in two parts == whole bitwise (nvfp4, global, small planes)
+ok   slabs == full planes bitwise (nvfp4, global, small planes)
+ok   prompt bits, staging and fallback (nvfp4, global, exact fit)
+ok   prompt in two parts == whole bitwise (nvfp4, global, exact fit)
+ok   prompt bits, staging and fallback (nvfp4, global, second slab)
+ok   prompt in two parts == whole bitwise (nvfp4, global, second slab)
+ok   slabs == full planes bitwise (nvfp4, global, second slab)
+ok   prompt bits, staging and fallback (nvfp4, global, third slab)
+ok   prompt in two parts == whole bitwise (nvfp4, global, third slab)
+ok   slabs == full planes bitwise (nvfp4, global, third slab)
+ok   prompt bits, staging and fallback (fp8, global strided)
+ok   prompt in two parts == whole bitwise (fp8, global strided)
+ok   prompt bits, staging and fallback (fp8, global, a whole chunk)
+ok   prompt in two parts == whole bitwise (fp8, global, a whole chunk)
+ok   prompt bits, staging and fallback (fp8, short ring wrap)
+ok   prompt bits, staging and fallback (fp8, short ring partial tile)
+ok   prompt bits, staging and fallback (fp8, expanded ring wrap)
+ok   prompt bits, staging and fallback (fp8, expanded ring partial tile)
+ok   prompt bits, staging and fallback (fp8, short global)
+ok   prompt in two parts == whole bitwise (fp8, short global)
+ok   prompt bits, staging and fallback (fp8, other prefetched format)
+ok   prompt in two parts == whole bitwise (fp8, other prefetched format)
+ok   prompt bits, staging and fallback (fp8, short packed host)
+ok   prompt in two parts == whole bitwise (fp8, short packed host)
+ok   prompt bits, staging and fallback (fp8, global, small planes)
+  prompt pos0 3968 rows 128: max abs error 2.1e-05, max rel 22 (ref -1.53e-07), relative rms 0.000138
+ok   fp8, global, small planes against the double reference
+ok   prompt in two parts == whole bitwise (fp8, global, small planes)
+ok   slabs == full planes bitwise (fp8, global, small planes)
+ok   prompt bits, staging and fallback (fp8, global, exact fit)
+ok   prompt in two parts == whole bitwise (fp8, global, exact fit)
+ok   prompt bits, staging and fallback (fp8, global, second slab)
+ok   prompt in two parts == whole bitwise (fp8, global, second slab)
+ok   slabs == full planes bitwise (fp8, global, second slab)
+ok   prompt bits, staging and fallback (fp8, global, third slab)
+ok   prompt in two parts == whole bitwise (fp8, global, third slab)
+ok   slabs == full planes bitwise (fp8, global, third slab)
+ok   prompt bits, staging and fallback (int8, prefetched, below threshold)
+  prompt pos0 4036 rows 59: max abs error 0.00162, max rel 17.5 (ref -6.8e-06), relative rms 0.000609
+ok   int8, prefetched, below threshold against the double reference
+ok   prompt in two parts == whole bitwise (int8, prefetched, below threshold)
+ok   prompt bits, staging and fallback (int8, prefetched, exact threshold)
+  prompt pos0 4037 rows 59: max abs error 0.00158, max rel 50.4 (ref 7.03e-06), relative rms 0.000671
+ok   int8, prefetched, exact threshold against the double reference
+ok   prompt in two parts == whole bitwise (int8, prefetched, exact threshold)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, prefetched, partial tile)
+ok   prompt in two parts == whole bitwise (int8, prefetched, partial tile)
+ok   prompt bits, staging and fallback (int8, partial cache)
+ok   prompt in two parts == whole bitwise (int8, partial cache)
+ok   prompt bits, staging and fallback (int8, ring)
+ok   prompt bits, staging and fallback (int8, packed device cache)
+ok   prompt in two parts == whole bitwise (int8, packed device cache)
+ok   prompt bits, staging and fallback (int8, strided host, 32-cell slabs)
+  prompt pos0 97 rows 64: max abs error 0.00229, max rel 36.1 (ref -2.68e-05), relative rms 0.000485
+ok   int8, strided host, 32-cell slabs against the double reference
+ok   prompt in two parts == whole bitwise (int8, strided host, 32-cell slabs)
+ok   prompt bits, staging and fallback (int8, strided host, partial block)
+  prompt pos0 944 rows 127: max abs error 0.00231, max rel 18.1 (ref 1.37e-05), relative rms 0.000601
+ok   int8, strided host, partial block against the double reference
+ok   prompt in two parts == whole bitwise (int8, strided host, partial block)
+ok   prompt bits, staging and fallback (int8, global, partial last stage)
+ok   prompt in two parts == whole bitwise (int8, global, partial last stage)
+ok   slabs == full planes bitwise (int8, global, partial last stage)
+museglimmer nvfp4 kv parity: ok

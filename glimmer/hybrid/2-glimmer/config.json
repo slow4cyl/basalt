@@ -1,0 +1,21 @@
+{
+  "tag": "glimmer",
+  "prefix": 16541,
+  "tails": [
+    59,
+    65,
+    47,
+    128,
+    129,
+    170,
+    171,
+    172
+  ],
+  "placement": "auto",
+  "ctx": 524288,
+  "spec": 16,
+  "kv": "int8",
+  "last": 64,
+  "slots": 4,
+  "reserve": 6144
+}

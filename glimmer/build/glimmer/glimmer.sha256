@@ -1,0 +1,3 @@
+2593429837c9f90bf764e35df441e2d78d81665d9d3c37a78668a6d929e57528  $LAB/bin/glimmer/glimmer-bench
+bba60114bf75ec5982866ab083a37180951e94b3db44a3a4c1180af3e7720fd1  $LAB/build/CMakeFiles/museglimmer_kernels.dir/src/models/museglimmer/kernels/attn_prompt.cu.o
+a5e66378c73e11e1746753eb8c3374145f1833e80093f39e6aa9ce3bd3127b17  $LAB/verify/glimmer.cpp

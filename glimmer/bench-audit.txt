@@ -1,0 +1,156 @@
+engine ABBABAAB
+ common placement {'gpu_weight_bytes': '17537523712', 'host_weight_bytes': '0', 'host_embedding_bytes': '0', 'spill_total': '0', 'spec': '16', 'quant': 'NVFP4', 'kv': 'int8'}
+ jobs [('tg conv', 1, None), ('tg struct', 1, None), ('tg prose', 1, None), ('pp16384', 1, 16546), ('pp65536', 1, 65698)]
+ tokens [10358, 10358, 10358, 10358, 10358, 10358, 10358, 10358] windows [843, 843, 843, 843, 843, 843, 843, 843]
+ distinct fixture / width / accepted / lookup paths 1
+ SHA256 e9130286843861e54f05a7d8d1060794f153b02cfd86937d1f6d2d6da06bce26
+ ms/window, in launch order 11.944128, 11.953144, 11.974021, 11.964887, 11.974733, 11.960617, 11.961329, 11.977699
+  mean A=11.957740 B=11.969899 B/A +0.1017% A span 0.1736% without slowest A +0.1216%
+  adjacent pair deltas (%) +0.0755 +0.0763 +0.1180 +0.1369
+  four-run deltas (%) +0.0759 +0.1274
+ passes/s, in launch order 83.723148, 83.660001, 83.514132, 83.577887, 83.509168, 83.607728, 83.602753, 83.488492
+  mean A=83.627879 B=83.542948 B/A -0.1016% A span 0.1737% without slowest A -0.0636%
+  adjacent pair deltas (%) -0.0754 -0.0763 -0.1179 -0.1367
+  four-run deltas (%) -0.0759 -0.1273
+ ms/token, in launch order 0.972089, 0.972823, 0.974522, 0.973779, 0.974580, 0.973431, 0.973489, 0.974821
+  mean A=0.973197 B=0.974187 B/A +0.1017% A span 0.1736% without slowest A +0.1216%
+  adjacent pair deltas (%) +0.0755 +0.0763 +0.1180 +0.1369
+  four-run deltas (%) +0.0759 +0.1274
+ pp16384 n=16546 rep=1 ms, in launch order 1069.000000, 1069.000000, 1073.000000, 1075.000000, 1072.000000, 1078.000000, 1078.000000, 1072.000000
+  mean A=1075.000000 B=1071.500000 B/A -0.3256% A span 0.8372% without slowest A -0.2328%
+  adjacent pair deltas (%) +0.0000 -0.1860 -0.5566 -0.5566
+  four-run deltas (%) -0.0933 -0.5566
+ pp65536 n=65698 rep=1 ms, in launch order 5883.000000, 5876.000000, 5880.000000, 5897.000000, 5885.000000, 5899.000000, 5899.000000, 5885.000000
+  mean A=5894.500000 B=5881.500000 B/A -0.2205% A span 0.2714% without slowest A -0.1951%
+  adjacent pair deltas (%) -0.1190 -0.2883 -0.2373 -0.2373
+  four-run deltas (%) -0.2037 -0.2373
+control ABBA
+ common placement {'gpu_weight_bytes': '15668011008', 'host_weight_bytes': '0', 'host_embedding_bytes': '0', 'spill_total': '0', 'spec': '0', 'quant': 'NVFP4', 'kv': 'int8'}
+ jobs [('tg conv', 1, None), ('tg prose', 1, None), ('pp16384', 1, 16546), ('pp65536', 1, 65698)]
+ tokens [2166, 2166, 2166, 2166] windows [2166, 2166, 2166, 2166]
+ distinct fixture / width / accepted / lookup paths 1
+ SHA256 ff40048d6ecb69383455c678bc733f277ab54a29f9482c2d1878590f8a572f7a
+ ms/window, in launch order 8.197184, 8.188273, 8.188366, 8.188319
+  mean A=8.192752 B=8.188319 B/A -0.0541% A span 0.1082% without slowest A +0.0000%
+  adjacent pair deltas (%) -0.1087 +0.0006
+  four-run deltas (%) -0.0541
+ passes/s, in launch order 121.993117, 122.125870, 122.124493, 122.125181
+  mean A=122.059149 B=122.125181 B/A +0.0541% A span 0.1082% without slowest A +0.1083%
+  adjacent pair deltas (%) +0.1088 -0.0006
+  four-run deltas (%) +0.0541
+ ms/token, in launch order 8.197184, 8.188273, 8.188366, 8.188319
+  mean A=8.192752 B=8.188319 B/A -0.0541% A span 0.1082% without slowest A +0.0000%
+  adjacent pair deltas (%) -0.1087 +0.0006
+  four-run deltas (%) -0.0541
+ pp16384 n=16546 rep=1 ms, in launch order 1019.000000, 1021.000000, 1019.000000, 1021.000000
+  mean A=1020.000000 B=1020.000000 B/A +0.0000% A span 0.1961% without slowest A +0.0981%
+  adjacent pair deltas (%) +0.1963 -0.1959
+  four-run deltas (%) +0.0000
+ pp65536 n=65698 rep=1 ms, in launch order 5693.000000, 5689.000000, 5690.000000, 5691.000000
+  mean A=5692.000000 B=5689.500000 B/A -0.0439% A span 0.0351% without slowest A -0.0264%
+  adjacent pair deltas (%) -0.0703 -0.0176
+  four-run deltas (%) -0.0439
+confirm ABBABAAB
+ common placement {'gpu_weight_bytes': '17537523712', 'host_weight_bytes': '0', 'host_embedding_bytes': '0', 'spill_total': '0', 'spec': '16', 'quant': 'NVFP4', 'kv': 'int8'}
+ jobs [('tg conv', 1, None), ('tg struct', 1, None), ('tg prose', 1, None), ('pp16384', 1, 16546), ('pp65536', 1, 65698)]
+ tokens [10358, 10358, 10358, 10358, 10358, 10358, 10358, 10358] windows [843, 843, 843, 843, 843, 843, 843, 843]
+ distinct fixture / width / accepted / lookup paths 1
+ SHA256 e9130286843861e54f05a7d8d1060794f153b02cfd86937d1f6d2d6da06bce26
+ ms/window, in launch order 11.928944, 11.952906, 11.950652, 11.950415, 11.971174, 11.953025, 11.954686, 11.955991
+  mean A=11.946767 B=11.957681 B/A +0.0914% A span 0.2155% without slowest A +0.1135%
+  adjacent pair deltas (%) +0.2009 +0.0020 +0.1518 +0.0109
+  four-run deltas (%) +0.1013 +0.0814
+ passes/s, in launch order 83.829715, 83.661662, 83.677440, 83.679101, 83.533993, 83.660831, 83.649209, 83.640080
+  mean A=83.704714 B=83.628294 B/A -0.0913% A span 0.2156% without slowest A -0.0415%
+  adjacent pair deltas (%) -0.2005 -0.0020 -0.1516 -0.0109
+  four-run deltas (%) -0.1013 -0.0813
+ ms/token, in launch order 0.970853, 0.972804, 0.972620, 0.972601, 0.974290, 0.972813, 0.972948, 0.973055
+  mean A=0.972304 B=0.973192 B/A +0.0914% A span 0.2155% without slowest A +0.1135%
+  adjacent pair deltas (%) +0.2009 +0.0020 +0.1518 +0.0109
+  four-run deltas (%) +0.1013 +0.0814
+ pp16384 n=16546 rep=1 ms, in launch order 1062.000000, 1067.000000, 1071.000000, 1073.000000, 1070.000000, 1075.000000, 1076.000000, 1071.000000
+  mean A=1071.500000 B=1069.750000 B/A -0.1633% A span 1.3066% without slowest A -0.0234%
+  adjacent pair deltas (%) +0.4708 -0.1864 -0.4651 -0.4647
+  four-run deltas (%) +0.1405 -0.4649
+ pp65536 n=65698 rep=1 ms, in launch order 5862.000000, 5861.000000, 5868.000000, 5886.000000, 5873.000000, 5892.000000, 5894.000000, 5880.000000
+  mean A=5883.500000 B=5870.500000 B/A -0.2210% A span 0.5439% without slowest A -0.1616%
+  adjacent pair deltas (%) -0.0171 -0.3058 -0.3225 -0.2375
+  four-run deltas (%) -0.1617 -0.2800
+device ABBABAAB
+ common placement {'gpu_weight_bytes': '17537523712', 'host_weight_bytes': '0', 'host_embedding_bytes': '0', 'spill_total': '0', 'spec': '16', 'quant': 'NVFP4', 'kv': 'int8'}
+ jobs [('tg conv', 1, None), ('tg struct', 1, None), ('tg prose', 1, None), ('pp16384', 1, 16546), ('pp65536', 1, 65698)]
+ tokens [10358, 10358, 10358, 10358, 10358, 10358, 10358, 10358] windows [850, 850, 850, 850, 850, 850, 850, 850]
+ distinct fixture / width / accepted / lookup paths 1
+ SHA256 ce461992b6de1ea3087e723b172d47434db7af92951b87c643fe91ea64d76148
+ ms/window, in launch order 11.646118, 11.672118, 11.675882, 11.661882, 11.670471, 11.660000, 11.659647, 11.659529
+  mean A=11.656912 B=11.669500 B/A +0.1080% A span 0.1352% without slowest A +0.1222%
+  adjacent pair deltas (%) +0.2233 +0.1200 +0.0898 -0.0010
+  four-run deltas (%) +0.1716 +0.0444
+ passes/s, in launch order 85.865524, 85.674256, 85.646632, 85.749450, 85.686348, 85.763293, 85.765889, 85.766755
+  mean A=85.786039 B=85.693498 B/A -0.1079% A span 0.1353% without slowest A -0.0770%
+  adjacent pair deltas (%) -0.2228 -0.1199 -0.0897 +0.0010
+  four-run deltas (%) -0.1714 -0.0444
+ ms/token, in launch order 0.955706, 0.957839, 0.958148, 0.956999, 0.957704, 0.956845, 0.956816, 0.956806
+  mean A=0.956592 B=0.957625 B/A +0.1080% A span 0.1352% without slowest A +0.1222%
+  adjacent pair deltas (%) +0.2233 +0.1200 +0.0898 -0.0010
+  four-run deltas (%) +0.1716 +0.0444
+ pp16384 n=16546 rep=1 ms, in launch order 1068.000000, 1074.000000, 1075.000000, 1076.000000, 1075.000000, 1075.000000, 1076.000000, 1077.000000
+  mean A=1073.750000 B=1075.250000 B/A +0.1397% A span 0.7451% without slowest A +0.2097%
+  adjacent pair deltas (%) +0.5618 -0.0929 +0.0000 +0.0929
+  four-run deltas (%) +0.2332 +0.0465
+ pp65536 n=65698 rep=1 ms, in launch order 5859.000000, 5871.000000, 5882.000000, 5879.000000, 5880.000000, 5883.000000, 5882.000000, 5879.000000
+  mean A=5875.750000 B=5878.000000 B/A +0.0383% A span 0.4085% without slowest A +0.0795%
+  adjacent pair deltas (%) +0.2048 +0.0510 -0.0510 -0.0510
+  four-run deltas (%) +0.1278 -0.0510
+focused ABBABAAB
+ common placement {'gpu_weight_bytes': '17537523712', 'host_weight_bytes': '0', 'host_embedding_bytes': '0', 'spill_total': '0', 'spec': '16', 'quant': 'NVFP4', 'kv': 'int8'}
+ jobs [('tg conv', 1, None), ('tg struct', 1, None), ('tg prose', 1, None), ('pp16384', 1, 16546), ('pp65536', 1, 65698)]
+ tokens [10358, 10358, 10358, 10358, 10358, 10358, 10358, 10358] windows [843, 843, 843, 843, 843, 843, 843, 843]
+ distinct fixture / width / accepted / lookup paths 1
+ SHA256 e9130286843861e54f05a7d8d1060794f153b02cfd86937d1f6d2d6da06bce26
+ ms/window, in launch order 11.927284, 11.937011, 11.945789, 11.950059, 11.967497, 11.968090, 11.954923, 11.953974
+  mean A=11.950089 B=11.951068 B/A +0.0082% A span 0.3415% without slowest A +0.0584%
+  adjacent pair deltas (%) +0.0816 -0.0357 -0.0050 -0.0079
+  four-run deltas (%) +0.0229 -0.0064
+ passes/s, in launch order 83.841388, 83.773067, 83.711508, 83.681593, 83.559661, 83.555520, 83.647549, 83.654190
+  mean A=83.681513 B=83.674607 B/A -0.0083% A span 0.3416% without slowest A +0.0555%
+  adjacent pair deltas (%) -0.0815 +0.0357 +0.0050 +0.0079
+  four-run deltas (%) -0.0229 +0.0064
+ ms/token, in launch order 0.970718, 0.971510, 0.972224, 0.972572, 0.973991, 0.974039, 0.972968, 0.972891
+  mean A=0.972574 B=0.972654 B/A +0.0082% A span 0.3415% without slowest A +0.0584%
+  adjacent pair deltas (%) +0.0816 -0.0357 -0.0050 -0.0079
+  four-run deltas (%) +0.0229 -0.0064
+ pp16384 n=16546 rep=1 ms, in launch order 1057.000000, 1061.000000, 1068.000000, 1073.000000, 1070.000000, 1076.000000, 1075.000000, 1070.000000
+  mean A=1070.250000 B=1067.250000 B/A -0.2803% A span 1.7753% without slowest A -0.1014%
+  adjacent pair deltas (%) +0.3784 -0.4660 -0.5576 -0.4651
+  four-run deltas (%) -0.0469 -0.5114
+ pp65536 n=65698 rep=1 ms, in launch order 5834.000000, 5850.000000, 5863.000000, 5884.000000, 5869.000000, 5891.000000, 5889.000000, 5875.000000
+  mean A=5874.500000 B=5864.250000 B/A -0.1745% A span 0.9703% without slowest A -0.0809%
+  adjacent pair deltas (%) +0.2743 -0.3569 -0.3735 -0.2377
+  four-run deltas (%) -0.0427 -0.3056
+isolate ABBABAAB
+ common placement {'gpu_weight_bytes': '17537523712', 'host_weight_bytes': '0', 'host_embedding_bytes': '0', 'spill_total': '0', 'spec': '16', 'quant': 'NVFP4', 'kv': 'int8'}
+ jobs [('tg conv', 1, None), ('tg struct', 1, None), ('tg prose', 1, None), ('pp16384', 1, 16546), ('pp65536', 1, 65698)]
+ tokens [10358, 10358, 10358, 10358, 10358, 10358, 10358, 10358] windows [850, 850, 850, 850, 850, 850, 850, 850]
+ distinct fixture / width / accepted / lookup paths 1
+ SHA256 ce461992b6de1ea3087e723b172d47434db7af92951b87c643fe91ea64d76148
+ ms/window, in launch order 11.657412, 11.663059, 11.674824, 11.657059, 11.656706, 11.672941, 11.668235, 11.658471
+  mean A=11.663912 B=11.663265 B/A -0.0055% A span 0.1362% without slowest A +0.0203%
+  adjacent pair deltas (%) +0.0484 +0.1524 -0.1391 -0.0837
+  four-run deltas (%) +0.1004 -0.1114
+ passes/s, in launch order 85.782335, 85.740801, 85.654400, 85.784932, 85.787530, 85.668212, 85.702763, 85.774544
+  mean A=85.734560 B=85.739318 B/A +0.0055% A span 0.1361% without slowest A +0.0251%
+  adjacent pair deltas (%) -0.0484 -0.1522 +0.1393 +0.0838
+  four-run deltas (%) -0.1003 +0.1115
+ ms/token, in launch order 0.956633, 0.957096, 0.958061, 0.956604, 0.956575, 0.957907, 0.957521, 0.956719
+  mean A=0.957166 B=0.957113 B/A -0.0055% A span 0.1362% without slowest A +0.0203%
+  adjacent pair deltas (%) +0.0484 +0.1524 -0.1391 -0.0837
+  four-run deltas (%) +0.1004 -0.1114
+ pp16384 n=16546 rep=1 ms, in launch order 1075.000000, 1076.000000, 1073.000000, 1076.000000, 1076.000000, 1076.000000, 1077.000000, 1074.000000
+  mean A=1076.000000 B=1074.750000 B/A -0.1162% A span 0.1859% without slowest A -0.0852%
+  adjacent pair deltas (%) +0.0930 -0.2788 +0.0000 -0.2786
+  four-run deltas (%) -0.0930 -0.1393
+ pp65536 n=65698 rep=1 ms, in launch order 5879.000000, 5875.000000, 5879.000000, 5877.000000, 5879.000000, 5875.000000, 5881.000000, 5883.000000
+  mean A=5878.000000 B=5879.000000 B/A +0.0170% A span 0.1021% without slowest A +0.0340%
+  adjacent pair deltas (%) -0.0680 +0.0340 +0.0681 +0.0340
+  four-run deltas (%) -0.0170 +0.0510

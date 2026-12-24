@@ -1,0 +1,569 @@
+basalt::models::inkling2::router_select_plan_kernel: load at /*0070*/ before ACQBULK reads p+40 (allowed: nothing)
+    _ZN6basalt6models8inkling225router_select_plan_kernelEPKfS3_ifPiPfPKyPyS4_S4_S4_S4_PjS8_S4_
+basalt::models::inkling2::router_select_plan_kernel: load at /*0080*/ before ACQBULK reads p+8 (allowed: nothing)
+    _ZN6basalt6models8inkling225router_select_plan_kernelEPKfS3_ifPiPfPKyPyS4_S4_S4_S4_PjS8_S4_
+basalt::models::inkling2::router_select_plan_multi_kernel: load at /*0070*/ before ACQBULK reads p+48 (allowed: nothing)
+    _ZN6basalt6models8inkling231router_select_plan_multi_kernelEPKfS3_iifPiPfPKyPyS4_S4_S4_S4_PjS8_S4_
+basalt::models::inkling2::router_select_plan_multi_kernel: load at /*0090*/ before ACQBULK reads p+8 (allowed: nothing)
+    _ZN6basalt6models8inkling231router_select_plan_multi_kernelEPKfS3_iifPiPfPKyPyS4_S4_S4_S4_PjS8_S4_
+basalt::models::inkling2::attn_fused_kernel: load at /*0880*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0890*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08a0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08b0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08c0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08d0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08e0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08f0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0900*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0910*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0920*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0930*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0940*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0950*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0960*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0970*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*07f0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0800*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0810*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0820*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0830*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0840*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0850*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0860*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0870*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0880*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi2ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08d0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08e0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08f0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0900*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0910*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0920*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0930*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0940*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0950*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0960*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0970*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0980*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0990*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09a0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09b0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09c0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*07e0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*07f0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0800*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0810*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0820*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0830*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0840*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0850*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0860*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0870*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb0ELi3ELb1EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0ae0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0af0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b00*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b10*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b20*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b30*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b40*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b50*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b60*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b70*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b80*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b90*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0ba0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0bb0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0bc0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0bd0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0ab0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0ac0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0ad0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0ae0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0af0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b00*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b10*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b20*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b30*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b40*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b50*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b60*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b70*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b80*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0b90*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0ba0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb0ELb1ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08b0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08c0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08d0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08e0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*08f0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0900*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0910*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0920*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0930*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0940*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0950*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0960*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0970*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0980*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0990*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09a0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi2ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0920*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0930*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0940*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0950*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0960*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0970*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0980*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0990*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09a0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09b0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09c0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09d0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09e0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*09f0*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0a00*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::attn_fused_kernel: load at /*0a10*/ before ACQBULK reads p+3584,p+3600 (allowed: nothing)
+    _ZN6basalt6models8inkling239_GLOBAL__N__3df60cb7_7_attn_cu_f427cef717attn_fused_kernelILb1ELb0ELi3ELb0EEEvNS1_8AttnPrepENS1_8AttnArgsE
+basalt::models::inkling2::head_step_kernel: load at /*0240*/ before ACQBULK reads p+16 (allowed: nothing)
+    _ZN6basalt6models8inkling241_GLOBAL__N__90a1f76e_9_dspark_cu_96de215e16head_step_kernelEPK5uint4PKjPKNS2_3Q81EPKfSC_fliP6float2SE_
+basalt::models::inkling2::head_step_kernel: load at /*02d0*/ before ACQBULK reads p+32 (allowed: nothing)
+    _ZN6basalt6models8inkling241_GLOBAL__N__90a1f76e_9_dspark_cu_96de215e16head_step_kernelEPK5uint4PKjPKNS2_3Q81EPKfSC_fliP6float2SE_
+basalt::models::inkling2::head_step_mma_kernel: load at /*0240*/ before ACQBULK reads p+40 (allowed: nothing)
+    _ZN6basalt6models8inkling241_GLOBAL__N__90a1f76e_9_dspark_cu_96de215e20head_step_mma_kernelEPK5uint4PKjPKiPK6float4PKfSE_fliiiliPhm
+basalt::models::inkling2::head_step_mma_kernel: load at /*0270*/ before ACQBULK reads p+40 (allowed: nothing)
+    _ZN6basalt6models8inkling241_GLOBAL__N__90a1f76e_9_dspark_cu_96de215e20head_step_mma_kernelEPK5uint4PKjPKiPK6float4PKfSE_fliiiliPhm
+basalt::kernels::dm_peer_kernel: load at /*c7960*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7980*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c79b0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c79f0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a30*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a40*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a50*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7aa0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7ab0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7ac0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7ad0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7ae0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8220*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8230*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c82f0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8330*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8fe0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c9010*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c9190*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c91a0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca450*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca460*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca510*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca520*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca560*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca570*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca580*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca590*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccca0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cccf0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd00*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd60*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd70*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd80*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd90*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccda0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf180*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf190*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf1f0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf200*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2410*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2420*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2430*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2450*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d24c0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d24d0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2540*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2550*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2af0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2b00*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2ce0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2d00*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d3010*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d3050*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d3160*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d3180*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d4140*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d4150*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d4200*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d4210*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5c00*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5c10*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5c40*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5c80*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5cd0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5ce0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5d60*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5d70*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6540*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6550*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6640*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6670*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6760*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d67e0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6a70*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6a80*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d81d0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d81e0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d82b0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d82c0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__734b7218_21_dec_moe_peer_q0_m1_cu_aa06570214dm_peer_kernelILb0ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7930*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7950*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7980*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c79c0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a00*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a10*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a20*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a70*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a80*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7a90*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7aa0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c7ab0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c81f0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8200*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c82c0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8300*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8fb0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c8fe0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c9160*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*c9170*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca420*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca430*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca4e0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca4f0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca530*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca540*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca550*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ca560*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccc70*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cccc0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cccd0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd30*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd40*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd50*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd60*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*ccd70*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf150*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf160*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf1c0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*cf1d0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d23e0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d23f0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2400*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2420*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2490*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d24a0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2510*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2520*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2ac0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2ad0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2cb0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2cd0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d2fe0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d3020*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d3130*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d3150*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d4110*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d4120*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d41d0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d41e0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5bd0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5be0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5c10*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5c50*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5ca0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5cb0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5d30*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d5d40*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6510*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6520*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6610*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6640*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6730*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d67b0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6a40*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d6a50*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d81a0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d81b0*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d8280*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+basalt::kernels::dm_peer_kernel: load at /*d8290*/ before ACQBULK reads p+104,p+120 (allowed: ?,p+104,p+56,p+72,p+88,p+92,sym)
+    _ZN6basalt7kernels54_GLOBAL__N__d53c79ac_21_dec_moe_peer_q1_m1_cu_615a84a714dm_peer_kernelILb1ELb1ELb0ELb0EEEvNS0_10DmPeerArgsE
+check_pdl_order: 284 load(s) before the grid dependency wait not in $LAB/src/tools/pdl_order.allow: read producer data after pdl_wait() without __restrict__, or list the audited weights

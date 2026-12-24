@@ -1,0 +1,19 @@
+glimmer ready in 1009.63 ms
+glimmer +66048 reused 0 read 66048 in 5889.0 ms, first 5905.47 ms, 1 tokens
+glimmer +59 reused 66048 read 59 in 46.0 ms, first 59.08 ms, 1 tokens
+glimmer +65 reused 66107 read 65 in 44.8 ms, first 56.64 ms, 1 tokens
+glimmer +47 reused 66172 read 47 in 44.3 ms, first 56.13 ms, 1 tokens
+glimmer +59 reused 66219 read 59 in 45.2 ms, first 56.83 ms, 1 tokens
+glimmer +65 reused 66278 read 65 in 44.8 ms, first 56.52 ms, 1 tokens
+glimmer +47 reused 66343 read 47 in 44.4 ms, first 56.23 ms, 1 tokens
+glimmer +1 reused 66390 read 1 in 0.0 ms, first 11.62 ms, 1 tokens
+glimmer +17 reused 66391 read 17 in 53.4 ms, first 65.02 ms, 1 tokens
+glimmer +31 reused 66408 read 31 in 53.1 ms, first 65.03 ms, 1 tokens
+glimmer +85 reused 66439 read 85 in 45.1 ms, first 56.97 ms, 1 tokens
+glimmer +86 reused 66524 read 86 in 45.2 ms, first 57.10 ms, 1 tokens
+glimmer +87 reused 66610 read 87 in 45.3 ms, first 56.91 ms, 1 tokens
+glimmer +128 reused 66697 read 128 in 46.3 ms, first 57.99 ms, 1 tokens
+glimmer +129 reused 66825 read 129 in 48.3 ms, first 60.01 ms, 1 tokens
+glimmer +170 reused 66954 read 170 in 51.6 ms, first 63.44 ms, 1 tokens
+glimmer +171 reused 67124 read 171 in 51.2 ms, first 63.10 ms, 1 tokens
+glimmer +172 reused 67295 read 172 in 51.4 ms, first 63.28 ms, 32 tokens

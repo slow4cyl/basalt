@@ -1,0 +1,35 @@
+
+Fatbin elf code:
+================
+arch = sm_120a
+code version = [1,8]
+host = linux
+compile_size = 64bit
+
+Resource usage:
+ Common:
+  GLOBAL:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi1ELi48ELi3ELi2ELb0EEEvNS2_10PromptArgsEi:
+  REG:230 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi48ELi3ELi0ELb1EEEvNS2_10PromptArgsEi:
+  REG:236 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi1EEEvPKhlS5_lP6__halfS7_ii:
+  REG:16 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:952 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi3ELi32ELi4ELi3ELb0EEEvNS2_10PromptArgsEi:
+  REG:200 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi3EEEvPKhlS5_lP6__halfS7_ii:
+  REG:18 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:952 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi5ELi0ELb0EEEvNS2_10PromptArgsEi:
+  REG:168 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi5ELi0ELb1EEEvNS2_10PromptArgsEi:
+  REG:168 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi2ELi32ELi4ELi3ELb0EEEvNS2_10PromptArgsEi:
+  REG:200 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi4ELi0ELb0EEEvNS2_10PromptArgsEi:
+  REG:182 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi2EEEvPKhlS5_lP6__halfS7_ii:
+  REG:18 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:952 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi48ELi3ELi0ELb0EEEvNS2_10PromptArgsEi:
+  REG:230 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:1604 TEXTURE:0 SURFACE:0 SAMPLER:0
+ Function _ZN6basalt6models11museglimmer47_GLOBAL__N__7960d644_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi0EEEvPKhlS5_lP6__halfS7_ii:
+  REG:16 STACK:0 SHARED:1024 LOCAL:0 CONSTANT[0]:952 TEXTURE:0 SURFACE:0 SAMPLER:0

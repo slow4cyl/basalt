@@ -1,0 +1,62 @@
+$LAB/test-tools/cuda13.0/bin/nvcc -forward-unknown-to-host-compiler -DBASALT_CUDA_CC=120 -Iglimmer/include -isystem $LAB/test-tools/cuda13.0/include -isystem $LAB/test-tools/cuda13.0/include/cccl -std=c++20 -DNDEBUG -O3 --generate-code=arch=compute_120a\,code=\[sm_120a\] -x cu -c glimmer/src/models/museglimmer/kernels/attn_prompt.cu -o $LAB/logs/ci-tools/final-glimmer.cu.o -Xptxas=-v -allow-unsupported-compiler 
+ptxas info    : 0 bytes gmem
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi1ELi48ELi3ELi2ELb0EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi1ELi48ELi3ELi2ELb0EEEvNS2_10PromptArgsEi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 232 registers, used 1 barriers
+ptxas info    : Compile time = 92.482 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi48ELi3ELi0ELb1EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi48ELi3ELi0ELb1EEEvNS2_10PromptArgsEi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 234 registers, used 1 barriers
+ptxas info    : Compile time = 95.463 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi1EEEvPKhlS5_lP6__halfS7_ii' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi1EEEvPKhlS5_lP6__halfS7_ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, used 0 barriers
+ptxas info    : Compile time = 3.687 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi3ELi32ELi4ELi3ELb0EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi3ELi32ELi4ELi3ELb0EEEvNS2_10PromptArgsEi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 212 registers, used 1 barriers
+ptxas info    : Compile time = 82.912 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi3EEEvPKhlS5_lP6__halfS7_ii' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi3EEEvPKhlS5_lP6__halfS7_ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, used 0 barriers
+ptxas info    : Compile time = 4.007 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi5ELi0ELb0EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi5ELi0ELb0EEEvNS2_10PromptArgsEi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 166 registers, used 1 barriers
+ptxas info    : Compile time = 88.355 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi5ELi0ELb1EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi5ELi0ELb1EEEvNS2_10PromptArgsEi
+    8 bytes stack frame, 8 bytes spill stores, 8 bytes spill loads
+ptxas info    : Used 168 registers, used 1 barriers, 8 bytes cumulative stack size
+ptxas info    : Compile time = 102.115 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi2ELi32ELi4ELi3ELb0EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi2ELi32ELi4ELi3ELb0EEEvNS2_10PromptArgsEi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 212 registers, used 1 barriers
+ptxas info    : Compile time = 81.450 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi4ELi0ELb0EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi32ELi4ELi0ELb0EEEvNS2_10PromptArgsEi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 180 registers, used 1 barriers
+ptxas info    : Compile time = 78.551 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi2EEEvPKhlS5_lP6__halfS7_ii' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi2EEEvPKhlS5_lP6__halfS7_ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, used 0 barriers
+ptxas info    : Compile time = 4.010 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi48ELi3ELi0ELb0EEEvNS2_10PromptArgsEi' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952218attn_prompt_kernelILi0ELi48ELi3ELi0ELb0EEEvNS2_10PromptArgsEi
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 232 registers, used 1 barriers
+ptxas info    : Compile time = 90.252 ms
+ptxas info    : Compiling entry function '_ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi0EEEvPKhlS5_lP6__halfS7_ii' for 'sm_120a'
+ptxas info    : Function properties for _ZN6basalt6models11museglimmer47_GLOBAL__N__7c1b6e48_14_attn_prompt_cu_9175952223stage_kv_to_fp16_kernelILi0EEEvPKhlS5_lP6__halfS7_ii
+    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+ptxas info    : Used 18 registers, used 0 barriers
+ptxas info    : Compile time = 3.545 ms
