@@ -11,6 +11,7 @@
 
 #include "models/mistral5/model.hpp"
 #include "models/mistral5/prompt_refill.hpp"
+#include "models/mistral5/prompt_pass.hpp"
 
 #include <cuda_runtime.h>
 
@@ -76,7 +77,7 @@ public:
     /// Before a read of `rows` more rows: the tier lends the room, the buffers (for up to kMaxChunk of them) and the
     /// staging open and the experts' tables are written. Nothing when already begun with buffers that wide.
     /// On a memory shortage, restore the tier and set windows for the rest of this read.
-    bool begin(cudaStream_t st, int rows, bool& windows, std::string& err, bool text);
+    bool begin(cudaStream_t st, int rows, bool& windows, std::string& err, bool text, bool small);
     /// The rows a chunk of the open buffers takes.
     int chunk_rows() const { return rows_; }
     /// A pass: up to pass_cap() chunks of chunk_rows() rows, each with its own streams and rows (use), run block by
@@ -106,6 +107,9 @@ public:
     bool restore_tier(cudaStream_t st, std::string& err);
     bool began() const { return began_; }
     const PromptLayers* retained_layers() const { return retained_.get(); }
+    // A window may promote a routed expert and replace a table entry.
+    // Rebuild these addresses if the request returns to staged reads.
+    void before_window() { if (began_) stale_tables_ = true; }
     /// The device bytes the open buffers and staging hold (0 when not begun): room the prompt already took.
     uint64_t held_bytes() const;
     Work& work() { return *w_; }
@@ -173,6 +177,7 @@ private:
     int32_t* io_h_ = nullptr;           // pinned [2][kMaxChunk]
     std::vector<void*> bufs_;
     bool began_ = false;
+    bool stale_tables_ = false;
     int rows_ = 0;                      // the open buffers' rows
     int fit_ = kMaxChunk;               // the widest buffers the card had room for in this read
     // the buffers of the products
@@ -189,10 +194,12 @@ private:
     const void** dn_ptrs_ = nullptr;
     uint8_t* staging_ = nullptr;
     int stage_n_ = 0;
+    bool shared_stage_ = false;
     PromptRefill refill_;
     uint8_t* draft_stage_ = nullptr;
     bool refill_last_ = false, refill_done_ = false;
     uint8_t* stage_ptr(int b, int k) const {
+        if (shared_stage_) return staging_ + ShortStaging::offset(b, k, m_.stage_slot());
         return refill_.ptr(draft_stage_, staging_, stage_n_, b, k, m_.stage_slot());
     }
     void refill_draft();

@@ -25,8 +25,14 @@ bool Session::prefill_step(const int32_t* tokens, const float* embeds, int& rows
                            const model::PrefillRequest* request) {
     const int E = g_.n_embd;
     const bool tail = rows <= chunk_from();
-    if (!windows && !tail && !prompt_->begin(stream_, rows, windows, err, tokens && !embeds)) return false;
+    const bool text = tokens && !embeds;
+    const bool small = text && rows <= ShortStaging::limit &&
+        (pos0 + rows <= PromptPath::kMaxChunk ||
+         (request && request->resumed_text && pos0 == request->pos && rows == request->n_tokens &&
+          selective_suffix(pos0, rows, request->total_tokens)));
+    if (!windows && !tail && !prompt_->begin(stream_, rows, windows, err, text, small)) return false;
     if (windows || tail) {
+        prompt_->before_window();
         // Pair only complete, unscored text windows. The caller enables
         // adaptive copies for a short solo read or a short resumed suffix.
         // Other prompts and all smaller tails keep their original shapes.
