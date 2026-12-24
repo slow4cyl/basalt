@@ -1,0 +1,18 @@
+diff --git a/src/models/mistral5/session_decode.cpp b/src/models/mistral5/session_decode.cpp
+index 911aae78..72bdc8b5 100644
+--- a/src/models/mistral5/session_decode.cpp
++++ b/src/models/mistral5/session_decode.cpp
+@@ -1,3 +1,4 @@
++#include <cstdio>
+ // src/models/mistral5/session_decode.cpp - a Mistral 5 session's decode windows, the sampling calls on a window's rows, the
+ // experts' reports and SLEEP.
+ #include "models/mistral5/session_internal.hpp"
+@@ -228,6 +229,8 @@ Session::ExpertCounts Session::expert_counts() const {
+         return {t->hits(), t->lookups(), t->offloaded(), 0};
+     }
+     const core::ExpertTier* t = m_.tier();
++    if (t && m_.experts()->off_card()) std::fprintf(stderr, "QCounters %lld %lld %lld %lld\n",
++            (long long) m_.experts()->copy_hits(), (long long) t->peer_lookups(), (long long) t->hits(), (long long) t->lookups());
+     if (t && m_.experts()->off_card())
+         return {t->hits() + m_.experts()->copy_hits(), t->lookups(), t->offloaded(), t->file_lookups(), t->peer_lookups()};
+     return {lookups_, lookups_, 0, 0};
