@@ -292,6 +292,9 @@ struct ConversationCheckpoint {
     bool anchor = false;
     /// Optional intermediate state valid on this live branch. Never needed to restore a parked turn.
     bool live_pass = false;
+    /// Entry at an actual system/user boundary, even when shorter edit checkpoints come first.
+    /// This is a live retention preference only. Prefix validation still checks all tokens.
+    bool system_root = false;
     // Ordinary layer-split checkpoints retain each device's running state.
     // Whole-session parking is currently single-GPU and rejects these parts.
     std::vector<ConversationCheckpoint> stage_parts;

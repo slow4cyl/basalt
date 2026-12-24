@@ -508,7 +508,9 @@ bool SessionRuntime::checkpoint_at(int64_t to, ConvCheckpoint::Source source, co
     // adapter's "this model keeps no checkpoint"
     if (o.prompt_cache <= 0 || to < 1 || session().running_bytes() == 0) return true;
     ckd_finish();   // the save before this one lands first; one that failed has left the chain
-    if (touch_check(to, source)) return true;
+    const bool system_root = source == ConvCheckpoint::kRoot && o.turn_token >= 0 &&
+                             to < (int64_t) prompt.size() && prompt[(size_t) to] == o.turn_token;
+    if (touch_check(to, source, system_root)) return true;
     const std::vector<int32_t> ids(prompt.begin(), prompt.begin() + to);
     ConvCheckpoint c;
     if (!capture_check(session(), to, source, ids.data(), imgs_below(req_imgs, to), c, ready)) {
@@ -517,6 +519,7 @@ bool SessionRuntime::checkpoint_at(int64_t to, ConvCheckpoint::Source source, co
         err.clear();
         return true;
     }
+    c.system_root = system_root;
     keep_check(std::move(c));
     return true;
 }
