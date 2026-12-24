@@ -50,10 +50,10 @@ inline unsigned ticket(uint64_t seed, uint64_t counter) {
     return a >> 8;
 }
 
-// Rank exact scores. A tied primary stays first. Missing entries have zero
-// mass and ID -1. Decline the entire chain before using any random numbers
-// when a live list is malformed, deterministic or contains Nano's EOS.
-inline bool prepare(const kernels::MxScreenRows& x, int primary, Table& q, int j, float temperature = 1.f) {
+// Order ties by primary, then token ID. Atomic list insertion has no fixed order.
+// Missing entries have zero mass and ID -1. Decline the entire chain before
+// drawing if a live list is malformed, deterministic or contains Nano's EOS.
+inline bool prepare(const kernels::MxScreenRows& x, int primary, Table& q, int j, float temperature) {
     if (x.n < 2 || x.n > x.capacity) return false;
     auto& ids = q.ids[j];
     auto& probs = q.prob[j];
@@ -66,7 +66,7 @@ inline bool prepare(const kernels::MxScreenRows& x, int primary, Table& q, int j
         int at = 0;
         for (; at < n; ++at) {
             if (ids[at] == id) return false;
-            if (val[at] < v || (val[at] == v && id == primary)) break;
+            if (val[at] < v || (val[at] == v && (id == primary || (ids[at] != primary && id < ids[at])))) break;
         }
         if (at == kChoices) continue;
         n = std::min(kChoices, n + 1);

@@ -28,17 +28,6 @@ void turn(std::vector<int64_t>& ids, int64_t role, int len) {
 
 int run_prompt_parts_test() {
     {
-        using basalt::program::serve::note_edit_point;
-        check(note_edit_point(2048, 1536, 1, 6) == 1024 && note_edit_point(4095, 4094, 4, 9) == 1024,
-              "a short document can keep an early checkpoint alongside the question boundary");
-        check(note_edit_point(2047, 1600, 0, 9) < 0 && note_edit_point(4096, 3500, 0, 9) < 0,
-              "leave shorter prompts and longer documents unchanged");
-        check(note_edit_point(2048, 1535, 0, 9) < 0 && note_edit_point(2048, 2048, 0, 9) < 0,
-              "the question boundary must leave enough document text on both sides of the checkpoint");
-        check(note_edit_point(2048, 1600, 0, 5) < 0 && note_edit_point(2048, 1600, 5, 9) < 0,
-              "skip the early checkpoint when the cache is small or busy");
-    }
-    {
         using basalt::program::serve::document_prefix;
         std::vector<int32_t> ids(50000, kText);
         const auto bytes = [](int32_t t) -> std::string_view { return t == 28 ? "data\n" : t == 27 ? "\nabc" : "x"; };
@@ -51,6 +40,36 @@ int run_prompt_parts_test() {
         check(find(4096) == 4080, "whole line at token boundary");
         ids[4079] = 27;
         check(find(4096) == 3968, "a token spanning the line stays intact");
+        using basalt::program::serve::append_checkpoint;
+        using basalt::program::serve::append_fallback;
+        using basalt::program::serve::appended_document_point;
+        check(!append_checkpoint(1024, 1856, 0, 6) && append_checkpoint(1024, 1857, 4, 6) &&
+              !append_checkpoint(1024, 1857, 5, 6), "short append needs two spare slots and a fresh staged pass");
+        check(append_checkpoint(1024, 8192, 6, 6) && !append_checkpoint(1024, 8192, 6, 5),
+              "long append may replace an older leaf");
+        check(appended_document_point(ids, 1027, 8192, kTurn, bytes, 6, 6) == 8051,
+              "long append aligns relative to the restored cut");
+        check(append_fallback(1024, 9216) == 5120 && append_fallback(1024, 33792) == 25600 &&
+              append_fallback(1024, 1151) < 0, "append fallback stays near the final pass");
+        using basalt::program::serve::short_document_point;
+        using basalt::program::serve::interior_document_point;
+        ids[639] = 28;
+        check(short_document_point(ids, 644, kTurn, bytes, 0, 6) == 640, "short note with a separate instruction");
+        check(short_document_point(ids, 643, kTurn, bytes, 0, 6) < 0 &&
+              short_document_point(ids, 644, kTurn, bytes, 5, 6) < 0, "short note needs both a tail and a cache slot");
+        check(interior_document_point(8192, 7168, 1, 6) == 4096 && interior_document_point(42732, 42000, 0, 6) == 20480,
+              "use a rounded midpoint for one staged read");
+        check(interior_document_point(8191, 7168, 0, 6) < 0 && interior_document_point(49153, 48000, 0, 6) < 0 &&
+              interior_document_point(8192, 5119, 0, 6) < 0 && interior_document_point(8192, 7168, 2, 6) < 0,
+              "midpoint needs room before the late checkpoint and in the cache");
+        using basalt::program::serve::final_document_point;
+        check(final_document_point(32768, 66438, 65728, 1, 6) == 49152,
+              "align the midpoint after a separate document beginning");
+        check(final_document_point(32769, 66438, 65728, 1, 6) < 0 &&
+              final_document_point(32768, 66438, 49151, 1, 6) < 0 &&
+              final_document_point(32768, 66438, 65728, 2, 6) < 0 &&
+              final_document_point(32768, 66438, 65728, 0, 5) < 0,
+              "the last pass needs an aligned start, a full gap and spare cache slots");
         ids[4079] = 28;
         ids[500] = kTurn;
         check(find(4096) < 0, "keep multi-turn conversations out");
@@ -99,6 +118,19 @@ int run_prompt_parts_test() {
               "the slot takes the checkpoint when it reaches it, mid-read or at the last token, and never without one");
     }
     {
+        using basalt::program::serve::lag_turn_checkpoint;
+        check(lag_turn_checkpoint(2060, 2060, 2061, 1),
+              "a one-row turn tail is read with the part before it when the checkpoint lags a row");
+        check(!lag_turn_checkpoint(2060, 2060, 2062, 1), "a tail longer than the lag stays its own part");
+        check(lag_turn_checkpoint(100, 100, 140, 40) && !lag_turn_checkpoint(100, 100, 141, 40),
+              "a turn tail fits the lag at the limit and not past it");
+        check(!lag_turn_checkpoint(100, 100, 100, 2048) && !lag_turn_checkpoint(100, 101, 101, 2048),
+              "a turn at the last token and an earlier stop keep their part");
+        check(!lag_turn_checkpoint(0, 0, 10, 2048) && !lag_turn_checkpoint(-1, -1, 10, 2048),
+              "the prompt's start or no turn checkpoint is no turn tail");
+        check(!lag_turn_checkpoint(100, 100, 101, 0), "a model without a checkpoint lag reads the tail as its own part");
+    }
+    {
         using Groups = std::vector<std::vector<size_t>>;
         struct Slot { int64_t p, pend_check; std::vector<int> pend; };
         std::vector<Slot> slots(8, Slot{8, 24, std::vector<int>(20)});
@@ -136,6 +168,34 @@ int run_prompt_parts_test() {
         check(media_prefix_boundary(imgs, 0, 60) == -1, "one image retains only the existing after-media checkpoint");
         imgs.clear();
         check(media_prefix_boundary(imgs, 0, 60) == -1, "text requests add no checkpoint");
+    }
+    {
+        using basalt::program::serve::repeated_document_boundary;
+        std::vector<int32_t> previous(1410, 5), prompt = previous;
+        const auto cut = [&](int64_t root, int64_t end) {
+            return repeated_document_boundary(previous, prompt, root, end);
+        };
+        check(cut(347, 1408) == -1, "an identical turn needs no document checkpoint");
+        prompt[1397] = 6;
+        check(cut(347, -1) == -1 && cut(347, 1411) == -1, "ignore turn positions outside the prompt");
+        check(cut(347, 1408) == 1397, "a new question cuts before the first changed token");
+        check(cut(1397, 1408) == -1, "an already restored document is not checkpointed again");
+        prompt[12] = 6;
+        check(cut(347, 1408) == -1, "a changed system prefix cannot supply a document boundary");
+        prompt[12] = 5;
+        prompt[512] = 6;
+        check(cut(256, 640) == 512, "a 256-token document followed by 128 changed tokens qualifies");
+        check(cut(256, 641) == -1 && cut(257, 640) == -1 && cut(255, 640) == -1,
+              "a longer suffix, a shorter document or a short root leaves the read intact");
+        previous.resize(512);
+        check(cut(256, 640) == -1, "a previous prompt ending at the match supplies no changed token");
+        previous.assign(8600, 5);
+        prompt = previous;
+        prompt[8448] = 6;
+        check(cut(256, 8600) == -1 && repeated_document_boundary(previous, prompt, 256, 8600, true) == 8448,
+              "a longer question qualifies only after a full packet");
+        check(repeated_document_boundary(previous, prompt, 257, 8600, true) == -1,
+              "the system root does not count toward the packet length");
     }
     // Qwen: the turn token opens every turn, the reply's too
     std::vector<int64_t> chat;
@@ -206,6 +266,8 @@ int run_prompt_parts_test() {
         std::vector<int32_t> ids;
         std::vector<int32_t> imgs;
         bool anchor = false;
+        basalt::core::ConversationCheckpoint::Source source = basalt::core::ConversationCheckpoint::kTurnEnd;
+        uint64_t used = 0;
     };
     auto eq = [](const int32_t* a, size_t n_ids, const int32_t* b) {
         return std::equal(a, a + n_ids, b);
@@ -360,6 +422,7 @@ int run_prompt_parts_test() {
             std::vector<int32_t> imgs;
             uint64_t used;
             bool anchor = false;
+            basalt::core::ConversationCheckpoint::Source source = basalt::core::ConversationCheckpoint::kTurnEnd;
         };
         std::vector<StampedCk> chain, slot;
         uint64_t clock = 0;
@@ -456,6 +519,65 @@ int run_prompt_parts_test() {
               "a turn token that opens the user's turn only: before a session model's last token");
         check(turn_boundary(ink, in, 0, kTurn, -1, false) == 32, "the same without a last-token read: before the last turn token");
         check(turn_boundary(ink, in, in - 1, kTurn, -1, true) == -1, "nothing past the resume: no checkpoint");
+        using basalt::program::serve::tail_role_boundary;
+        // two-token <turn><tail_role> opener
+        std::vector<int64_t> two;
+        turn(two, kSystem, 20);
+        turn(two, kUser, 20);
+        const int64_t two_tail = (int64_t) two.size();
+        turn(two, kSystem, 5);
+        const int64_t two_reply = (int64_t) two.size();
+        turn(two, kReply, 2);
+        check(tail_role_boundary(two, two_reply, 0, kTurn, kReply, kSystem) == two_tail,
+              "two-token tail role opener steps turn_at back before the tail turn");
+        // two-token template: bare tail_role_token in user prose must NOT match
+        std::vector<int64_t> prose;
+        turn(prose, kSystem, 10);
+        turn(prose, kUser, 5);
+        prose.push_back(kSystem);
+        prose.insert(prose.end(), 5, 7);
+        const int64_t prose_reply = (int64_t) prose.size();
+        turn(prose, kReply, 2);
+        check(tail_role_boundary(prose, prose_reply, 0, kTurn, kReply, kSystem) == prose_reply,
+              "two-token template ignores bare tail_role_token inside user prose");
+        // two-token template: leading [kTurn, kSystem] at index 0 with resume == 0 must not return 0
+        std::vector<int64_t> lead = {kTurn, kSystem, 7, 7, 7, kTurn, kReply};
+        check(tail_role_boundary(lead, 5, 0, kTurn, kReply, kSystem) == 5,
+              "two-token opener at index 0 with resume == 0 stays at turn_at");
+        // single-token <tail_role> opener (reply_role_token < 0) at exact distance 64
+        std::vector<int64_t> exact64(10, 7);
+        const int64_t exact64_tail = (int64_t) exact64.size();
+        exact64.push_back(999);
+        exact64.insert(exact64.end(), 63, 7);
+        const int64_t exact64_reply = (int64_t) exact64.size();
+        exact64.push_back(kTurn);
+        check(tail_role_boundary(exact64, exact64_reply, 0, kTurn, -1, 999) == exact64_tail,
+              "single-token tail role opener at exact distance 64 steps turn_at back");
+        // single-token <tail_role> opener at distance 65 must not match
+        std::vector<int64_t> far(10, 7);
+        far.push_back(999);
+        far.insert(far.end(), 64, 7);
+        const int64_t far_reply = (int64_t) far.size();
+        far.push_back(kTurn);
+        check(tail_role_boundary(far, far_reply, 0, kTurn, -1, 999) == far_reply,
+              "single-token tail role opener at distance 65 is ignored");
+        // single-token <tail_role> at index 0 with resume == 0 must stay at turn_at
+        std::vector<int64_t> single0 = {999, 7, 7, kTurn};
+        check(tail_role_boundary(single0, 3, 0, kTurn, -1, 999) == 3,
+              "single-token opener at index 0 with resume == 0 stays at turn_at");
+        // earlier turn_token stops the scan before an older single-token occurrence
+        std::vector<int64_t> blocked(10, 7);
+        blocked.push_back(999);
+        blocked.push_back(kTurn);
+        blocked.push_back(kUser);
+        blocked.insert(blocked.end(), 5, 7);
+        const int64_t blocked_reply = (int64_t) blocked.size();
+        blocked.push_back(kTurn);
+        check(tail_role_boundary(blocked, blocked_reply, 0, kTurn, -1, 999) == blocked_reply,
+              "a preceding turn_token stops the scan before an earlier tail_role_token");
+        // negative resume and out-of-range turn_at are clamped safely
+        check(tail_role_boundary(single0, 100, -5, kTurn, -1, 999) == 100,
+              "negative resume and turn_at > ids.size() are safe");
     }
     {
         using basalt::program::serve::idle_tail;
@@ -608,6 +730,76 @@ int run_prompt_parts_test() {
         std::vector<Ck> only{ck(100, Ck::kRoot), ck(200, Ck::kTurnEnd)};
         only[1].anchor = true;
         check(basalt::program::serve::slot_checkpoint_victim(only) == 1, "with nothing else left the anchor can go");
+    }
+    {
+        using basalt::program::serve::stride_stops;
+        using V = std::vector<int64_t>;
+        constexpr int64_t kEvery = 16384;
+        check(stride_stops(0, 104310, -1, kEvery, 4) == V({32768, 49152, 65536, 81920}),
+              "a long message: its four deepest multiples, none within half a stride of its end");
+        check(stride_stops(81920, 104312, -1, kEvery, 4).empty(), "resumed at the deepest: no stop is read again");
+        check(stride_stops(65536, 104320, -1, kEvery, 4) == V({81920}),
+              "resumed at an earlier one: the stops after it are those of a fresh read");
+        check(stride_stops(60000, 104310, -1, kEvery, 4) == V({81920}) && stride_stops(50000, 104310, -1, kEvery, 4) == V({65536, 81920}),
+              "a read that starts between multiples keeps their grid, and takes none within half a stride");
+        check(stride_stops(0, 104310, 50000, kEvery, 4) == V({16384, 32768, 65536, 81920}), "none beside the root");
+        check(stride_stops(0, 16384 + 8191, -1, kEvery, 4).empty() && stride_stops(0, 16384 + 8192, -1, kEvery, 4) == V({16384}),
+              "a message shorter than a stride and a half is read whole");
+        check(stride_stops(0, 104310, -1, 0, 4).empty() && stride_stops(200, 100, -1, kEvery, 4).empty() &&
+                  stride_stops(0, 0, -1, kEvery, 4).empty(), "off, or nothing to read: none");
+        check(stride_stops(0, 1000, -1, 1, 2) == V({998, 999}), "a stride of one");
+        check(stride_stops(0, 1000, -1, INT64_MAX, 4).empty() && stride_stops(0, INT64_MAX, -1, INT64_MAX, 4).empty(),
+              "the largest stride overflows nothing");
+    }
+    {
+        using Ck = basalt::core::ConversationCheckpoint;
+        using namespace basalt::program::serve;
+        const auto ck = [](int n, Ck::Source source, uint64_t used = 0) {
+            Ck c;
+            c.source = source;
+            c.used = used;
+            c.ids.assign((size_t) n, 1);
+            return c;
+        };
+        const auto lens = [](const std::vector<Ck>& v) {
+            std::vector<size_t> n;
+            for (const Ck& c : v) n.push_back(c.ids.size());
+            return n;
+        };
+        using L = std::vector<size_t>;
+        const auto same = [](const int32_t* a, size_t n_ids, const int32_t* b) { return std::equal(a, a + n_ids, b); };
+        const auto P = Ck::kPeriodic, T = Ck::kTurnEnd, R = Ck::kRoot;
+        std::vector<Ck> chain{ck(10, R), ck(20, T), ck(30, T), ck(40, P), ck(50, P), ck(60, P), ck(70, P), ck(80, P), ck(90, T)}, kept;
+        check(chain_stride_victim(chain) == 3, "a chain past its strides drops the shallowest");
+        select_slot_checkpoints(chain, std::vector<int32_t>(95, 1), same, kept);
+        check(lens(kept) == L({10, 30, 50, 60, 70, 80, 90}) && lens(chain) == L({20, 40}),
+              "a slot keeps its root and two latest turn ends as without strides, and the four deepest strides");
+        check(chain_stride_victim(kept) == kept.size(), "four strides are no more than a chain holds");
+        check(slot_checkpoint_victim(kept) == 1, "turn ends rotate past the strides");
+        std::vector<Ck> headless{ck(40, P), ck(50, P), ck(90, T), ck(95, T)};
+        check(slot_checkpoint_victim(headless) == 3, "no root: the shortest turn end stands for it, not a stride");
+        kept.clear();
+        std::vector<Ck> cut{ck(10, R), ck(40, P), ck(50, P), ck(90, T)};
+        select_slot_checkpoints(cut, std::vector<int32_t>(45, 1), same, kept);
+        check(lens(kept) == L({10, 40}), "a stride past the slot's tokens is not kept");
+
+        kept.clear();
+        std::vector<Ck> bare{ck(40, P), ck(50, P)};
+        select_slot_checkpoints(bare, std::vector<int32_t>(95, 1), same, kept);
+        check(lens(kept) == L({40, 50}) && bare.empty(), "strides alone (the turn end still to come) go to the slot too");
+
+        std::vector<Ck> a{ck(10, R, 1), ck(40, P, 5), ck(90, T, 2)}, b{ck(40, P, 4), ck(50, P, 6), ck(90, T, 3)}, none;
+        using At = std::pair<size_t, size_t>;
+        check(pool_stride_victim(std::vector<std::vector<Ck>*>{&none, &a, &b}) == At{2, 0},
+              "a full pool drops the least recently used stride first, before any older turn end");
+        std::vector<Ck> turns{ck(10, R, 1), ck(90, T, 2)};
+        check(pool_stride_victim(std::vector<std::vector<Ck>*>{&turns, &none}) == At{2, 0}, "no stride left: none");
+
+        const std::vector<basalt::core::ConversationImageKey> no_imgs;
+        const auto below = [&](const std::vector<basalt::core::ConversationImageKey>&, int64_t) { return no_imgs; };
+        const std::vector<Ck> source{ck(40, P), ck(50, P), ck(90, T)};
+        check(slot_root_checkpoint(source, &source[1], source[1].ids, no_imgs, below, same) == source.size(),
+              "a conversation resumed in another slot takes no stride for its root");
     }
     std::printf("%s\n", failures ? "FAILED" : "all ok");
     return failures ? 1 : 0;

@@ -1,4 +1,4 @@
-// src/kernels/cuda/sampler_compact.cuh - filter before sorting for Mistral5 solo windows.
+// src/kernels/cuda/sampler_compact.cuh - filter before sorting for solo windows.
 #pragma once
 #include "sampler_wide.cuh"
 #include "basalt/kernels/sampler_compact.hpp"
@@ -64,7 +64,7 @@ compact_peaks(const float* __restrict__ logits, const SamplerParams p, CompactRo
     __shared__ unsigned peak[4];
     if ((i & 31) == 0) peak[i / 32] = v;
     __syncthreads();
-    if (i == 0) rows[t].peak[b] = min(min(peak[0],peak[1]),min(peak[2],peak[3]));
+    if (i == 0) rows[t].peak[b] = min(min(peak[0], peak[1]), min(peak[2], peak[3]));
 }
 
 template <bool bounded, bool nucleus = false>
@@ -95,6 +95,19 @@ compact_limit(CompactRow* rows, const SamplerParams p) {
     }
 }
 
+__device__ __forceinline__ void compact_append(CompactRow& r, unsigned k, unsigned cut, int id) {
+    const unsigned mask = __ballot_sync(kFullMask, k <= cut && k != 0xff800000u);
+    if (!mask) return;
+    const int lane = threadIdx.x & 31;
+    int base = 0;
+    if (!lane) base = atomicAdd(&r.n, __popc(mask));
+    base = __shfl_sync(kFullMask, base, 0);
+    const unsigned bit = 1u << lane;
+    const int at = base + __popc(mask & (bit - 1));
+    if ((mask & bit) && (unsigned) at < kCompactCap)
+        r.item[at] = ((unsigned long long) k << 32) | (unsigned) id;
+}
+
 __global__ void __launch_bounds__(kCompactThreads)
 compact_collect(const float* __restrict__ logits, const SamplerParams p, CompactRow* __restrict__ rows) {
     const int b = blockIdx.x, t = blockIdx.y, i = threadIdx.x;
@@ -106,15 +119,7 @@ compact_collect(const float* __restrict__ logits, const SamplerParams p, Compact
     for (int j = 0; j < 4; ++j) {
         const int id = (b + j * kCompactGroups) * kCompactThreads + i;
         const unsigned k = wide_key(masked_logit(l, id, p));
-        const unsigned mask = __ballot_sync(kFullMask, k <= cut && k != 0xff800000u);
-        if (!mask) continue;
-        int base = 0;
-        if ((i & 31) == 0) base = atomicAdd(&r.n, __popc(mask));
-        base = __shfl_sync(kFullMask, base, 0);
-        const unsigned lane_bit = 1u << (i & 31);
-        const int at = base + __popc(mask & (lane_bit - 1));
-        if ((mask & lane_bit) && (unsigned) at < kCompactCap)
-            r.item[at] = ((unsigned long long) k << 32) | (unsigned) id;
+        compact_append(r, k, cut, id);
     }
 }
 
@@ -133,6 +138,7 @@ compact_mass(const float* __restrict__ logits, const SamplerParams p, CompactRow
     CompactRow& r = rows[t];
     const float mx = wide_value(r.cut);
     if (!isfinite(mx)) return;
+    // Without a floor, -8 only bounds the trial prefix. The mass check decides whether it suffices.
     const unsigned cut = wide_key(mx + (p.min_p > 0.f ? logf(p.min_p) : -8.f));
     const float* l = logits + (size_t) t * kCompactVocab;
     double sum = 0.;
@@ -141,16 +147,7 @@ compact_mass(const float* __restrict__ logits, const SamplerParams p, CompactRow
         const int id = (b + j * kMassGroups) * kMassThreads + i;
         const unsigned k = wide_key(masked_logit(l, id, p));
         sum += exp((double) wide_value(k) - (double) mx);
-        const unsigned mask = __ballot_sync(kFullMask, k <= cut && k != 0xff800000u);
-        if (mask) {
-            int base = 0;
-            if (!lane) base = atomicAdd(&r.n, __popc(mask));
-            base = __shfl_sync(kFullMask, base, 0);
-            const unsigned bit = 1u << lane;
-            const int at = base + __popc(mask & (bit - 1));
-            if ((mask & bit) && (unsigned) at < kCompactCap)
-                r.item[at] = ((unsigned long long) k << 32) | (unsigned) id;
-        }
+        compact_append(r, k, cut, id);
     }
 #pragma unroll
     for (int off = 16; off; off >>= 1) sum += __shfl_xor_sync(kFullMask, sum, off);
@@ -280,18 +277,18 @@ compact_draw(const CompactRow* __restrict__ rows, const SamplerParams p, int* __
             for (int j = 0; j < p.top_k; ++j) {
                 v += plain[j];
                 if (v >= (double) p.top_p) {
-                    keep = min(keep, max(j+1, p.min_keep));
+                    keep = min(keep, max(j + 1, p.min_keep));
                     break;
                 }
             }
         }
         __syncthreads();
-        if (i < keep) scaled[i] = scaled[i] / prefix[keep-1];
+        if (i < keep) scaled[i] = scaled[i] / prefix[keep - 1];
         __syncthreads();
         if (i == 0) {
             const double u = (double) philox_uniform(p.seed, row_counter(p, t));
             double v = 0.;
-            result = max(0, keep-1);
+            result = max(0, keep - 1);
 #pragma unroll 8
             for (int j = 0; j < keep; ++j) {
                 v += scaled[j];
@@ -341,7 +338,7 @@ compact_draw(const CompactRow* __restrict__ rows, const SamplerParams p, int* __
             warp_incl[lane] = z;
         }
         __syncthreads();
-        const double prefix = (w > 0 ? warp_incl[w-1] : 0.) + (lane > 0 ? lane_excl : 0.);
+        const double prefix = (w > 0 ? warp_incl[w - 1] : 0.) + (lane > 0 ? lane_excl : 0.);
         const double u = (double) philox_uniform(p.seed, row_counter(p, t));
         const double total = warp_incl[31];
         bool hit = i < n && u * total < prefix + term;
@@ -390,7 +387,7 @@ compact_draw(const CompactRow* __restrict__ rows, const SamplerParams p, int* __
             }
         }
         const unsigned hits = __ballot_sync(kFullMask, hit);
-        if (lane == 0 && hits) atomicMin(&pi, w*32 + __ffs(hits) - 1);
+        if (lane == 0 && hits) atomicMin(&pi, w * 32 + __ffs(hits) - 1);
         __syncthreads();
         if (i == pi && (!drawn || i < n)) out[t] = (int) item;
         if constexpr (drawn) {
@@ -406,7 +403,7 @@ bool try_sample_compact(const float* logits, int rows, int vocab, const SamplerP
     const bool bounded = p.top_k > 32 && p.top_k <= kSamplerNarrowMax &&
                          p.top_p > 0.f && p.top_p <= 1.f && p.min_p >= 0.f && p.min_p <= 1.f;
     const bool floor = p.top_k <= 0 && p.top_p == 1.f && p.min_p > 0.f && p.min_p <= 1.f;
-    const bool nucleus = p.top_k == 0 && p.top_p > 0.f && p.top_p < 1.f && p.min_p >= 0.f &&
+    const bool nucleus = p.top_k <= 0 && p.top_p > 0.f && p.top_p < 1.f && p.min_p >= 0.f &&
                          p.min_p <= 1.f && p.min_keep == 1 && !p.logit_bias;
     const bool drawn = p.draw_drafts && p.n_drawn > 0 && p.n_drawn < rows && p.q_n == 4 &&
                        p.drafts && p.q_ids && p.q_p;

@@ -71,10 +71,15 @@ public:
 
     /// Some expert is (or may be) off the card: windows hand those pairs off and prompts stage them.
     bool off_card() const;
-    /// A single GPU, validated host geometry and a matching activation index.
-    bool device_order() const;
+    /// Every expert of every layer in the current tables resides on the main card.
+    bool all_on_card() const;
+    /// Whether step 0 of solo MTP drafting should wait on RAM experts through the doorbell.
+    bool draft_ram_step0() const;
     /// Layer l's device table: n_expert blob addresses on the card, 0 off it.
     const unsigned long long* tab(int l) const;
+
+    /// The off-card tier's choice log doubles as the window router's output, rows * k IDs per layer.
+    int32_t* choices(int l, int rows) const;
 
     /// Before a window: the copies the one before carried land and the tables are written again (on `stream`) when the
     /// placement moved. The doorbell's thread spins from here.
@@ -103,9 +108,10 @@ public:
     bool advance_prompt(std::string& err);
     /// Temporary routed hits otherwise counted as RAM by the underlying tier.
     int64_t routed_hits() const;
+    void report_copies(int64_t& slots, uint64_t& bytes, const PromptLayers* retained) const;
     /// After layer l's router: the rows and choices of the pairs off the card to the host (`x` the experts' latent input
-    /// rows); and the window's choices into the log.
-    void ring(int l, int rows, const float* x, const int32_t* ids, cudaStream_t stream);
+    /// rows). The router has already written the choices into this layer's log.
+    void ring(int l, int rows, const float* x, cudaStream_t stream);
     /// A drafter's layer (no log, no CPU pool): only the pairs of the experts a second card holds go through the doorbell,
     /// and merge_peer lays their rows in; the rows of the others off the cards are left as they were (zeroed).
     bool peer() const;
@@ -113,7 +119,7 @@ public:
     void merge_peer(int l, int rows, const int32_t* ids, float* out, cudaStream_t stream);
     /// After the card's own pairs: the host's rows of layer l into `out` (row r * k + slot); then the layer's event. While
     /// it waits on the host, `warm_bytes` at `warm` (the next weights the window reads) come into L2.
-    void merge(int l, int rows, const int32_t* ids, float* out, cudaStream_t stream, const void* warm = nullptr,
+    void merge(int l, int rows, float* out, cudaStream_t stream, const void* warm = nullptr,
                size_t warm_bytes = 0);
     /// Once the window is launched: the window before's choices through the tier's lookups and promotions, then each
     /// layer's writes wait for its own merge or a later group boundary.

@@ -1,6 +1,7 @@
 // One private plane per task. Runs before the doorbell thread exists.
 #pragma once
 #include "basalt/kernels/cpu/pool.hpp"
+#include "basalt/platform/compiler.hpp"
 #include "planes.hpp"
 #include <atomic>
 #include <vector>
@@ -15,7 +16,9 @@ struct Placement {
         auto& work = *static_cast<Placement*>(context);
         auto* p = work.host[idx];
         if (work.inverse) revert(p);
-        else if (!arrange(p)) work.rejected.store(true, std::memory_order_relaxed);
+        else if constexpr (platform::kX86) {
+            if (!arrange(p)) work.rejected.store(true, std::memory_order_relaxed);
+        }
     }
     bool apply(ExpertPool& pool, bool undo) {
         inverse = undo;

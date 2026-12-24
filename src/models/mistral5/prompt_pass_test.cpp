@@ -1,5 +1,9 @@
 // src/models/mistral5/prompt_pass_test.cpp - adjacent prompt pieces can share staging.
 #include "models/mistral5/prompt_pass.hpp"
+#include "models/mistral5/pass_plan.hpp"
+#include "models/mistral5/prompt_cpu_plan.hpp"
+
+#include "models/mistral5/prompt_refill.hpp"
 
 #include <cstdio>
 
@@ -9,15 +13,25 @@ namespace {
 
 constexpr int piece = 16384, half = piece / 2;
 
-static_assert(joined_pass(6 * half + 320, piece, half, 8).chunks == 4);
-static_assert(joined_pass(6 * half + 321, piece, half, 7).rows == 6 * half + 321);
-static_assert(joined_pass(7 * half, piece, half, 6).rows == 4 * half);
-static_assert(joined_pass(7 * half + 321, piece, half, 7).rows == 4 * half);
-static_assert(joined_pass(8 * half, piece, half, 8).rows == 8 * half);
-static_assert(joined_pass(8 * half + 321, piece, half, 8).rows == 6 * half);
-
 constexpr PromptPass plan(int remaining, int capacity = 5, int width = half, bool alone = true) {
     return prompt_pass(prompt_lookahead(remaining, piece, alone), piece, width, capacity);
+}
+
+// A short stream can hold the end of a joined solo read, but not an intervening full chunk.
+bool check_rides() {
+    const auto take = [](int n, int width, int cap, bool joined, int ride, int available) {
+        const int offered = prompt_pass_rows(n, piece, width, cap, joined, available ? ride : 0);
+        return std::min(offered, width * pass_chunks(offered, width, cap, available, 16));
+    };
+    return take(piece + 321, piece, 1, false, 321, 512) == piece + 321 &&
+           take(2 * piece + 4096, piece, 2, true, 4096, 4096) == 2 * piece + 4096 &&
+           take(2 * piece + 321, half, 4, false, 321, 512) == 2 * piece + 321 &&
+           take(4 * piece + 321, half, 8, true, 321, 512) == 4 * piece + 321 &&
+           take(3 * piece + 321, piece, 2, true, 321, 512) == 2 * piece &&
+           take(piece + 321, piece, 1, false, 321, 0) == piece &&
+           take(piece + 513, piece, 1, false, 513, 512) == piece &&
+           take(2 * piece, piece, 1, false, 321, 512) == piece &&
+           take(piece + 16, piece, 1, false, 0, 512) == piece;
 }
 
 static_assert(prompt_capture(9530, 9545, 0, 9545, 8192, 3, 16).rows_in(1) == 1338);
@@ -71,6 +85,34 @@ static_assert(plan(5 * half + 81, 6).rows == 5 * half + 81);
 static_assert(plan(3 * piece, 6).rows == 3 * piece);
 static_assert(plan(3 * piece + 1, 6).rows == 2 * piece);
 
+static_assert(joined_pass(4 * piece, piece, half, 8).rows == 4 * piece);
+static_assert(joined_pass(4 * piece, piece, half, 7).rows < 4 * piece);
+static_assert(joined_pass(3 * piece + 321, piece, half, 7).rows == 3 * piece + 321);
+static_assert(joined_pass(3 * piece + 320, piece, half, 7).rows <= 3 * piece);
+
+bool refill_check() {
+    struct Tier {
+        struct Location { const void* dev; };
+        uint8_t blob[4]{};
+        bool pinned = true;
+        bool closed_wanted(int) const { return false; }
+        Location locate(int, int e) const { return {e < 4 ? nullptr : blob}; }
+        const uint8_t* pinned_blob(int, int e) const { return pinned ? blob + e : nullptr; }
+    } tier;
+    PromptRefill r;
+    if (r.plan(tier, 3) || r.count || !r.plan(tier, 5) || r.count != 4) return false;
+    uint8_t first[4]{}, rest[6]{};
+    for (int n = 0; n < 10; ++n) {
+        auto* p = r.ptr(first, rest, 5, n / 5, n % 5, 1);
+        if (p != (n < 4 ? first + n : rest + (n - 4))) return false;
+    }
+    tier.pinned = false;
+    if (r.plan(tier, 5) || r.count) return false;
+    return r.final_pass(half, half, half, half + 16, true, 0, 0, 16) &&
+           !r.final_pass(half, half, half, half + 17, true, 0, 0, 16) &&
+           !r.final_pass(half, half, half, half, false, 1, 0, 16);
+}
+
 // A three-buffer pass may regroup whole chunks. Keep all short tails unchanged.
 bool check(int remaining, int width, int capacity, bool alone) {
     const PromptPass p = plan(remaining, capacity, width, alone);
@@ -91,8 +133,8 @@ bool check(int remaining, int width, int capacity, bool alone) {
     return got == (fits ? first + second : first);
 }
 
-// Make the private stream region explicit. The query rows, the spare
-// chunk and the last unaligned cell must stay outside every buffer.
+// Keep live rows, the guard chunk and any bytes past the aligned end
+// outside every temporary buffer.
 constexpr int64_t chunk_bytes = 4096LL * (3 * 3072 + 2) * 4;
 constexpr int64_t high = 1043037;
 constexpr auto offset(int n, int64_t p, int64_t end = high, int64_t stride = 6544) {
@@ -128,7 +170,22 @@ bool check_tail() {
 }  // namespace
 
 int main() {
-    if (!check_tail()) return 1;
+    if (!check_tail() || !refill_check() || !check_rides()) return 1;
+    int32_t bounds[513];
+    PromptSet late;
+    late.set();
+    for (int i = 0; i <= 512; ++i) bounds[i] = i;
+    for (int workers : {0, 1, 2, 8, 15, 32, 128}) {
+        const auto picked = prompt_cpu_plan(bounds, late, workers);
+        const int expected = workers < 2 ? 0 : std::min(kHostRows, 8 * workers);
+        if ((int) picked.count() != expected || picked[expected]) return 1;
+    }
+    // A larger group must stay on device. Omitting the host tiles preserves the following offsets.
+    for (int i = 1; i <= 512; ++i) bounds[i] += 2;
+    const auto small = prompt_cpu_plan(bounds, late, 4);
+    if (small[0] || !small[1] || small.count() != 32) return 1;
+    prompt_cpu_omit(small, bounds);
+    if (bounds[1] != 3 || bounds[33] != 3 || bounds[512] != 482) return 1;
     for (const bool alone : {false, true})
         for (const int width : {512, 4096, 7168, half, piece})
             for (const int capacity : {1, 2, 3, 4, 5, 6, 7, 8, 32})

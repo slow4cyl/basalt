@@ -409,7 +409,6 @@ bool load_request(const basalt::program::CommonOptions& o, const basalt::core::M
     lreq.max_context = o.max_context;
     lreq.sessions = std::max(o.batch, 1);
     lreq.vision = o.vision;
-    lreq.vision_stream = o.vision_stream;
     lreq.expert_profile = o.expert_profile;
     const std::string key = profile_key(model_file.meta());
     {   // what the engine ships for this pack must be there; --expert-profile stands in for the main one
@@ -445,6 +444,7 @@ bool load_request(const basalt::program::CommonOptions& o, const basalt::core::M
     lreq.profile_dir = basalt::platform::install_root() + "/data/profiles";
     lreq.draft_experts = o.draft_experts;
     lreq.diag_tier_frozen = o.diag_tier_frozen;
+    lreq.reproducible = o.reproducible;
     lreq.kv = o.kv;
     lreq.ple_io = o.ple_io;
     lreq.rope = o.rope;
@@ -587,6 +587,8 @@ int run_session_model(basalt::program::CommonOptions& o, const basalt::model::Mo
         if (sampler.greedy) basalt::log::info("basalt generate", "sampling greedy");
         else basalt::log::info("basalt generate", "sampling temperature=%g top_k=%d top_p=%g seed=%llu", (double) sampler.temperature, sampler.top_k, (double) sampler.top_p, (unsigned long long) sampler.seed);
         return adapter_generate(started.sessions.front().get(), o.tokens, o.max_new, stop, o.images, o.image_at, oracle, o.diag_teacher, sampler);
+    } catch (const std::bad_alloc&) {
+        return fatal_start_error("out of memory: the host refused an allocation" + basalt::platform::commit_headroom_note());
     } catch (const std::exception& e) {
         return fatal_start_error(e.what());
     }

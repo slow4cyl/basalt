@@ -5,6 +5,8 @@
 
 #include <cuda_runtime.h>
 
+#include <atomic>
+#include <cstdint>
 #include <stdexcept>
 #include <string>
 
@@ -35,14 +37,15 @@ __global__ void __launch_bounds__(kPlanThreads) moe_plan_kernel(const int32_t* _
     int32_t* first = count + n_expert;                             // [n_expert]: the expert's first entry
     int32_t* wcnt = first + n_expert;                              // [kPlanThreads / 32][n_expert]: plan_entries' counts
     int32_t* sid = wcnt + kPlanThreads / 32 * n_expert;            // [n]: the pairs' experts
-    __shared__ int wsum[kPlanThreads / 32][2];                     // each warp's entries and groups
+    __shared__ uint32_t wsum[kPlanThreads / 32];                     // each warp's entries and groups
     __shared__ int groups;
     const int e = threadIdx.x, w = e >> 5, lane = e & 31;
     if (e < n_expert) {
         blob[e] = blobs[e];
         count[e] = 0;
     }
-    for (int j = e; j < kPlanThreads / 32 * n_expert; j += kPlanThreads) wcnt[j] = 0;
+    const int warps = min(kPlanThreads / 32, (n + 31) / 32);
+    for (int j = e; j < warps * n_expert; j += kPlanThreads) wcnt[j] = 0;
     pdl_wait();
     pdl_launch_dependents();
     __syncthreads();
@@ -53,36 +56,31 @@ __global__ void __launch_bounds__(kPlanThreads) moe_plan_kernel(const int32_t* _
     }
     __syncthreads();
     const int c = e < n_expert ? count[e] : 0;
-    int s = c, used = c > 0;
+    // Entries and groups both fit in a half word, even for a whole plan.
+    static_assert(kPlanMaxPairs < (1 << 16));
+    uint32_t sum = ((uint32_t) c << 16) + (c > 0);
 #pragma unroll
     for (int o = 1; o < 32; o <<= 1) {
-        const int t = __shfl_up_sync(0xffffffffu, s, o), u = __shfl_up_sync(0xffffffffu, used, o);
-        if (lane >= o) {
-            s += t;
-            used += u;
-        }
+        const uint32_t t = __shfl_up_sync(0xffffffffu, sum, o);
+        if (lane >= o) sum += t;
     }
-    if (lane == 31) {
-        wsum[w][0] = s;
-        wsum[w][1] = used;
-    }
+    if (lane == 31) wsum[w] = sum;
     __syncthreads();
-    int at = 0, g = 0;
-    for (int j = 0; j < w; ++j) {
-        at += wsum[j][0];
-        g += wsum[j][1];
-    }
-    if (e < n_expert) first[e] = at + s - c;
+#pragma unroll
+    for (int j = 0; j < kPlanThreads / 32 - 1; ++j)
+        if (j < w) sum += wsum[j];
+    const int entries = sum >> 16, used = sum & 0xffff;
+    if (e < n_expert) first[e] = entries - c;
     if (c > 0) {
-        gblob[g + used - 1] = blob[e];
-        ptr[g + used - 1] = blob[e];
-        start[g + used - 1] = at + s - c;
+        gblob[used - 1] = blob[e];
+        ptr[used - 1] = blob[e];
+        start[used - 1] = entries - c;
     }
     if (e == kPlanThreads - 1) {   // the totals
-        start[g + used] = at + s;
-        start[g + used + 1] = at + s;
-        *n_groups = g + used;
-        groups = g + used;
+        start[used] = entries;
+        start[used + 1] = entries;
+        *n_groups = used;
+        groups = used;
     }
     __syncthreads();
     if (rec_blobs && e < kPlanAhead) {   // the window's first groups, for the next window's read-ahead
@@ -113,7 +111,7 @@ __global__ void __launch_bounds__(256) sort_count_kernel(const int32_t* __restri
     for (int e = threadIdx.x; e < n_expert; e += blockDim.x) counts[(size_t) blockIdx.x * n_expert + e] = hist[e];
 }
 
-// One block: each expert's first entry (bounds) and each counting block's relative offset within each expert (counts, in place).
+// One block: each expert's first entry (bounds) and each counting block's first entry of each expert (counts, in place).
 __global__ void __launch_bounds__(kMaxExpert) sort_scan_kernel(int32_t* __restrict__ counts, int n_blocks, int n_expert,
                                                                int pairs, int32_t* __restrict__ bounds) {
     constexpr int kWarps = kMaxExpert / 32;
@@ -151,7 +149,7 @@ __global__ void __launch_bounds__(kMaxExpert) sort_scan_kernel(int32_t* __restri
     const int exc = (warp > 0 ? wsum[warp - 1] : 0) + (inc - t);
     if (e < n_expert) {
         bounds[e] = exc;
-        // The scatter adds the global base to each block-local offset in parallel.
+        for (int b = 0; b < n_blocks; ++b) counts[(size_t) b * n_expert + e] += exc;
     }
     if (e == 0) bounds[n_expert] = all;
 }
@@ -164,7 +162,7 @@ template <int kWarps>
 __global__ void __launch_bounds__(kWarps * 32)
 sort_scatter_kernel(const int32_t* __restrict__ ids, int pairs, int k, int n_expert,
                     const int32_t* __restrict__ counts, int32_t* __restrict__ tok, int32_t* __restrict__ dst,
-                    int32_t* __restrict__ exp, const int32_t* __restrict__ bounds) {
+                    int32_t* __restrict__ exp) {
     constexpr int kChunk = kSortPairs / kWarps;
     constexpr int kIters = kChunk / 32;
     static_assert(kChunk * kWarps == kSortPairs && kIters * 32 == kChunk, "scatter tiling");
@@ -190,7 +188,7 @@ sort_scatter_kernel(const int32_t* __restrict__ ids, int pairs, int k, int n_exp
     }
     __syncthreads();
     for (int e = tid; e < n_expert; e += kWarps * 32) {
-        int acc = counts[(size_t) blockIdx.x * n_expert + e] + bounds[e];
+        int acc = counts[(size_t) blockIdx.x * n_expert + e];
 #pragma unroll
         for (int ww = 0; ww < kWarps; ++ww) {
             const int c = s_wcnt[ww * kMaxExpert + e];
@@ -214,6 +212,26 @@ sort_scatter_kernel(const int32_t* __restrict__ ids, int pairs, int k, int n_exp
 
 }  // namespace
 
+void moe_plan_warm(int n_expert) {
+    if (n_expert <= 256 || n_expert > 512) return;
+    // The shared-memory limit belongs to the card the kernel runs on: each card sets its own, once (setting it again
+    // is harmless, so two threads racing on one card need no lock).
+    int dev = -1;
+    if (cudaGetDevice(&dev) != cudaSuccess) {
+        cudaGetLastError();
+        dev = -1;
+    }
+    static std::atomic<uint64_t> set_on{0};
+    const uint64_t bit = dev >= 0 && dev < 64 ? uint64_t(1) << dev : 0;
+    if (bit != 0 && (set_on.load(std::memory_order_acquire) & bit)) return;
+    const size_t max_smem = (size_t) 512 * (2 * sizeof(unsigned long long) + (2 + 512 / 32) * sizeof(int32_t)) +
+                            (size_t) kPlanMaxPairs * sizeof(int32_t);
+    if (cudaFuncSetAttribute(moe_plan_kernel<512>, cudaFuncAttributeMaxDynamicSharedMemorySize, (int) max_smem) !=
+        cudaSuccess)
+        throw std::runtime_error("moe_plan: the 512-expert plan's shared memory");
+    if (bit != 0) set_on.fetch_or(bit, std::memory_order_release);
+}
+
 void moe_plan(const int32_t* ids, int rows, int k, int n_expert, const unsigned long long* blobs, unsigned long long* ptr,
               int32_t* start, int32_t* n_groups, int32_t* dst, int32_t* tok, void* stream, uint32_t* tally,
               unsigned long long* rec_blobs, int32_t* rec_n) {
@@ -228,10 +246,7 @@ void moe_plan(const int32_t* ids, int rows, int k, int n_expert, const unsigned 
         launch_pdl(moe_plan_kernel<256>, dim3(1), dim3(256), smem(256), (cudaStream_t) stream, ids, n, n_expert, blobs, ptr,
                    start, n_groups, dst, tok, k, tally, rec_blobs, rec_n);
     else {
-        static const bool wide = cudaFuncSetAttribute(moe_plan_kernel<512>, cudaFuncAttributeMaxDynamicSharedMemorySize,
-                                                      (int) smem(512) - (int) ((size_t) n * sizeof(int32_t)) +
-                                                          kPlanMaxPairs * (int) sizeof(int32_t)) == cudaSuccess;
-        if (!wide) throw std::runtime_error("moe_plan: the 512-expert plan's shared memory");
+        moe_plan_warm(n_expert);
         launch_pdl(moe_plan_kernel<512>, dim3(1), dim3(512), smem(512), (cudaStream_t) stream, ids, n, n_expert, blobs, ptr,
                    start, n_groups, dst, tok, k, tally, rec_blobs, rec_n);
     }
@@ -252,7 +267,7 @@ void moe_sort(const int32_t* ids, int rows, int k, int n_expert, void* scratch, 
     check("moe_sort/count");
     sort_scan_kernel<<<1, kMaxExpert, 0, s>>>(counts, nb, n_expert, pairs, bounds);
     check("moe_sort/scan");
-    sort_scatter_kernel<kScatWarps><<<nb, kScatWarps * 32, 0, s>>>(ids, pairs, k, n_expert, counts, tok, dst, exp, bounds);
+    sort_scatter_kernel<kScatWarps><<<nb, kScatWarps * 32, 0, s>>>(ids, pairs, k, n_expert, counts, tok, dst, exp);
     check("moe_sort/scatter");
 }
 

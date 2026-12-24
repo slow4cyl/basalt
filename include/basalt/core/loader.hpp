@@ -88,7 +88,7 @@ public:
     void append(const LoadPlan& other);
     /// Appends every item of `other` as append() does, except that one whose file range and conversion a device item of
     /// this plan already reads becomes a copy of that item's destination (made after the reads, counted once): the
-    /// file is read once for both.
+    /// file is read once for both. Host reads with a completion stay in the read round.
     void append_reusing(const LoadPlan& other);
     /// Every device item whose destination lies in [dev_base, dev_base + bytes) lands at the same offset of `host`
     /// instead: a host image of that device region, laid out as the region would be.
@@ -149,6 +149,20 @@ private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };
+
+/// Minimum range and free-RAM margin required before a load uses and retains the OS page cache.
+inline constexpr uint64_t kPageCacheMinBytes = 1ull << 30;
+inline constexpr uint64_t kPageCacheMarginBytes = 32ull << 30;
+
+/// Pure headroom predicate: true when `file_bytes` is at least kPageCacheMinBytes and both `available_bytes` and
+/// `cgroup_limit_bytes` cover `file_bytes + extra_host_bytes + kPageCacheMarginBytes` without overflow.
+bool page_cache_fits(uint64_t file_bytes, uint64_t extra_host_bytes,
+                     uint64_t available_bytes, uint64_t cgroup_limit_bytes);
+
+/// Live host-memory check using `platform::host_available_memory()`: the file pages against the free RAM alone, since
+/// they take no commit charge. Optionally writes that free RAM to `available_bytes_out`.
+bool should_keep_page_cache(uint64_t file_bytes, uint64_t extra_host_bytes = 0,
+                            uint64_t* available_bytes_out = nullptr);
 
 /// The one pass of a start: announces the bytes `plan` counts as the start's total and each destination's share of it,
 /// then places them with `loader`, whose staging is freed after it (a start that serves keeps its loader, not its pinned

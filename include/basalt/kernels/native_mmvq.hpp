@@ -170,30 +170,25 @@ void native_iq4_nl_mmvq(const void* weights, const void* x_q8_1, float* y,
 /// times d_x d_w into fp32, in one fixed order (src/kernels/cuda/native_mmvq_mx.cu). n_out a multiple of 16, any ncols;
 /// every column bitwise equal to a single-column call.
 void native_mxfp8_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream);
-
-// Optional solo 3072 x 262144 head. The conversion and its read-only preflight
-// use the idle score buffer, never a second permanent projection. Only switch
-// before a forward or before restoring the last window from its input rows.
-bool mx_head_layout(uint8_t* weights, const float* norm, void* scratch, size_t bytes, bool encode, bool dry,
-                    bool& supported, void* stream);
-void mx_head_take(const uint8_t* weights, const int32_t* ids, int n, uint8_t* out, void* stream);
-// 1..16 or 32 rows. Rank 0 uses the min_p floor, otherwise retain at least top
-// rank (1..64). Reserve 32 MiB at y (64 MiB for 32 rows), aligned to 128 bytes,
-// including the temporary lists. Other widths require the native projection.
-void mx_head_bound(const float* norm, const uint8_t* weights, const void* xq, float* y, int rows, int rank, void* stream);
-
-/// An unpaired 3072-input MXFP8 up projection followed by clamped squared ReLU and Q8_1.
-/// Input and output codes must be disjoint. Returns false without launching on unsupported shapes or devices.
-bool native_mxfp8_relu_q8_1(const uint8_t* w, const void* xq, void* yq, int rows, int cols, float cap, void* stream);
-/// Temporarily use idle device scratch to rearrange a private 3072 x (4096 or 12288)
-/// resident matrix. Leaves the original untouched when packed is false on success.
+/// The same product from the activations repacked once by native_mxfp8_pack_act: a lane reads its columns' codes and scales
+/// as two 8-byte loads, which is faster than native_mxfp8_mmvq's loads from the Q8_1 blocks from 17 columns on (it runs the
+/// 4-tile kernel). Every column is bitwise equal to native_mxfp8_mmvq's. `packed` is 16-byte aligned and
+/// native_mxfp8_packed_bytes(n_in, ncols) long; the pack and the product run on `stream`, in that order.
+size_t native_mxfp8_packed_bytes(int n_in, int ncols);
+void native_mxfp8_pack_act(const void* x_q8_1, void* packed, int n_in, int ncols, void* stream);
+void native_mxfp8_mmvq_packed(const void* weights, const void* packed, float* y, int n_in, int n_out, int ncols, void* stream);
+/// Rearrange a 3072 x {2048, 4096, 6144, 12288} MXFP8 matrix in place into 16-row paired tiles using temporary device
+/// scratch (size + 4 bytes). Leaves weights untouched with packed=false if any non-finite E4M3 code is found.
 bool native_mxfp8_pairs(uint8_t* weights, int n_in, void* scratch, size_t bytes, bool& packed);
-/// Try a compact 32-column layout for 17 to 32 input columns. Provide K * 36
-/// disjoint scratch bytes even for a tail. A false result leaves them untouched.
-bool native_mxfp8_full32(const uint8_t* w, const void* xq, float* y, int K, int rows, bool paired,
-                         void* scratch, std::size_t bytes, void* stream, int cols = 32);
-/// The same MMVQ over a matrix accepted by native_mxfp8_pairs. Up to 32 columns.
+/// Paired-layout MXFP8 MMVQ (3072 output rows, K in {2048, 4096, 6144, 12288}, ncols 1..32; skips zero pairs at 1..4).
 void native_mxfp8_paired_mmvq(const uint8_t* w, const void* xq, float* y, int n_in, int ncols, void* stream);
+/// Single-pass 32-column packed-activation MXFP8 GEMV using 128B-aligned disjoint scratch (>= K * 36 bytes).
+bool native_mxfp8_full32(const uint8_t* w, const void* xq, float* y, int K, int rows, bool paired,
+                         void* scratch, size_t bytes, void* stream);
+/// Same as native_mxfp8_mmvq, writing column c at y + c * ld_y (ld_y >= n_out). Useful for vocab-sharded heads where
+/// Rank 0 writes [0..r0) directly into a [ncols][n_vocab] output buffer.
+void native_mxfp8_mmvq_strided(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ld_y,
+                               int ncols, void* stream);
 /// Two equal-shape MXFP8 matrices sharing one Q8_1 activation buffer in one launch: each output is bitwise equal to its
 /// own native_mxfp8_mmvq call.
 void native_mxfp8_mmvq_pair(const void* weights0, const void* weights1, const void* x_q8_1, float* y0, float* y1,
@@ -209,6 +204,14 @@ void native_mxfp8_mmvq_grouped(const void* weights, const void* x_q8_1, float* y
 void native_mxfp8_mmvq_rows(const void* weights, const void* x_q8_1, int n_in, const int* list, const int* count, int cap,
                             int ncols, float* y, void* stream);
 void native_bf16_mmvq(const void* weights, const void* x_q8_1, float* y, int n_in, int n_out, int ncols, void* stream);
+/// Most columns of the MXFP8 GEMV with a fused epilogue below (its blocks hold all columns of 32 output rows).
+inline constexpr int kMxEpiMaxCols = 16;
+/// native_mxfp8_mmvq, then the clamped ReLU^2 of every output (cap * tanh(y / cap) above 0, squared; 0 at or below 0)
+/// quantized to q8_1 rows of n_out values at q_out (column c's at c * n_out / 32 blocks), in one launch: the bits of
+/// native_mxfp8_mmvq into an FP32 buffer and then a separate ReLU^2 + q8_1 kernel, without the FP32 round trip. n_in a
+/// multiple of 128, n_out of 32, ncols 1..kMxEpiMaxCols; q_out must not overlap x_q8_1.
+void native_mxfp8_mmvq_relu2_q8_1(const void* weights, const void* x_q8_1, void* q_out, int n_in, int n_out, int ncols,
+                                  float cap, void* stream);
 
 bool native_mmvq_supported(int ggml_type) noexcept;
 std::size_t native_mmvq_weight_bytes(int ggml_type, int n_in, int n_out);

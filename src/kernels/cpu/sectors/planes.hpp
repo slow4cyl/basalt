@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <cstddef>
 #include <cstring>
-#include <immintrin.h>
 namespace basalt::kernels::cpu::sectors {
 inline constexpr size_t kPlane = 1671168;
 inline constexpr size_t kTile = 139264;
@@ -62,51 +61,15 @@ inline void revert(uint8_t* plane) {
     }
 }
 
-inline void store(uint8_t* p, __m256i x) {
-    const auto low = _mm256_castsi256_si128(x);
-    const auto high = _mm256_extracti128_si256(x, 1);
-    _mm_storel_epi64(reinterpret_cast<__m128i*>(p), low);
-    _mm_storel_epi64(reinterpret_cast<__m128i*>(p + 512), _mm_srli_si128(low, 8));
-    _mm_storel_epi64(reinterpret_cast<__m128i*>(p + 256), high);
-    _mm_storel_epi64(reinterpret_cast<__m128i*>(p + 768), _mm_srli_si128(high, 8));
-}
-// Rearrange all nibbles even if an exponent falls outside the fast path. The
-// caller can then undo the whole operation without a second copy of the model.
-inline bool arrange(uint8_t* plane) {
-    alignas(64) uint8_t tmp[kTile];
-    int outside = 0;
-    const __m128i lo = _mm_set1_epi8(15);
-    for (int tile = 0; tile < kTiles; ++tile, plane += kTile) {
-        for (int b = 0; b < 128; ++b) {
-            uint8_t* lane = tmp + (b & 1) * kParity;
-            uint8_t* scale = lane + (b >> 1) * 64;
-            uint8_t* qs = lane + 4096 + (b >> 1) * 1024;
-            for (int t = 0; t < 32; t += 4) {
-                __m256i x[4];
-                for (int i = 0; i < 4; ++i) {
-                    const int r = (t & 16) * 2 + ((t + i) & 15) / 2 + 8 * (i & 1);
-                    const uint8_t* p = plane + r * kStride + 17 * b;
-                    const uint8_t* q = p + 16 * kStride;
-                    scale[r] = *p;
-                    scale[r + 16] = *q;
-                    outside |= unsigned(*p - 48) > 122u;
-                    outside |= unsigned(*q - 48) > 122u;
-                    __m128i a = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 1));
-                    __m128i d = _mm_loadu_si128(reinterpret_cast<const __m128i*>(q + 1));
-                    __m128i even = _mm_or_si128(_mm_and_si128(lo, a), _mm_andnot_si128(lo, _mm_slli_epi16(d, 4)));
-                    __m128i odd = _mm_or_si128(_mm_and_si128(lo, _mm_srli_epi16(a, 4)), _mm_andnot_si128(lo, d));
-                    x[i] = _mm256_set_m128i(odd, even);
-                }
-                __m256i t0 = _mm256_unpacklo_epi16(x[0], x[1]), t1 = _mm256_unpackhi_epi16(x[0], x[1]);
-                __m256i t2 = _mm256_unpacklo_epi16(x[2], x[3]), t3 = _mm256_unpackhi_epi16(x[2], x[3]);
-                store(qs + 2 * t,       _mm256_unpacklo_epi32(t0, t2));
-                store(qs + 2 * t + 64,  _mm256_unpackhi_epi32(t0, t2));
-                store(qs + 2 * t + 128, _mm256_unpacklo_epi32(t1, t3));
-                store(qs + 2 * t + 192, _mm256_unpackhi_epi32(t1, t3));
-            }
-        }
-        std::memcpy(plane, tmp, kTile);
-    }
-    return outside == 0;
-}
+struct Entry { uint32_t index, input, adjust; };
+struct alignas(64) Plan {
+    Entry terms[2][8][64];
+    int used[2][8];
+    bool valid;
+};
+
+// Only the AVX-512 translation unit contains the vector instructions.
+bool arrange(uint8_t* plane);
+void prepare(const uint8_t* input, Plan& plan);
+void apply(const uint8_t* plane, const Plan& plan, float* dst, int lo, int hi);
 } // namespace basalt::kernels::cpu::sectors

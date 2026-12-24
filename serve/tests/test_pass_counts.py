@@ -79,10 +79,21 @@ class PassCounts(unittest.TestCase):
                 self.assertIsNone(svc.history[-1]["pcie_share"])
                 self.assertEqual(svc.prom.drafts_offered, 0)
 
+    def test_incomplete_pcie_counts_leave_transfer_shares_unknown(self):
+        svc = self.service(FIRST, dict(SECOND, offloaded=None))
+        self.complete(svc)
+        r = svc.history[-1]
+        self.assertEqual(r["hit_rate"], 0.833)
+        self.assertIsNone(r["pcie_share"])
+        self.assertIsNone(r["ssd_share"])
+
     def test_no_new_done_never_recounts_previous(self):
-        svc = self.service(FIRST, None)
+        svc = self.service(FIRST, None, None, None)
         t = self.complete(svc)
         self.assertEqual((t["draft_n"], t["draft_n_accepted"], t["decode_windows"]), (14, 10, 10))
+        self.assertIsNone(self.complete(svc))
+        self.assertIsNone(svc.history[-1]["drafts_offered"])
+        self.assertEqual(svc.prom.drafts_offered, 14)
 
     def test_disconnect_drains_the_last_pass(self):
         svc = self.service(FIRST, SECOND)

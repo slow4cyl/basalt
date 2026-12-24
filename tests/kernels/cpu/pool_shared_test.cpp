@@ -114,6 +114,13 @@ int main(int argc, char** argv) {
         ok = ok && cpu::plan_l3_worker_groups(4, 62, {{62, 63, 64, 65}, {66, 67, 68, 69}},
                                               {62, 63, 64, 65, 66, 67, 68, 69}).empty();
         ok = ok && cpu::plan_l3_worker_groups(1, 0, l3_2, a16).empty();
+        // Reserve the driver's core and use only the allowed physical cores of each cache.
+        const auto split = cpu::plan_l3_driver_groups(5, 3, l3_2_smt, {1, 6, 8, 12, 15});
+        ok = ok && split == std::vector<std::vector<int>>{{8, 12, 15}, {1, 6}};
+        ok = ok && cpu::plan_l3_driver_groups(6, 3, l3_2_smt, {1, 6, 8, 12, 15}).empty();
+        ok = ok && cpu::plan_l3_driver_groups(4, 3, l3_2_smt, {1, 8, 12, 15}).empty();
+        ok = ok && cpu::plan_l3_driver_groups(4, 25, l3_2_smt, a16).empty();
+        ok = ok && cpu::plan_l3_driver_groups(4, 3, l3_2_smt, {1, 65, 8, 9}).empty();
         // 7. YieldSpin short and timed-yield iterations complete cleanly
         cpu::YieldSpin spin(std::chrono::microseconds(1));
         for (int i = 0; i < 256; ++i) spin();
@@ -122,9 +129,9 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
-    if (!cpu::cpu_avx2_ok()) {
-        std::printf("CPU lacks AVX2: pool_shared_test SKIPPED\n");
-        return 0;
+    if (!cpu::cpu_kernels_ok()) {
+        std::printf("pool_shared_test SKIPPED: neither AVX2 nor NEON is available\n");
+        return 77;
     }
     cpu::NativeFmt fmt;
     std::string err;

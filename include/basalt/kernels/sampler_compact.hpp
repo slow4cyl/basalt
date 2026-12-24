@@ -1,4 +1,4 @@
-// Exact short-list sampler for a single Mistral5 session.
+// Exact short-list sampler for a single session.
 #pragma once
 #include "basalt/kernels/sampler.hpp"
 

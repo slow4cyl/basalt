@@ -21,7 +21,7 @@ class ServiceFinish:
             st.update(busy=True, phase="reading the prompt", prompt_tokens=len(ids),
                       generated=0, started=time.time(), first_token=None, tool=None, tail="",
                       path=path, prompt_ms=None, decode_ms=None, decoded=None, passes=None, windows=None,
-                      window_tokens=None, pass_counts=None,
+                      window_tokens=None, pass_counts={},
                       max_tokens=max_new, slot=None, reused=None, thread=threading.get_ident(),
                       api="anthropic" if path == "/v1/messages" else "openai",
                       model=getattr(self.request_ctx, "model", None) or self.model)
@@ -37,19 +37,16 @@ class ServiceFinish:
             st["run_windows"] = st["run_tokens"] = 0
             if not isinstance(run_last, dict) or run_last is pass_last0:
                 return  # no new DONE
-            # Each engine record already includes its runs. Keep only counters reported by every pass.
+            # A partial numerator or denominator would give a misleading rate.
+            # Keep a group unknown once any completed pass omits one of its counters.
             totals = st["pass_counts"]
-            if totals is None:
-                totals = st["pass_counts"] = {key: 0 for group in _COUNTER_GROUPS for key in group}
+            # Older engines report file reads against lookups alone. Don't mix the two denominators.
+            if totals and (totals["offloaded"] is None) != (run_last.get("offloaded") is None):
+                totals["file_reads"] = None
             for group in _COUNTER_GROUPS:
-                if group[0] not in totals:
-                    continue
-                if all(run_last.get(key) is not None for key in group):
-                    for key in group:
-                        totals[key] += run_last[key]
-                else:
-                    for key in group:
-                        del totals[key]
+                complete = all(totals.get(key, 0) is not None and run_last.get(key) is not None for key in group)
+                for key in group:
+                    totals[key] = totals.get(key, 0) + run_last[key] if complete else None
             if run_last.get("windows"):
                 # the pass's windows as the engine counted them over all its runs (solo and slot)
                 st["windows"] = (st.get("windows") or 0) + run_last["windows"]
@@ -61,7 +58,7 @@ class ServiceFinish:
                 st["decoded"] = (st.get("decoded") or 0) + int(run_last.get("generated") or 0)
                 st["passes"] = (st.get("passes") or 0) + 1
 
-    def _settle_request(self, st, par, path, *, ids, n, finish, cancel, engine_last0, before, reused0, prompt_ms0,
+    def _settle_request(self, st, par, path, *, ids, n, finish, cancel, before, reused0, prompt_ms0,
                         arrived, admitted, kv_refused, cut_thinking, raw_ids):
         """Settle status and history under the fifo, before the next request sets its own; the request's timings (None
         when no DONE line arrived). `cut_thinking`: the cap ended the reply inside the thinking; `raw_ids`: the
@@ -69,14 +66,9 @@ class ServiceFinish:
         timings = None
         with self.status_lock:
             if st.get("busy"):
-                # same object as before: no DONE arrived
-                last = dict(getattr(self.engine, "last", {}) or {}) \
-                    if getattr(self.engine, "last", None) is not engine_last0 else {}
-                counts = st["pass_counts"]
-                if last and counts is not None:
-                    for group in _COUNTER_GROUPS:
-                        for key in group:
-                            last[key] = counts.get(key)
+                # Only a new DONE populates pass_counts. Leave the engine's own last pass intact.
+                last = dict(getattr(self.engine, "last", None) or {}) if st["pass_counts"] else {}
+                last.update(st["pass_counts"])
                 if (st.get("passes") or 0) > 1 and last.get("decode_ms") is not None:
                     last["decode_ms"], last["generated"] = st["decode_ms"], st["decoded"]
                 timings = self._finish_request(

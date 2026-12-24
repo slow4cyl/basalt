@@ -1,43 +1,64 @@
 // MXFP4 x Q8_0. The input belongs to one ReLU-squared row. No predicted masks.
 #pragma once
-#include "basalt/kernels/cpu/native_expert.hpp"
+#include <immintrin.h>
 #include "planes.hpp"
 #include <algorithm>
 #include <bit>
-#include <new>
 namespace basalt::kernels::cpu::sectors {
-#if defined(__AVX512VBMI__)
-namespace matched {
-struct Step {
-    struct Word {uint32_t offsets,input;} data[4];
-    uint32_t used, scale,adjust;
-};
-struct alignas(64) Plan {
-    Step step[32][8];
-    int n[32];
-};
+inline void store(uint8_t* p, __m256i x) {
+    const auto low = _mm256_castsi256_si128(x);
+    const auto high = _mm256_extracti128_si256(x, 1);
+    _mm_storel_epi64(reinterpret_cast<__m128i*>(p), low);
+    _mm_storel_epi64(reinterpret_cast<__m128i*>(p + 512), _mm_srli_si128(low, 8));
+    _mm_storel_epi64(reinterpret_cast<__m128i*>(p + 256), high);
+    _mm_storel_epi64(reinterpret_cast<__m128i*>(p + 768), _mm_srli_si128(high, 8));
 }
-#endif
-struct Entry { uint32_t index, input, adjust; };
-struct alignas(64) Plan {
-    union {
-        Entry terms[2][8][64];
-#if defined(__AVX512VBMI__)
-        matched::Plan device;
-        static_assert(sizeof(device) <= sizeof(terms));
-#endif
-    };
-    int used[2][8];
-    bool valid;
-};
+// Rearrange all nibbles even if an exponent falls outside the fast path. The
+// caller can then undo the whole operation without a second copy of the model.
+bool arrange(uint8_t* plane) {
+    alignas(64) uint8_t tmp[kTile];
+    int outside = 0;
+    const __m128i lo = _mm_set1_epi8(15);
+    for (int tile = 0; tile < kTiles; ++tile, plane += kTile) {
+        for (int b = 0; b < 128; ++b) {
+            uint8_t* lane = tmp + (b & 1) * kParity;
+            uint8_t* scale = lane + (b >> 1) * 64;
+            uint8_t* qs = lane + 4096 + (b >> 1) * 1024;
+            for (int t = 0; t < 32; t += 4) {
+                __m256i x[4];
+                for (int i = 0; i < 4; ++i) {
+                    const int r = (t & 16) * 2 + ((t + i) & 15) / 2 + 8 * (i & 1);
+                    const uint8_t* p = plane + r * kStride + 17 * b;
+                    const uint8_t* q = p + 16 * kStride;
+                    scale[r] = *p;
+                    scale[r + 16] = *q;
+                    outside |= unsigned(*p - 48) > 122u;
+                    outside |= unsigned(*q - 48) > 122u;
+                    __m128i a = _mm_loadu_si128(reinterpret_cast<const __m128i*>(p + 1));
+                    __m128i d = _mm_loadu_si128(reinterpret_cast<const __m128i*>(q + 1));
+                    __m128i even = _mm_or_si128(_mm_and_si128(lo, a), _mm_andnot_si128(lo, _mm_slli_epi16(d, 4)));
+                    __m128i odd = _mm_or_si128(_mm_and_si128(lo, _mm_srli_epi16(a, 4)), _mm_andnot_si128(lo, d));
+                    x[i] = _mm256_set_m128i(odd, even);
+                }
+                __m256i t0 = _mm256_unpacklo_epi16(x[0], x[1]), t1 = _mm256_unpackhi_epi16(x[0], x[1]);
+                __m256i t2 = _mm256_unpacklo_epi16(x[2], x[3]), t3 = _mm256_unpackhi_epi16(x[2], x[3]);
+                store(qs + 2 * t,       _mm256_unpacklo_epi32(t0, t2));
+                store(qs + 2 * t + 64,  _mm256_unpackhi_epi32(t0, t2));
+                store(qs + 2 * t + 128, _mm256_unpacklo_epi32(t1, t3));
+                store(qs + 2 * t + 192, _mm256_unpackhi_epi32(t1, t3));
+            }
+        }
+        std::memcpy(plane, tmp, kTile);
+    }
+    return outside == 0;
+}
 
 // Each parity has eight independent dot lanes. Preserve the increasing order
 // of nonzero terms in every lane. Reuse the same address after a skipped term.
 // A half scale is either zero or a normal float in [2^-24,4]. The checked
 // resident E8M0 range [48,170] keeps all nonzero products and sums normal.
 // Zero scales can occur even with nonzero bytes after underflow.
-inline void prepare(const uint8_t* input, Plan& p) {
-    ::new (static_cast<void*>(&p.terms)) Entry[2][8][64];
+void prepare(const uint8_t* input, Plan& p) {
     uint32_t signs = 0;
     p.valid = false;
     for (int a = 0; a < 2; ++a) {
@@ -48,8 +69,7 @@ inline void prepare(const uint8_t* input, Plan& p) {
             std::memcpy(&d, b, sizeof d);
             if (d == 0) continue;
             if (d > 0x4400u) return;
-            uint32_t adjust = std::bit_cast<uint32_t>(_cvtsh_ss(d)) - (128u << 23);
-#pragma GCC unroll 8
+            uint32_t adjust = std::bit_cast<uint32_t>(_mm_cvtss_f32(_mm_cvtph_ps(_mm_cvtsi32_si128(d)))) - (128u << 23);
             for (int g = 0; g < 8; ++g) {
                 const uint32_t u = load32(b + 2 + 4 * g);
                 signs |= u;
@@ -95,23 +115,7 @@ inline Pair product(const uint8_t* lane, const Entry* list, int n, int g, int ha
     return {a,b};
 }
 
-// Keep exceptional input semantics by handing reconstructed canonical rows to
-// the ordinary kernel, using one tile of thread-local scratch on the stack.
-[[gnu::noinline]] inline void fallback(const NativeFmt& f, const uint8_t* plane, const void* hq, float* dst, int lo, int hi) {
-    NativeFmt u = f;
-    u.down_sectors = false;
-    u.n_embd = 32;
-    u.down_off = 0;
-    alignas(64) uint8_t tmp[32 * kStride];
-    for (int r = lo; r < hi; r += 32) {
-        int rows = std::min(hi - r, 32);
-        for (int i = 0; i < rows; ++i) restore_row(plane, r + i, tmp + i * kStride);
-        float* out = dst + r;
-        native_down_rows(u, tmp, &hq, 1, &out, 0, rows);
-    }
-}
-
-[[gnu::noinline]] inline void apply(const uint8_t* plane, const Plan& p, float* dst, int lo, int hi) {
+void apply(const uint8_t* plane, const Plan& p, float* dst, int lo, int hi) {
     for (int r = lo & ~31; r < hi; r += 32) {
         const int half = (r >> 5) & 1;
         const uint8_t* tile = plane + (r >> 6) * kTile;

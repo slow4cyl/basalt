@@ -16,7 +16,6 @@
 #include <string>
 
 namespace basalt::kernels::cpu {
-struct TanhIndex;
 
 /// Bytes of the largest quantized activation any native layer uses (5120 values as Q8_K: 20 x 292).  An EXL3 layer's
 /// activation is n_embd floats and can be larger: size a per-token row with `native_act_stride()`.
@@ -49,8 +48,11 @@ struct NativeFmt {
     float gate_softcap = 0.f, up_softcap = 0.f;   ///< > 0: the softcapped SwiGLU (swiglu.hpp); the caller sets them
     bool gelu = false;                  ///< the GELU gate (swiglu.hpp); the caller sets it
     bool down_sectors = false;          ///< resident MXFP4 down plane, after checked placement
-    const TanhIndex* match_device = nullptr;   ///< optional GPU activation table, owned by the calling session
     float relu2_cap = 0.f;              ///< > 0: no gate rows, h = relu(c tanh(u / c))^2 (native_fmt_gateless)
+    /// true: the down rows are MXFP4 in the column-major layout (mxfp4_permute_down_colmajor), for
+    /// mxfp4_512_sparse_down_rows from the FP32 h and not native_down_rows (which reads block rows); set by the owner of
+    /// the blobs after permuting them (AVX-512 only).
+    bool sparse_down = false;
 };
 
 /// Fills `f` for a layer (`swiglu_limit`: the model's SwiGLU limit, 0 for none; `up_type`: the up rows' type, -1 for

@@ -53,10 +53,15 @@ public:
     /// Tokenize bounded, ordinary proposals using read-only tables.
     bool encode_proposal(std::string_view text, std::vector<int32_t>& out) const;
 
-    /// Immutable plain-piece lookup on tokenizers using ignore_merges, or -1 if absent.
+    /// A plain token for this entire piece, when the tokenizer has an immutable whole-piece map.
     int32_t whole_id(std::string_view bytes) const {
-        return ignore_merges_ && !bytes.empty() ? whole_.find(bytes, raw_) : -1;
+        if (ignore_merges_) return bytes.empty() ? -1 : whole_.find(bytes, raw_);
+        // A single byte needs no merges in byte BPE. SentencePiece byte ids are fallbacks.
+        if (spm_ || bytes.size() != 1 || raw_.empty()) return -1;
+        const int32_t id = byte_id_[(uint8_t) bytes.front()];
+        return is_special(id) ? -1 : id;
     }
+
     /// The raw bytes one token stands for (empty for an id without a token).
     const std::string& token_bytes(int32_t id) const { return raw_[(size_t) id]; }
     /// Whether `id` is a special/control token (token_type 3 or 4).

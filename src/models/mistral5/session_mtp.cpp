@@ -11,7 +11,7 @@
 #include "basalt/kernels/sampler.hpp"
 #include "models/mistral5/experts.hpp"
 #include "models/mistral5/prompt.hpp"
-#include "models/mistral5/prompt_pass.hpp"
+#include "models/mistral5/residency.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -30,12 +30,7 @@ bool Session::mtp_history(Work& w, int64_t pos0, int rows, const int32_t* next, 
         const int n = std::min(w.R, rows - r0);
         if (chunk) prompt_->stage(next + r0, n, pos0 + r0, stream_);
         else stage(w, next + r0, n, pos0 + r0);
-        // The history uses the next token at each position. Check exactly the
-        // slice uploaded above. The following concatenation can overwrite the temporary rows.
-        if (chunk && m_.embedding_host() && reuse_embedding_rows(next + r0, n, g_.n_vocab))
-            embed_prompt(m_.embedding(), w.io, n, E, g_.n_vocab, w.xr, false, w.proj, stream_);
-        else
-            embed_rows(m_.embedding(), w.io, n, E, w.xr, stream_);
+        embed_rows(m_.embedding(), w.io, n, E, w.xr, stream_);
         mtp_concat(w.xr, h + (size_t) r0 * E, mt.enorm, mt.hnorm, g_.rms_eps, n, E, w.proj, stream_);   // proj: 2 E a row and more
         mx8(w, mt.eh, w.proj, n, w.xf);
         bk::rms_norm_rows(w.xf, mt.attn_norm, n, E, g_.rms_eps, w.xa, stream_);
@@ -65,13 +60,10 @@ void Session::draft_rows(int rows, int n, int64_t keys) {
         bk::rms_norm_rows(b.dr.x, mt.moe.norm, rows, E, eps, w.xr, stream_);
         bk::rms_norm_rows(b.dr.x, mt.attn_norm, rows, E, eps, w.xa, stream_);
         sdsa(w, mt.sdsa, mtp_cache_, w.xa, rows, pos, keys, w.upd, false, kMtpState);
-        add(b.dr.x, w.upd, b.dr.res, (int64_t) rows * E, stream_);
-        bk::rms_norm_rows(b.dr.res, mt.ffn_norm, rows, E, eps, w.xf, stream_);
+        bk::add_rms_norm(b.dr.x, w.upd, nullptr, mt.ffn_norm, rows, E, eps, b.dr.res, w.xf, stream_);
         shared_expert(w, mt.moe, w.xf, rows, w.upd);
         moe(w, mt.moe, w.xr, rows, false, w.routed);
-        add(w.routed, w.upd, w.upd, (int64_t) rows * E, stream_);
-        add(w.upd, b.dr.res, w.upd, (int64_t) rows * E, stream_);
-        bk::rms_norm_rows(w.upd, mt.norm, rows, E, eps, w.hn, stream_);
+        bk::add_rms_norm(w.routed, w.upd, b.dr.res, mt.norm, rows, E, eps, nullptr, w.hn, stream_);
         const Mx8& head = m_.draft_head();
         mx8(w, head, w.hn, rows, b.logits);
         float* lp = b.dr.lp + (size_t) j * S * bk::kLogprobStride;   // a subset's probabilities side by side
@@ -174,9 +166,10 @@ void Session::draft_chain(int n, int64_t keys, int first) {
         bk::rms_norm_pair(ds_.x, mt.moe.norm, mt.attn_norm, E, eps, w.xr, w.xa, stream_);
         // the routed experts read the block's input before its mixer: they run on the side stream beside the attention and
         // the shared expert (as a window's blocks)
+        const bool ring = j == 0 && m_.experts()->draft_ram_step0();
         cudaEventRecord(fork_ev_, stream_);
         cudaStreamWaitEvent(side_, fork_ev_, 0);
-        const bool overlap = !m_.experts()->peer() && m_.slots() == 1;
+        const bool overlap = !ring && !m_.experts()->peer() && m_.slots() == 1;
         {
             struct SwapStreams {
                 cudaStream_t &a, &b;
@@ -184,7 +177,7 @@ void Session::draft_chain(int n, int64_t keys, int first) {
             } restore{stream_, side_};
             std::swap(stream_, side_);
             const bk::PdlScope pdl(true, true);
-            moe_start(w, mt.moe, w.xr, 1, false);
+            moe_start(w, mt.moe, w.xr, 1, ring);
             // The latent sum and output projection depend only on the routed branch.
             if (overlap) moe_finish(w, mt.moe, 1, false, w.routed);
         }
@@ -194,7 +187,7 @@ void Session::draft_chain(int n, int64_t keys, int first) {
         shared_expert(w, mt.moe, w.xf, 1, w.upd);
         cudaStreamWaitEvent(stream_, join_ev_, 0);
         bk::pdl_state().plain = 1;  // the first consumer must wait on both branches
-        if (!overlap) moe_finish(w, mt.moe, 1, false, w.routed);
+        if (!overlap) moe_finish(w, mt.moe, 1, ring, w.routed);
         bk::rms_norm_sum(w.routed, w.upd, ds_.res, mt.norm, E, eps, nullptr, w.hn, stream_);
         // the draft head through its 2-bit copy: the pick (its token through the draft map), its probability with the
         // map (as sample_greedy_top_prob leaves it), else its log probability (as row_logprobs)
@@ -211,7 +204,6 @@ void Session::draft_chain(int n, int64_t keys, int first) {
 }
 
 model::Result Session::draft_ready(int64_t pos, int& n) {
-    prepared_ = {};
     ds_.cached_anchor.clear();
     ds_.offered = 0;
     ds_.pending = 0;
@@ -228,6 +220,7 @@ model::Result Session::draft_ready(int64_t pos, int& n) {
 }
 
 model::Result Session::draft_begin(int32_t anchor, int64_t pos, int n) {
+    if (m_.tp2()) return draft_begin_tp2(anchor, pos, n);
     const bool probe = std::exchange(ds_.probe, false);
     if (model::Result r = draft_ready(pos, n); !r.ok() || n == 0) return r;
     std::string err;
@@ -252,7 +245,8 @@ model::Result Session::draft_begin(int32_t anchor, int64_t pos, int n) {
 model::Result Session::draft_pass(int first, int n, int64_t keys) {
     std::string err;
     static_assert(kMaxDrafts < 16);
-    const uint64_t key = ((uint64_t) keys << 9) | ((uint64_t) ds_.collect << 8) | ((uint64_t) first << 4) | (uint64_t) n;
+    const bool ram = first == 0 && m_.experts()->draft_ram_step0();
+    const uint64_t key = draft_graph_key(keys, ds_.collect, first, n, ram);
     try {
         const bk::PdlScope pdl(true, true);
         auto it = ds_.graphs.find(key);
@@ -261,6 +255,10 @@ model::Result Session::draft_pass(int first, int n, int64_t keys) {
         } else if (ds_.direct.insert(key).second) {
             draft_chain(n, keys, first);
         } else {
+            bool stale_bucket = false;
+            for (const auto& kv : ds_.graphs)
+                if (draft_graph_keys(kv.first) != keys) { stale_bucket = true; break; }
+            if (stale_bucket && cudaStreamSynchronize(stream_) == cudaSuccess) evict_graphs(keys);
             core::CapturedGraph gr;
             if (!gr.begin(stream_, err)) return {model::Status::Error, "mistral5: the drafter: " + err};
             draft_chain(n, keys, first);
@@ -274,6 +272,7 @@ model::Result Session::draft_pass(int first, int n, int64_t keys) {
 }
 
 model::Result Session::draft_end(int32_t* ids, float* conf, int max_n, int& n, const DraftNeed& need) {
+    if (m_.tp2()) return draft_end_tp2(ids, conf, max_n, n);
     n = 0;
     if (!m_.mtp()) return {model::Status::NotImplemented, "mistral5: drafting is off (--spec below 2)"};
     if (ds_.pending == 0) return {};

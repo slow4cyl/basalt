@@ -11,27 +11,12 @@
 
 namespace basalt::models::mistral5::park {
 
-// The RAM floor admitted just a suffix. A different owner, or one
-// shortened by settlement, cannot fall back to a full allocation.
-inline bool retained(const core::ConversationCharge& credit, const core::ConversationPrefix* p, size_t unused) {
-    return p && credit.prefix == p && p->valid && p->host_copy && !p->shared && !unused &&
-           credit.bytes && p->storage.size() == credit.bytes;
-}
-
 // Only full, already funded segments are lent. The next MTP key
 // depends on the next token, so the final matching row stays private.
 inline size_t lendable(int64_t positions, int64_t kept, int64_t stride, size_t warm) {
     if (stride <= 0 || positions < kept || kept < 4096 || uint64_t(kept - 1) > SIZE_MAX / size_t(stride)) return 0;
     constexpr size_t page = core::ConversationBuffer::segment_bytes;
     return std::min(warm / page, size_t(kept - 1) * size_t(stride) / page) * page;
-}
-
-// When a later edit advances by just a few segments, keep the old
-// immutable prefix and write the difference into this image's private
-// tail. Bound the extra tail both absolutely and relative to the share.
-constexpr bool keep_extent(size_t saved, size_t wanted) {
-    constexpr size_t segment = core::ConversationBuffer::segment_bytes;
-    return saved >= wanted || (saved % segment == 0 && wanted - saved <= 4 * segment && wanted - saved <= saved / 8);
 }
 
 // Materialize only the portion a write or unmap could destroy. The
@@ -74,6 +59,16 @@ bool restore(const core::ConversationKv& k, Write write, size_t unchanged = 0) {
            k.k.visit(0, k.k.size(), [&](const uint8_t* p, size_t bytes, size_t at) {
                return write(p, bytes, base + at);
            });
+}
+
+// A pageable upload may return before its last bytes land. Drain the
+// session stream before releasing the image, even on a partial error.
+inline bool upload(const core::ConversationKv& k, uint8_t* cells, size_t bytes, cudaStream_t stream, size_t unchanged) {
+    const auto copy = [&](const uint8_t* p, size_t n, size_t at) {
+        return cudaMemcpyAsync(cells + at, p, n, cudaMemcpyHostToDevice, stream) == cudaSuccess;
+    };
+    const bool copied = k.prefix ? restore(k, copy, unchanged) : k.k.visit(0, bytes, copy);
+    return cudaStreamSynchronize(stream) == cudaSuccess && copied;
 }
 
 using Alloc = core::CheckpointBytes::allocator_type;

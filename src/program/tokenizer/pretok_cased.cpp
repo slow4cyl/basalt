@@ -573,7 +573,10 @@ void pretok_cased(const char* text, size_t size, std::vector<size_t>& ends, cons
             if (how.right_digits && pos >= digit_end) {
                 digit_end = cur.next;
                 size_t run = 1;
-                for (size_t q; (q = next_digit(digit_end)) != 0; ++run) digit_end = q;
+                while (size_t next = next_digit(digit_end)) {
+                    digit_end = next;
+                    ++run;
+                }
                 take = (int) ((run - 1) % 3 + 1);
             }
             size_t q = cur.next;

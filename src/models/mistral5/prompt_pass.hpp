@@ -7,23 +7,6 @@
 
 namespace basalt::models::mistral5 {
 
-// Count confirmed repeats with bounded scratch. Colliding IDs can only
-// undercount, so a mostly unique chunk stays on the direct gather.
-inline bool reuse_embedding_rows(const int32_t* tokens, int rows, int vocab) {
-    if (!tokens || rows < 512) return false;
-    std::array<uint32_t, 1024> recent{};
-    const int need = (rows + 7) / 8;
-    int hits = 0;
-    for (int i = 0; i < rows; ++i) {
-        if (tokens[i] < 0 || tokens[i] >= vocab) return false;
-        const uint32_t key = (uint32_t) tokens[i] + 1;
-        uint32_t& tag = recent[(key * 0x9e3779b9u) >> 22];
-        hits += tag == key;
-        tag = key;
-    }
-    return hits >= need;
-}
-
 // A single chunk can overlap the initial transfers with the dense blocks. Beyond 8192 rows
 // the dense work covers the opening two banks for most inputs, then a longer third prefix.
 // Larger chunks already hide nearly all transfers with the ordinary staging pipeline.
@@ -148,6 +131,16 @@ constexpr PromptPass joined_pass(int offered, int piece, int width, int capacity
     return ordinary;
 }
 
+// Size the full chunks first. Only their last pass may use a separate short stream.
+// pass_chunks checks the actual capacity of that stream after the width is known.
+constexpr int prompt_pass_rows(int offered, int piece, int width, int capacity, bool joined, int ride) {
+    const int tail = ride > 0 && offered > ride && offered % piece == ride ? ride : 0;
+    const int whole = offered - tail;
+    const auto plan = joined ? joined_pass(whole, piece, width, capacity)
+                             : prompt_pass(whole, piece, width, capacity);
+    return plan.rows == whole ? offered : plan.rows;
+}
+
 // A long solo read can already own many more backed cells than it has filled.
 // Fit the stream buffers for one more complete pass at the far end of that
 // allocation. Leave a full chunk untouched after the last row of both passes.
@@ -185,16 +178,6 @@ constexpr PromptCapture prompt_capture(int64_t pos, int64_t end, int64_t start, 
     const int chunk = (n - 1) / width, count = n - chunk * width;
     if (count < history) return {};
     return {chunk, count};
-}
-
-// Keep the original chunk boundaries on a deep edit. The beginning
-// of the last pass is also an available state, before its first write.
-constexpr int64_t interior_position(int64_t want, int64_t latest, int64_t start, int width) {
-    if (latest < want) return want;
-    if (width <= 0 || want <= 0 || latest < start) return -1;
-    const int64_t delta = std::max<int64_t>(0, want - start);
-    const int64_t cut = start + (delta + width - 1) / width * width;
-    return cut <= latest ? cut : -1;
 }
 
 }  // namespace basalt::models::mistral5

@@ -1,82 +1,53 @@
+// src/program/serve/park_checkpoints.hpp - moving the outgoing checkpoints to the RAM tier.
 #pragma once
 
 #include "basalt/core/conversation_cache.hpp"
 
-#include <algorithm>
-#include <type_traits>
+#include <iterator>
 #include <utility>
 
 namespace basalt::program::serve {
 
-// A strong reference pins the admitted allocation across eviction and
-// capture. A partially usable prefix and a warm segment pool still pay the
-// previous peak charge. No part of the session's live state is discounted.
-inline core::ConversationCharge funded_cells(const core::ConversationPrefix* p, size_t unused, size_t warm, size_t peak) {
-    if (!p || !p->host_copy || p->shared || !p->valid || unused || warm) return {};
-    const size_t bytes = p->storage.size();
-    if (!bytes || bytes >= peak) return {};
-    return {bytes, p};
-}
-
-// A full switch discards every checkpoint. A local rewind mounts the checkpoint at kept
-// and invalidates only longer ones. Restrict moves to buffers that charge exactly as a copy.
+// A move of tightly sized parts charges the same bytes as a fresh copy.
+// A partial resume, a split state or an overallocated buffer keeps the copy.
 inline bool can_handoff_checkpoints(const std::vector<core::ConversationCheckpoint>& checks, int64_t kept) {
-    if (kept < 0) return false;
-    bool mount = kept == 0, longer = false;
+    if (kept != 0 || checks.empty()) return false;
     for (const auto& c : checks) {
         if (c.ids.empty() || c.state_a.empty() ||
             c.bytes() != c.ids.size() * sizeof(int32_t) + c.state_a.size()) return false;
-        mount |= c.ids.size() == static_cast<size_t>(kept);
-        longer |= c.ids.size() > static_cast<size_t>(kept);
     }
-    return mount && longer;
+    return true;
 }
 
-// The cache charges vector capacity, including any unused positions.
-inline size_t parked_count(const std::vector<core::ConversationCheckpoint>& chain) {
-    return (size_t) std::count_if(chain.begin(), chain.end(), [](const auto& c) { return !c.live_pass; });
+// A handoff keeps the payload in the cache budget. Only the destination
+// vector's entries need fresh RAM, since the live buffers already exist.
+struct ParkCheckpointBytes {
+    size_t image;
+    size_t allocation;
+};
+
+inline ParkCheckpointBytes park_checkpoint_bytes(const std::vector<core::ConversationCheckpoint>& checks, bool handoff) {
+    size_t payload = 0;
+    for (const auto& c : checks) payload += c.bytes();
+    if (!handoff) return {payload, payload};
+    const size_t entries = checks.size() * sizeof(core::ConversationCheckpoint);
+    return {entries + payload, entries};
 }
 
-// Capture has finished and all host saves have settled. Preserve the checkpoint order even
-// when newer checkpoints are shorter. Empty IDs mark exactly the slots exchanged below.
+// The outgoing saves are settled before parking. Keep the original order,
+// stamps and anchors. Budget the used count, not the live vector's capacity.
+// ConversationCache::put consumes its image only on success.
 inline bool put_ram_image(core::ConversationCache& cache, core::SavedConversation&& image,
-                          core::ConversationCharge held, std::vector<core::ConversationCheckpoint>* give,
-                          size_t& bytes, int64_t kept = 0) {
-    static_assert(std::is_nothrow_swappable_v<core::ConversationCheckpoint>);
-    auto& parked = image.checkpoints;
-    if (give) {
-        parked.reserve(parked_count(*give));
-        // Finish every allocation and copy before taking ownership from the live session.
-        for (const auto& c : *give) {
-            if (c.live_pass) continue;
-            if (kept > 0 && c.ids.size() <= static_cast<size_t>(kept)) parked.push_back(c);
-            else parked.emplace_back();
-        }
-    }
-    // Temporary pass states stay live, including a pass used as the mount.
-    // Other entries keep their original order. Swapping a regular checkpoint
-    // with an empty one leaves live_pass false on each side, even on refusal.
-    const auto exchange = [&](bool restore) noexcept {
-        if (!give) return;
-        size_t i = 0;
-        for (auto& c : *give) {
-            if (c.live_pass) continue;
-            if (restore ? c.ids.empty() : parked[i].ids.empty()) std::swap(parked[i], c);
-            ++i;
-        }
-    };
-    exchange(false);
-    const auto restore = [&]() noexcept { exchange(true); };
+                          core::ConversationCharge held,
+                          std::vector<core::ConversationCheckpoint>* give, size_t& bytes) {
+    if (give)
+        image.checkpoints.assign(std::make_move_iterator(give->begin()), std::make_move_iterator(give->end()));
     bytes = image.bytes();
-    bool stored;
-    try {
-        stored = cache.put(std::move(image), held);
-    } catch (...) {
-        restore();
-        throw;
+    const bool stored = cache.put(std::move(image), held);
+    if (give) {
+        if (stored) give->clear();
+        else give->swap(image.checkpoints);
     }
-    if (!stored) restore();
-    else if (give) std::erase_if(*give, [](const auto& c) { return c.ids.empty(); });
     return stored;
 }
 

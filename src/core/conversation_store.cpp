@@ -159,7 +159,8 @@ std::unique_ptr<ConversationStore::Entry> ConversationStore::index_file(const ba
                 e->checks.push_back(s.meta[0]);
                 e->check_keys.push_back((uint64_t) s.meta[2]);
                 e->sources.push_back(s.meta[3] == ConversationCheckpoint::kPeriodic ||
-                                             s.meta[3] == ConversationCheckpoint::kRoot
+                                             s.meta[3] == ConversationCheckpoint::kRoot ||
+                                             s.meta[3] == ConversationCheckpoint::kDocument
                                          ? (uint8_t) s.meta[3] : (uint8_t) ConversationCheckpoint::kTurnEnd);
             }
         }
@@ -547,6 +548,10 @@ ConversationStore::PutRoom ConversationStore::put_room(uint64_t bytes, uint64_t 
     if (!open_) return PutRoom::Closed;
     if (bytes > budget_) return PutRoom::Budget;
     if (bytes > queue_cap) return PutRoom::QueueCap;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (!projected_budget_locked(bytes, counted_bytes_locked())) return PutRoom::Budget;
+    }
     const uint64_t queued = queued_bytes();
     if (!within_volume(bytes, queued, basalt::platform::disk_free_bytes(dir_))) return PutRoom::Volume;
     if (!conversation_queue_takes(queued, bytes, queue_cap)) return PutRoom::QueueFull;

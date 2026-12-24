@@ -9,6 +9,7 @@
 #include "basalt/kernels/expert_plan.hpp"
 #include "basalt/kernels/iq_kernels.hpp"
 #include "basalt/kernels/logprobs.hpp"
+#include "basalt/kernels/native_mmvq.hpp"
 #include "models/mistral5/experts.hpp"
 #include "models/mistral5/prompt.hpp"
 
@@ -42,7 +43,7 @@ void lay_work(Work& w, const Geometry& g, int R, int64_t context, A&& a, bool ba
     // Beyond the reserved prompt widths, one arena sized for the largest
     // consumer can also keep an entire prompt from splitting into halves.
     // Leave the 4K / 8K reservation and automatic expert count unchanged.
-    // A joined prompt is a single-stream text pass, never a decode graph.
+    // A joined prompt is a staged text pass, never a decode graph.
     // Its layout can shrink without changing the startup reservation.
     const int64_t records = (int64_t) R * g.gdp.heads * (1 + g.gdp.n + g.gdp.rec_n());
     const bool early = joined && !full_window && pool_scores && R > PromptPath::kStagedRows &&
@@ -56,6 +57,7 @@ void lay_work(Work& w, const Geometry& g, int R, int64_t context, A&& a, bool ba
     w.xa = f(R * E), w.xr = pool_router ? nullptr : f(R * E), w.xf = pool_ffn ? nullptr : f(R * E);
     w.upd = f(R * E);
     const bool chunk = R > kRows && !batch && !full_window;
+    w.prompt = chunk;
     const int64_t att = (int64_t) R * g.n_head * g.head_dim, idx = (int64_t) R * g.idx_heads * g.idx_dim;
     // A prompt pass reads out hn only after all the blocks. A routed
     // residual is produced after the mixer and read before the next one.
@@ -64,7 +66,7 @@ void lay_work(Work& w, const Geometry& g, int R, int64_t context, A&& a, bool ba
     const int64_t out = std::max((int64_t) R * g.gdp.out_cols(), chunk ? idx : 0);
     const bool reuse = compact && conv >= std::max(out, R * E) && P * g.n_latent >= R * E;
     w.routed = reuse ? nullptr : f(R * E), w.hn = reuse ? nullptr : f(R * E);
-    // A prompt scan splits off its gate and joins the routed up/down pair before the shared MLP.
+    // A prompt scan splits off its gate and joins the routed products before the shared MLP.
     // The mixer and shared MLP can run between two disjoint sets of routed products.
     const size_t proj = (size_t) R * proj_width(g) * sizeof(float);
     w.proj = (float*) a(chunk ? std::max(proj, ExpertBufs::hidden_bytes(g, R)) : proj);
@@ -87,6 +89,7 @@ void lay_work(Work& w, const Geometry& g, int R, int64_t context, A&& a, bool ba
     w.ffh = f(RW * wide);
     w.xq_bytes = q8_bytes(RW, wide);
     w.xq = a(w.xq_bytes);
+    w.xp = batch && R > kRows ? a(bk::native_mxfp8_packed_bytes((int) ((wide + 127) / 128 * 128), R)) : nullptr;
     w.rlog = early ? w.upd : f((int64_t) R * g.n_expert), w.rw = f(P), w.lat = f((int64_t) R * g.n_latent), w.latn = f((int64_t) R * g.n_latent);
     w.ids = (int32_t*) a((size_t) P * 4);
     w.exq = a(q8_bytes(R, g.n_latent));
@@ -151,7 +154,7 @@ void lay_own(Own& o, const Geometry& g, int rows, A&& a) {
     if (rows != kSoloRows) o.logits = f((int64_t) rows * g.n_vocab);   // multiple sessions retain independent logits
     // Place the previous row immediately before this window for a single MTP history pass.
     o.h_last = f((rows + 1) * E);
-    o.pick = (int32_t*) a(4 * 32);
+    o.pick = (int32_t*) a(sizeof(int32_t) * 2 * rows);
 }
 
 // A bump allocator over a region (null: counting only), 256-byte aligned pieces.
@@ -167,11 +170,13 @@ struct Bump {
 };
 
 // The MTP chain's scratch (one row), shared by the sessions.
+// The two ranks keep a copy of their accepted state for the next draft.
 template <class A>
-void lay_drafts(Drafts& d, const Geometry& g, int64_t context, A&& a) {
+void lay_drafts(Drafts& d, const Geometry& g, int64_t context, A&& a, bool tensor = false) {
     lay_work(d.w, g, 1, context, a);
     auto f = [&](int64_t n) { return (float*) a((size_t) n * 4); };
     const int64_t E = g.n_embd;
+    d.hin = tensor ? f(E) : nullptr;
     d.cat = f(2 * E), d.x = f(E), d.res = f(E);
     d.screen = a(bk::mx_screen_scratch_bytes(g.n_vocab));
 }
@@ -246,7 +251,7 @@ void lay_row_kv(BatchScratch& b, const Geometry& g, A&& a) {
     b.picks = (int32_t*) a((size_t) kBatchCap * sizeof(int32_t));
 }
 
-uint64_t batch_bytes(const Geometry& g, int rows, int64_t context) {
+uint64_t batch_bytes(const Geometry& g, int rows, int verify_rows, int64_t context, bool need_lp, bool tensor) {
     uint64_t sum = 0;
     alignas(16) static uint8_t mark[16];
     const auto count = [&](size_t bytes) -> void* {
@@ -254,10 +259,10 @@ uint64_t batch_bytes(const Geometry& g, int rows, int64_t context) {
         return mark;
     };
     Work w;
-    lay_work(w, g, rows ? kRows : kSoloRows, context, count, false, rows == 0);   // a session window's
+    lay_work(w, g, verify_rows, context, count, tensor, !tensor && verify_rows > kRows);   // a session window's
     Drafts d;
-    lay_drafts(d, g, context, count);
-    count(lp_floats(g, rows ? kRows : kSoloRows) * 4);
+    lay_drafts(d, g, context, count, tensor);
+    if (need_lp) count(lp_floats(g, verify_rows) * 4);
     if (rows > 0) {
         lay_work(w, g, rows, context, count, true);
         count((size_t) rows * g.n_vocab * 4);
@@ -266,6 +271,33 @@ uint64_t batch_bytes(const Geometry& g, int rows, int64_t context) {
         lay_row_kv(b, g, count);
     }
     return sum + PromptPath::bytes(g, context) + (rows > 0 ? 256ull << 20 : 0);   // and the batch windows' graphs
+}
+
+uint64_t scratch_bytes(const Geometry& g, int rows, int verify_rows, int64_t context, bool mtp) {
+    uint64_t sum = 0;
+    alignas(16) static uint8_t mark[16];
+    const auto count = [&](size_t bytes) -> void* {
+        sum += core::cuda_malloc_bytes(std::max<size_t>(bytes, 16));
+        return mark;
+    };
+    Work w;
+    lay_work(w, g, verify_rows, context, count, false, verify_rows > kRows);
+    if (mtp) {
+        Drafts d;
+        lay_drafts(d, g, context, count);
+    }
+    count(lp_floats(g, verify_rows) * 4);
+    if (rows > 0) {
+        lay_work(w, g, rows, context, count, true);
+        count((size_t) rows * g.n_vocab * 4);
+        if (mtp) {
+            BatchScratch b;
+            lay_batch_drafts(b, g, rows, count);
+        }
+        BatchScratch b;
+        lay_row_kv(b, g, count);
+    }
+    return sum;
 }
 
 BatchScratch::~BatchScratch() {
@@ -280,13 +312,14 @@ BatchScratch::~BatchScratch() {
     if (picks_h) cudaFreeHost(picks_h);
 }
 
-bool batch_init(BatchScratch& b, const Geometry& g, int rows, int64_t context, int slots, bool mtp, std::string& err) {
+bool batch_init(BatchScratch& b, const Geometry& g, int rows, int verify_rows, int64_t context, int slots, bool mtp, std::string& err,
+                bool need_lp, bool tensor) {
     b.shared.set_slots(slots);
     bool ok = true;
     const auto a = [&](size_t n) { return core::device_take(b.bufs, n, ok); };
-    lay_work(b.solo, g, rows ? kRows : kSoloRows, context, a, false, rows == 0);
-    if (mtp) lay_drafts(b.draft, g, context, a);
-    b.lp = (float*) a(lp_floats(g, rows ? kRows : kSoloRows) * 4);
+    lay_work(b.solo, g, verify_rows, context, a, tensor, !tensor && verify_rows > kRows);
+    if (mtp) lay_drafts(b.draft, g, context, a, tensor);
+    if (need_lp) b.lp = (float*) a(lp_floats(g, verify_rows) * 4);
     if (ok && rows > 0) {
         lay_work(b.w, g, rows, context, a, true);
         b.logits = (float*) a((size_t) rows * g.n_vocab * 4);
@@ -335,25 +368,33 @@ bool batch_init(BatchScratch& b, const Geometry& g, int rows, int64_t context, i
 
 // The sessions' one stream, the prompt path and the batch window's scratch.
 bool Mistral5Model::shared_init(std::string& err) {
+    if (tp2_) return shared_init_tp2(err);
     int prio_least = 0, prio_greatest = 0;
     cudaDeviceGetStreamPriorityRange(&prio_least, &prio_greatest);
-    if (cudaStreamCreateWithFlags(&stream_, cudaStreamNonBlocking) != cudaSuccess ||
-        cudaStreamCreateWithPriority(&side_, cudaStreamNonBlocking, prio_greatest) != cudaSuccess) {
+    // On one card let the mixer's short kernels run between waves of the routed products.
+    // A peer tier keeps the side stream at high priority for its handoffs.
+    const bool peer = experts_->peer();
+    if (cudaStreamCreateWithPriority(&stream_[0], cudaStreamNonBlocking, peer ? 0 : prio_greatest) != cudaSuccess ||
+        cudaStreamCreateWithPriority(&side_[0], cudaStreamNonBlocking, peer ? prio_greatest : 0) != cudaSuccess) {
         err = "cannot create a stream";
         return false;
     }
-    if (cudaEventCreateWithFlags(&fork_ev_, cudaEventDisableTiming) != cudaSuccess ||
-        cudaEventCreateWithFlags(&join_ev_, cudaEventDisableTiming) != cudaSuccess) {
+    if (cudaEventCreateWithFlags(&fork_ev_[0], cudaEventDisableTiming) != cudaSuccess ||
+        cudaEventCreateWithFlags(&join_ev_[0], cudaEventDisableTiming) != cudaSuccess) {
         err = "cannot create an event";
         return false;
     }
     prompt_ = std::make_unique<PromptPath>(*this);
     if (!prompt_->init(err)) return false;
-    batch_ = std::make_unique<BatchScratch>();
-    return batch_init(*batch_, geo(), batch_rows_, ctx_, slots_, mtp_, err);
+    batch_[0] = std::make_unique<BatchScratch>();
+    return batch_init(*batch_[0], geo(), batch_rows_, verify_rows_, ctx_, slots_, mtp_, err);
 }
 
 Session::~Session() {
+    if (m_.tp2()) {
+        destroy_tp2();
+        return;
+    }
     if (stream_) cudaStreamSynchronize(stream_);
     if (backed_ > 0) pk_.trim(0, m_.kv_pool());
     for (cudaEvent_t& e : stage_ev_)
@@ -367,6 +408,7 @@ Session::~Session() {
 void* Session::alloc(size_t bytes, bool& ok) { return core::device_take(bufs_, bytes, ok); }
 
 bool Session::init(std::string& err) {
+    if (m_.tp2()) return init_tp2(err);
     stream_ = m_.stream();   // every session's: a slot's work never runs beside another's on the shared buffers
     side_ = m_.side(), fork_ev_ = m_.fork_ev(), join_ev_ = m_.join_ev();
     for (cudaEvent_t& e : stage_ev_)
@@ -402,7 +444,7 @@ bool Session::init(std::string& err) {
     logits_ = w_.R == kSoloRows ? w_.scores : o.logits;
     lp_ = m_.batch().lp, tap_ = o.h_last + g_.n_embd, h_last_ = o.h_last, pick_ = o.pick;
     void* h = nullptr;
-    if (cudaHostAlloc(&h, (size_t) kStage * 2 * w_.R * 4 + 32 * 4, cudaHostAllocDefault) != cudaSuccess) {
+    if (cudaHostAlloc(&h, (size_t) kStage * 2 * w_.R * 4 + kSoloRows * 4, cudaHostAllocDefault) != cudaSuccess) {
         err = "cannot pin the staging";
         return false;
     }
@@ -439,7 +481,7 @@ int64_t Session::keys_of(int64_t last) const {
 // The last window's first `kept` rows (its position says how many) into the kept DeltaProduct states, and the MTP
 // block's caches of the positions whose next token is now known.
 bool Session::settle(int64_t pos, std::string& err) {
-    if (pos != prepared_.pos) prepared_ = {};
+    if (m_.tp2()) return settle_tp2(pos, err);
     ds_.cached_anchor.clear();
     // This gate precedes the prompt, decode, batch and draft writes.
     // Finishing a pending window can write its predecessor in the MTP cache.
@@ -474,7 +516,12 @@ bool Session::settle(int64_t pos, std::string& err) {
     m_.experts()->settle_rows(win_row0_, n);
     const GdpShape& gs = g_.gdp;
     const int64_t cc = gs.conv_cols();
-    if (n == win_rows_) {
+    if (win_inplace_) {
+        // A one-row window updated the kept state directly.
+    } else if (n == win_rows_ && graphs_.empty()) {
+        // Batch windows read both addresses from the segment table staged each time.
+        std::swap(gs_, gs_win_);
+    } else if (n == win_rows_) {
         cudaMemcpyAsync(gs_, gs_win_, gs_floats_ * 4, cudaMemcpyDeviceToDevice, stream_);
     } else if (win_rows_ > kRows) {
         // A wide partial window needs only the accepted prefix. Recreate the
@@ -488,16 +535,13 @@ bool Session::settle(int64_t pos, std::string& err) {
             gdp_conv_prep(rec_in_ + li * kSoloRows * cc, cc, b.gdp.conv,
                           gconv_ + li * (gs.conv - 1) * cc, n, gs, w_.conv, nullptr,
                           nullptr, 0, nullptr, nullptr, stream_);
-            gdp_scan_commit(w_.conv, rec_ab_ + li * kSoloRows * ab, gs_ + li * sf, 1, n, gs, stream_);
+            gdp_commit(w_.conv, rec_ab_ + li * kSoloRows * ab, gs_ + li * sf, 1, n, gs, stream_);
         }
     } else {
-        gdp_scan_commit(rec_conv_, rec_ab_, gs_, g_.gdp_layers(), n, gs, stream_);
+        gdp_commit(rec_conv_, rec_ab_, gs_, g_.gdp_layers(), n, gs, stream_);
     }
-    // A prepared final token still occupies its original solo record.
-    // The batched case already provides its own base pointer.
-    const int offset = win_rows_ == 1 && m_.slots() == 1 && !m_.batch_rows() ? win_row0_ : 0;
-    const int record = offset + win_rows_ > kRows ? kSoloRows : kRows;
-    gdp_conv_commit(rec_in_ + (size_t) offset * cc, cc, (int64_t) record * cc, gconv_, g_.gdp_layers(), n, gs, stream_);
+    const int record = win_rows_ > kRows ? kSoloRows : kRows;
+    gdp_conv_commit(rec_in_, cc, (int64_t) record * cc, gconv_, g_.gdp_layers(), n, gs, stream_);
     if (m_.mtp()) {
         // the rows whose next token is known: the row before the window (h_last_) and the kept rows but the last
         const int64_t from = std::max(mtp_next_, win_pos_ - 1), to = win_pos_ + n - 1;   // [from, to)
@@ -516,6 +560,7 @@ bool Session::settle(int64_t pos, std::string& err) {
     }
     win_pos_ = pos;
     win_rows_ = 0;
+    win_inplace_ = false;
     return true;
 }
 

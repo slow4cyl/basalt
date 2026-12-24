@@ -1,10 +1,9 @@
 // src/program/serve/session_swap.cpp - the session server's batch rounds: a slot swapped out and in, preemption, the next
 // batch window, and the image encoder's commands.
+#include "preempt_policy.hpp"
 #include "session_runtime.hpp"
 
-#include <algorithm>
 #include <cctype>
-#include <memory>
 #include <iomanip>
 
 namespace basalt::program::serve {
@@ -35,21 +34,21 @@ bool SessionRuntime::swap_out(int b) {
     return true;
 }
 
-// A request longer than every running slot's conversation that the pool cannot back takes its room from the newest running
-// slots (preempted: they resume, oldest first, once the pool backs them); a shorter one waits for a slot's end.
-// `refused` is the pool's refusal of the request: returned as it is when no slot is preempted, so the request ends
-// with the pool's own reason.
+// A request that no single running slot's end can make room for (its pool's free room plus that slot's backing) takes
+// its room from the newest running slots (preempted: they resume, oldest first, once the pool backs them); a request
+// whose room a running slot's end will cover waits for that end. Models without a pool-fit check fall back to comparing
+// against the longest running conversation. `refused` is the pool's refusal of the request: returned as it is when no
+// slot is preempted, so the request ends with the pool's own reason.
 basalt::model::Result SessionRuntime::preempt_for(int b, int64_t positions, basalt::model::Result refused) {
-    std::vector<int> order;
-    int64_t longest = 0;
+    std::vector<RunningSlotCandidate> running;
     for (int i = 0; i < (int) bs.size(); ++i)
         if (i != b && bs[(size_t) i].active && !bs[(size_t) i].swapped) {
-            order.push_back(i);
-            longest = std::max(longest, bs[(size_t) i].p);
+            running.push_back({i, bs[(size_t) i].p, (int64_t) bs[(size_t) i].t0.time_since_epoch().count(),
+                               sessions_[(size_t) b]->kv_fits_after(positions, *sessions_[(size_t) i])});
         }
     basalt::model::Result r = std::move(refused);
-    if (order.empty() || positions <= longest) return r;
-    std::stable_sort(order.begin(), order.end(), [&](int x, int y) { return bs[(size_t) x].t0 > bs[(size_t) y].t0; });
+    const std::vector<int> order = preempt_order(positions, running);
+    if (order.empty()) return r;
     for (const int y : order) {
         if (!swap_out(y)) continue;
         r = pool_back(b, positions, b != 0);
@@ -62,9 +61,30 @@ basalt::model::Result SessionRuntime::preempt_for(int b, int64_t positions, basa
 bool SessionRuntime::swap_in(int b) {
     BSlot& sl = bs[(size_t) b];
     basalt::model::ModelSession& s = *sessions_[(size_t) b];
-    const int64_t want = std::min<int64_t>(sl.p + s.max_window(), o.max_context);
+    const int64_t want = std::min<int64_t>(sl.p + slot_window_reserve_rows(sl, s), o.max_context);
     // idle conversations leave VRAM for it first (pool_back), as for any running slot
-    if (pool_back(b, want, true).status == basalt::model::Status::Refused) return false;
+    if (const basalt::model::Result backed = pool_back(b, want, true, /*force_yield=*/true); backed.status == basalt::model::Status::Refused) {
+        // the pool could not back it: say why (once a second a slot) so a stall can be told from a spin
+        const double now = busy_now();
+        double& said = bs[(size_t) b].resume_said;
+        if (now - said >= 1.0) {
+            said = now;
+            // who holds the pool at this moment: every active slot's state and backing
+            std::string owners;
+            for (int i = 0; i < (int) bs.size(); ++i) {
+                const BSlot& o2 = bs[(size_t) i];
+                const std::string line = sessions_[(size_t) i]->kv_pool_line();
+                if (!o2.active && line.find("backs 0 MiB") != std::string::npos) continue;
+                owners += " | slot " + std::to_string(i) + (o2.active ? "" : " idle") + (o2.swapped ? " swapped" : "") +
+                          (o2.partial ? " partial" : "") + (o2.cached ? " cached" : "") +
+                          (park_refused(i) ? " park-refused" : "") + " idle=" + std::to_string((int)(busy_now() - o2.idle_busy)) +
+                          "s p=" + std::to_string(o2.p) + " " + line;
+            }
+            basalt::log::warn("basalt serve", "KV pool: slot %d cannot resume at %lld positions (%s)%s", b, (long long) sl.p,
+                              backed.message.c_str(), owners.c_str());
+        }
+        return false;
+    }
     basalt::model::Result r = s.restore_cells(sl.swap, sl.p);
     basalt::core::RunningState rs;
     if (r.ok()) r = s.running_state(sl.p, false, rs);
@@ -110,8 +130,15 @@ void SessionRuntime::sched_note() {
 
 // Every active slot's next window backed from the KV pool, the longest running first. Preempted slots resume first, oldest
 // first, as the pool has room. A slot the pool cannot back preempts the newest running slot (its cells to RAM) and asks
-// again; when nothing newer is left to preempt it sits out the round. When none can run, the newest such request ends
-// (finish `room`): its conversation stays cached, so the next round's room comes from it.
+// again; when nothing newer is left to preempt it sits out the round. When none can run, including when every active
+// slot is swapped and none could resume, the newest such request ends (finish `room`): its conversation stays cached,
+// so the next round's room comes from it. When every active slot is swapped and none resumes, a bounded grace first
+// lets a pending release (a PFREE of a partial read, a slot ending) or a re-admission free room before `room` ends
+// requests. While no slot can run beside a disk write, a bounded heartbeat says which slots wait for room.
+namespace {
+constexpr auto kSwappedRoomGrace = std::chrono::milliseconds(2000);
+}
+
 bool SessionRuntime::next_batch_window() {
     struct InWindow {
         bool& on;
@@ -130,11 +157,11 @@ bool SessionRuntime::next_batch_window() {
             end_slot(b, "cancel");
             continue;
         }
-        if (!swap_in(b)) break;
+        if (!swap_in(b)) continue;   // a younger (smaller) one may still fit: do not wait behind it
     }
     std::vector<uint8_t> was = std::move(pool_ready_);
     pool_ready_.assign(bs.size(), 1);
-    int ready = 0, newest = -1;
+    int ready = 0, newest = -1, newest_swapped = -1;
     for (const int b : order) {
         if (pipeline_slot_inflight(b)) {   // already backed before stage 0 and currently running on card 1
             ++ready;
@@ -144,9 +171,10 @@ bool SessionRuntime::next_batch_window() {
         if (!sl.active) continue;
         if (sl.swapped) {
             pool_ready_[(size_t) b] = 0;
+            newest_swapped = b;
             continue;
         }
-        const int64_t want = std::min<int64_t>(sl.p + sessions_[(size_t) b]->max_window(), o.max_context);
+        const int64_t want = std::min<int64_t>(sl.p + slot_window_reserve_rows(sl, *sessions_[(size_t) b]), o.max_context);
         basalt::model::Result r = pool_back(b, want, true);
         // swap preemption: the newest running slot (younger than this one) gives its pages back, until this one fits
         for (auto it = order.rbegin(); r.status == basalt::model::Status::Refused && it != order.rend() && *it != b; ++it) {
@@ -182,12 +210,47 @@ bool SessionRuntime::next_batch_window() {
         if (!waited) basalt::log::info("basalt serve", "KV pool: slot %d waits at %lld positions for room (%s)", b, (long long) sl.p,
                                        r.message.c_str());
     }
-    if (ready == 0 && newest >= 0 && disk.writing_here()) return true;   // beside a write: its end may make room
+    // Every active slot is swapped and none could resume: no running slot can give room back, so this is the same
+    // none-can-run escape as a running slot the pool cannot back (the newest such request ends with `room`), after a
+    // bounded grace so a pending PFREE/release can free a partial or idle holder first.
+    const bool all_swapped_blocked = ready == 0 && newest < 0 && newest_swapped >= 0;
+    if (all_swapped_blocked) newest = newest_swapped;
+    if (ready == 0 && newest >= 0 && disk.writing_here()) {   // beside a write: its end may make room
+        const Clock::time_point now = Clock::now();
+        if (room_beat_.time_since_epoch().count() == 0 || now - room_beat_ >= std::chrono::seconds(10)) {
+            room_beat_ = now;
+            for (const int b : order)
+                if (bs[(size_t) b].active && !pool_ready_[(size_t) b]) {
+                    basalt::log::info("basalt serve", "KV pool: slot %d still waits at %lld positions for room (write in progress)",
+                                      b, (long long) bs[(size_t) b].p);
+                    std::printf("WAIT %d %lld\n", b, (long long) bs[(size_t) b].p);
+                }
+            std::fflush(stdout);
+        }
+        return true;
+    }
+    if (all_swapped_blocked) {
+        const Clock::time_point now = Clock::now();
+        if (swapped_room_since_.time_since_epoch().count() == 0) {
+            swapped_room_since_ = now;
+            basalt::log::info("basalt serve", "KV pool: every active slot is swapped; waiting up to %lld ms for a release before ending slot %d's request",
+                              (long long) kSwappedRoomGrace.count(), newest_swapped);
+        }
+        if (now - swapped_room_since_ < kSwappedRoomGrace) {
+            sched_note();
+            return true;
+        }
+    } else {
+        swapped_room_since_ = Clock::time_point{};
+    }
     if (ready == 0 && newest >= 0) {
-        basalt::log::warn("basalt serve", "KV pool: every running slot waits for room; slot %d's request ends at %lld positions",
+        basalt::log::warn("basalt serve", "KV pool: every active slot waits for room; slot %d's request ends at %lld positions",
                           newest, (long long) bs[(size_t) newest].p);
         end_slot(newest, "room");
         pool_ready_[(size_t) newest] = 1;
+        // The last active slot left: the next batch must start its own grace, not inherit the expired one. While other
+        // slots remain blocked in this batch the timer stays expired so they end newest-first without another wait.
+        if (!batch_running()) swapped_room_since_ = Clock::time_point{};
         std::fflush(stdout);
         sched_note();
         return true;
@@ -197,7 +260,8 @@ bool SessionRuntime::next_batch_window() {
     return ok;
 }
 
-// ENC <image> <out> [<image> <out> ...]: one `ENC OK <n> <nx> <ny> <ms>` per image, or one `ENC ERR <message>`.
+// ENC <image> <out> [<image> <out> ...]: one `ENC OK <n> <nx> <ny> <ms> [fit=WxH]` per image, or one `ENC ERR
+// <message>`. `fit` is the encoder's pixel canvas, independent of the embedding grid.
 // ENCV <video> <out> [k=v ...] (a model that reads the shared preprocessor's patches): one `ENC OK <groups> <nx> <ny>
 // <ms> <time,time,...>`, the file holding one record per two-frame group.
 void SessionRuntime::enc_command(const std::string& cmd) {
@@ -298,68 +362,43 @@ void SessionRuntime::enc_command(const std::string& cmd) {
             words.push_back(word);
         }
         if (words.empty() || words.size() % 2 != 0) fail = usage;
-        const int limit = o.reproducible ? 1 : std::clamp(session().image_group_limit(), 1, 8);
-        // Only a single encoder command can share an upload. Keep no image bytes between commands.
-        try {
-            for (size_t i = 0; i + 1 < words.size() && fail.empty();) {
-                std::vector<std::vector<uint8_t>> input((size_t) limit);
-                std::vector<basalt::model::ImageJob> jobs((size_t) limit);
-                size_t buffered = 0;
-                int count = 0;
-                while (count < limit && buffered < (16u << 20) && i + 2 * count + 1 < words.size()) {
-                    const auto& path = words[i + 2 * count];
-                    auto& bytes = input[count];
-                    if (std::FILE* file = basalt::platform::open_file_utf8(path, "rb")) {
-                        const auto closer = [](std::FILE* f) { std::fclose(f); };
-                        std::unique_ptr<std::FILE, decltype(closer)> reader(file, closer);
-                        uint8_t buf[16384];
-                        for (size_t got = 0; (got = std::fread(buf, 1, sizeof buf, file)) > 0;)
-                            bytes.insert(bytes.end(), buf, buf + got);
-                        if (std::ferror(file)) bytes.clear();
-                    }
-                    if (bytes.empty()) { fail = "cannot read the image " + path; break; }
-                    jobs[count].data = bytes.data();
-                    jobs[count].bytes = bytes.size();
-                    buffered += bytes.size();
-                    ++count;
-                }
-                if (!fail.empty()) break;
-                const auto te = Clock::now();
-                const auto er = session().encode_images(jobs.data(), count);
-                if (!er.ok()) { fail = er.message.empty() ? "image encoding failed" : er.message; break; }
-                // Attribute a shared encode once across its replies. The sum is its elapsed time.
-                const int total_ms = ms_since(te);
-                for (int j = 0; j < count; ++j, i += 2) {
-                    auto& rows = jobs[j].rows;
-                    const int rows_n = jobs[j].n_rows;
-                    const auto grid = jobs[j].grid;
-                    const int elapsed = total_ms / count + (j < total_ms % count);
-                    if (basalt::core::diagnostics().decode_timing)
-                        basalt::log::info("basalt serve", "image %zu/%zu: grid %dx%d, %d rows, encoder %d ms",
-                                          i / 2 + 1, words.size() / 2, grid.nx, grid.ny, rows_n, elapsed);
-                    std::FILE* fo = basalt::platform::open_file_utf8(words[i + 1], "wb");
-                    const int we = errno;                           // the code from the failed open, before write_record/fclose touch it
-                    bool ok = fo && write_record(fo, rows, rows_n, grid);
-                    if (fo && std::fclose(fo) != 0) ok = false;
-                    if (!ok) { fail = "cannot write " + words[i + 1] + (fo ? "" : " (errno " + std::to_string(we) + ")"); break; }
-                    std::string handle;
-                    if (retain) {
-                        Block block;
-                        block.n_rows = rows_n;
-                        block.grid = grid;
-                        const int64_t dims[3] = {rows_n, grid.nx, grid.ny};
-                        block.hash = fnv1a(dims, sizeof dims);
-                        block.hash = fnv1a(rows.data(), rows.size() * sizeof(float), block.hash);
-                        block.rows = std::make_shared<const std::vector<float>>(std::move(rows));
-                        handle = media_cache.put(std::move(block));
-                    }
-                    replies.push_back("ENC OK " + std::to_string(rows_n) + " " + std::to_string(grid.nx) + " " + std::to_string(grid.ny) + " " +
-                                      std::to_string(count > 1 ? elapsed : ms_since(te)) + (handle.empty() ? "" : " media=" + handle));
-                }
+        for (size_t i = 0; i + 1 < words.size() && fail.empty(); i += 2) {
+            std::vector<uint8_t> bytes;
+            if (std::FILE* fi = basalt::platform::open_file_utf8(words[i], "rb")) {
+                uint8_t buf[16384];
+                for (size_t got = 0; (got = std::fread(buf, 1, sizeof buf, fi)) > 0;)
+                    bytes.insert(bytes.end(), buf, buf + got);
+                std::fclose(fi);
             }
-        } catch (const std::exception& e) {
-            fail = e.what();
-            if (fail.empty()) fail = "image encoding failed";
+            std::vector<float> rows;
+            int rows_n = 0;
+            basalt::model::ImageGrid grid;
+            const auto te = Clock::now();
+            const basalt::model::Result er = bytes.empty() ? basalt::model::Result{basalt::model::Status::Error, "cannot read the image " + words[i]}
+                                                           : session().encode_image(bytes.data(), bytes.size(), rows, rows_n, grid);
+            if (!er.ok()) { fail = er.message.empty() ? "image encoding failed" : er.message; break; }
+            if (basalt::core::diagnostics().decode_timing)
+                basalt::log::info("basalt serve", "image %zu/%zu: grid %dx%d, %d rows, encoder %d ms",
+                                  i / 2 + 1, words.size() / 2, grid.nx, grid.ny, rows_n, ms_since(te));
+            std::FILE* fo = basalt::platform::open_file_utf8(words[i + 1], "wb");
+            const int we = errno;                           // the code from the failed open, before write_record/fclose touch it
+            const bool ok = fo && write_record(fo, rows, rows_n, grid);
+            if (fo) std::fclose(fo);
+            if (!ok) { fail = "cannot write " + words[i + 1] + (fo ? "" : " (errno " + std::to_string(we) + ")"); break; }
+            std::string handle;
+            if (retain) {
+                Block block;
+                block.n_rows = rows_n;
+                block.grid = grid;
+                const int64_t dims[3] = {rows_n, grid.nx, grid.ny};
+                block.hash = fnv1a(dims, sizeof dims);
+                block.hash = fnv1a(rows.data(), rows.size() * sizeof(float), block.hash);
+                block.rows = std::make_shared<const std::vector<float>>(std::move(rows));
+                handle = media_cache.put(std::move(block));
+            }
+            const std::string fit = grid.w > 0 && grid.h > 0 ? " fit=" + std::to_string(grid.w) + "x" + std::to_string(grid.h) : "";
+            replies.push_back("ENC OK " + std::to_string(rows_n) + " " + std::to_string(grid.nx) + " " + std::to_string(grid.ny) + " " +
+                              std::to_string(ms_since(te)) + fit + (handle.empty() ? "" : " media=" + handle));
         }
     }
     session().images_done();
