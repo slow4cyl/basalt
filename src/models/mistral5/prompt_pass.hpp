@@ -40,6 +40,27 @@ constexpr int prompt_ahead(int layer, int rows) {
     return std::min(170, 8 + rows * rate / 1024);
 }
 
+// For a short selective read only the next layer's leading copies overlap
+// this layer's work. Keep two separate prefixes and one shared remainder.
+// Layer zero may use more than a prefix before any layer has started.
+struct ShortStaging {
+    static constexpr int limit = 1024;
+    static constexpr int prefix = prompt_ahead(3, limit);
+    static constexpr uint64_t pad = 4096;
+    static constexpr uint64_t offset(int bank, int k, uint64_t slot) {
+        const uint64_t span = prefix * slot + pad;
+        return k < prefix ? bank * span + k * slot : 2 * span + (k - prefix) * slot;
+    }
+    static constexpr uint64_t bytes(int n, uint64_t slot) { return offset(0, n, slot) + pad; }
+};
+
+static_assert(initial_prompt_layers(ShortStaging::limit) == 1);
+static_assert([] {
+    for (int l = 1; l < 28; ++l)
+        if (prompt_ahead(l, ShortStaging::limit) > ShortStaging::prefix) return false;
+    return true;
+}());
+
 // Reusing an already matched prefix only changes the offsets of the
 // attention reads. A single new piece can still use its own route counts.
 // Bound this to short late edits where a full staging sweep dominates.

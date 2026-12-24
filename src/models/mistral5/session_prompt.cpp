@@ -34,8 +34,14 @@ bool Session::prefill_step(const int32_t* tokens, const float* embeds, int& rows
     // A change to the copy map invalidates the prompt's staging tables.
     if (prompt_->retained_copies() && !prompt_end(err)) return false;
     const bool tail = rows <= chunk_from();
-    if (!windows && !tail && !prompt_->begin(stream_, rows, windows, err, tokens && !embeds && !mixed)) return false;
+    const bool text = tokens && !embeds && !mixed;
+    const bool small = text && rows <= ShortStaging::limit &&
+        (pos0 + rows <= PromptPath::kMaxChunk ||
+         (request && request->resumed_text && pos0 == request->pos && rows == request->n_tokens &&
+          selective_suffix(pos0, rows, request->total_tokens)));
+    if (!windows && !tail && !prompt_->begin(stream_, rows, windows, err, text, small)) return false;
     if (windows || tail) {
+        prompt_->before_window();
         // A window can overwrite the spare score workspace and taps.
         if (request && request->checkpoint && request->checkpoint->boundary)
             request->checkpoint->boundary->view.regions.clear();

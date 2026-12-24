@@ -7,6 +7,30 @@ using namespace basalt::models::mistral5;
 
 namespace {
 
+// Early copies must never alias the previous layer or its read pad.
+// The first layer can reach the shared portion before the second is queued.
+constexpr bool verify_short_staging() {
+    constexpr auto bytes = 3342336ull;
+    constexpr int p = ShortStaging::prefix;
+    for (int rows = 321; rows <= 1024; ++rows) {
+        if (initial_prompt_layers(rows) != 1) return false;
+        for (int l = 1; l < 28; ++l)
+            if (prompt_ahead(l, rows) > p) return false;
+    }
+    if (ShortStaging::offset(1, 0, bytes) < p * bytes + ShortStaging::pad) return false;
+    if (ShortStaging::offset(0, p, bytes) < ShortStaging::offset(1, p - 1, bytes) + bytes + ShortStaging::pad)
+        return false;
+    for (int k = p; k < 512; ++k) {
+        if (ShortStaging::offset(0, k, bytes) != ShortStaging::offset(1, k, bytes)) return false;
+        if (ShortStaging::bytes(k + 1, bytes) != ShortStaging::offset(0, k, bytes) + bytes + ShortStaging::pad)
+            return false;
+    }
+    return true;
+}
+static_assert(verify_short_staging());
+static_assert(!selective_suffix(17000, 129, 129) && !selective_suffix(17000, 320, 320));
+static_assert(selective_suffix(17000, 321, 321));
+
 constexpr int piece = 16384, half = piece / 2;
 
 static_assert(joined_pass(6 * half + 320, piece, half, 8).chunks == 4);
