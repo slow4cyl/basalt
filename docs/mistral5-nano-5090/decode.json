@@ -1,0 +1,59 @@
+{
+  "settings": {
+    "commit": "8f57f2b8fd",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "quantization": "MXFP4",
+    "expert_slots": 8004,
+    "max_context": 65536,
+    "kv": "fp8",
+    "spec": 4
+  },
+  "runs": [
+    {
+      "build": "portable",
+      "result_sha256": "3e45a56b50475b2919577da9f3d7bdc4411d786e9b9b02bd73c76d8637435c7b",
+      "tok_s": {
+        "conversation": 387.147,
+        "structured": 1763.96,
+        "prose": 370.21
+      }
+    },
+    {
+      "build": "zen5",
+      "result_sha256": "9a2a8349b457875bc56d75697952bc994989cb6e3f3c3c4f35d00d29b8f85bc7",
+      "tok_s": {
+        "conversation": 389.118,
+        "structured": 1773.67,
+        "prose": 390.701
+      }
+    },
+    {
+      "build": "zen5",
+      "result_sha256": "e696b2e6a796eda28a43d12ca67693144d54b51c3bace679127d4da71930ec52",
+      "tok_s": {
+        "conversation": 392.85,
+        "structured": 1767.94,
+        "prose": 371.056
+      }
+    },
+    {
+      "build": "portable",
+      "result_sha256": "6231593fbaf04446233fd9d297cb8b74cb9051f2ab411fa787fa5649e9ed02d3",
+      "tok_s": {
+        "conversation": 381.352,
+        "structured": 1731.81,
+        "prose": 374.218
+      }
+    }
+  ],
+  "portable": {
+    "conversation": 384.2495,
+    "prose": 372.214,
+    "structured": 1747.885
+  },
+  "zen5": {
+    "conversation": 390.984,
+    "prose": 380.8785,
+    "structured": 1770.805
+  }
+}

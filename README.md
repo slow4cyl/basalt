@@ -1,7 +1,20 @@
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/basalt-lockup-dark.png"><img src="assets/basalt-lockup-light.png" alt="Basalt" width="480"></picture></p>
+> **Running AMD Zen 5? Enable the Zen 5 optimizations with `./build-nano --zen5`.**
+> Use this on the EPYC 4585PX or another Zen 5 CPU with a compatible GCC. On other CPUs, or if you’re unsure, run `./build-nano`. Zen 5 tuning, PGO and BOLT are all **off by default**.
 
-**Mistral 5 Nano on RTX 5090** · [Build and test this source preview](docs/mistral5-nano-5090.md).
-The general Basalt guide below covers the upstream project.
+# Mistral 5 Nano on Basalt · RTX 5090
+
+[**Build, run and compare this preview**](docs/mistral5-nano-5090.md) · [Release downloads](https://github.com/slow4cyl/basalt/releases/tag/v0.1.2-mistral5-nano-5090) · [Engine changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
+
+<picture>
+  <source media="(max-width: 700px)" srcset="docs/mistral5-nano-5090/images/banner-phone.png">
+  <img src="docs/mistral5-nano-5090/images/banner-web.png" alt="Mistral 5 Nano MXFP4 MTP on a single RTX 5090. Zen 5 is optional.">
+</picture>
+
+Use a fresh checkout per build option. The commands share the same `bin/` directory. The general project documentation follows.
+
+---
+
+<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/basalt-lockup-dark.png"><img src="assets/basalt-lockup-light.png" alt="Basalt" width="480"></picture></p>
 
 Basalt is a local inference engine for large language models: **Qwen3.8-Flash-Next**, **DeepSeek-V4.1-Flash**, **Qwen3.8-27B**, **Qwen4-35B-A3B**, **Qwen3.6-35B-A3B**, **Hy4-flash**, **Inkling 2 Mini**, **ERNIE-5.5-Flash**, **Gemma 4**, **GLM-5.3-Flash**, **Mistral 5 Nano** and **Muse Glimmer 1.5**. It runs
 on an NVIDIA Blackwell GPU (sm_120) on Linux and Windows x64, and on the integrated Blackwell of the DGX Spark and the RTX Spark

@@ -1,5 +1,11 @@
 # Mistral 5 Nano
 
+> [!NOTE]
+> For this one-card prerelease, see the [RTX 5090 guide](../mistral5-nano-5090.md) and
+> [engine changes](../mistral5-nano-5090/changes.md). The stock pack instructions, image and long-prompt
+> examples, two-card results and speed tables below come from upstream Basalt. The prerelease measurements
+> use a separate [Heretic conversion](../mistral5-nano-5090/credits.md#model-and-conversion).
+
 Mistral's **Mistral 5 Nano Preview** ([Hugging Face](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview),
 under the Mistral 5 Ecosystem Open-Weight License, a modified MIT: see the checkpoint's `LICENSE.md` for its commercial
 terms): 95B parameters, about 7B active a token, text and images. Runs with the same command as any model:
@@ -50,29 +56,9 @@ The `mistral5` architecture (code in `src/models/mistral5`):
   each chosen expert's up rows, a capped squared ReLU, its down rows, the weighted sum normed and projected back up,
   beside a shared expert.
 - **Head:** the final norm and an untied output head.
-- **Drafter:** the release's MTP block: the anchor's embedding beside the model's last state, one attention and expert
-  layer of its own and the same head. It chains up to three drafts. In a solo four-token session, a verified
-  window with a first miss asks for two drafts next. Accepting a draft requests three. Grammar windows and
-  reproducible runs keep the width-based rule. The verifier still tests each proposal against the target.
-  With one card, one slot and automatic expert placement, the engine can temporarily copy the drafter's remaining
-  pinned experts into spare device memory. During an eligible single-chunk read the engine hides
-  the copies and retains their storage when it can keep the full staging and KV reserves. It checks each
-  expert's residency and pinning before reuse. Memory pressure releases the storage before borrowing more. A fixed expert cache size disables these copies.
-  On sustained generation the same configuration can also fill whole routed layers from pinned RAM,
-  in order 1, 2, 4 and 0. Each serving request starts a fresh count until a transfer begins at draft chain 8.
-  Started transfers and published copies survive across requests until a staged read or memory pressure reclaims them.
-  The engine transfers up to 48 experts per draft chain. After covering all four layers, it can add
-  at least 32 copies to each of layers 3 and 5, increasing both allocations in steps of eight.
-  It ranks the remaining host experts by recent misses and halves the counts when it releases copies.
-  A layer can read a completed prefix once a full read-ahead margin separates it from the next transfer.
-  Once the whole layer is published, other experts in layers 3 and 5 can move through the regular cache again. With draft copies active and no file
-  spill, the engine can prepare changed target mappings during drafting. The mapped layers become visible to the
-  next window in stream order. Through the full-attention range the indexer saves keys and omits unused queries.
-  Once the four priority layers and any additional reservations are ready, the copy engine can read
-  an evicted home into its reserved RAM slot while a scored verification window runs. Each overwrite waits for
-  the outgoing read and the layer group's final merge. Up to six writes can wait for the final merge to overlap
-  the output head. The same experts move, with the destination table published before the next target.
-  CPU and GPU accumulation can round differently. The extra copies are logged separately from base tier slots.
+- **Drafter**. The MTP block reads the anchor embedding and the last model state. It has its own attention
+  and expert layer and uses the same output weights. It can propose up to three tokens. The target model verifies
+  each proposal. On eligible requests the engine can extend the proposed sequence from earlier text.
 - **Vision:** Pixtral: 30 layers of 2,048 wide on 14 x 14 patches with 2D rotary positions; each 2 x 2 block of patches
   merged to one row and projected to the model's width. A picture's rows stand in for its `[IMG]` tokens, one row of
   `[IMG_BREAK]` closing each line and `[IMG_END]` closing the picture. Pictures keep their aspect ratio, up to 1,540
@@ -80,79 +66,60 @@ The `mistral5` architecture (code in `src/models/mistral5`):
 
 ## Prompt and decode
 
-- **Prompt** reads normally switch from decode windows to chunks above 320 rows with off-card experts or
-  32 rows with all experts on the card. With draft copies active, a single-slot text read of up to 400 rows
-  can stay in decode windows when it ends within the first 1,024 positions. With all four priority
-  layers replicated, the same rule covers up to 768 rows. A resumed short tail can also keep ready tables
-  through position 262,144, subject to the copy plan. The chunk limit is 16,384 rows.
-  For single-slot text in one staged chunk of at most 10,240 rows ending by position 16,384, the 28-layer
-  layout can copy a subset of pinned host weights. The first transfers start during the initial dense blocks.
-  Through 8,192 rows they fill part or all of one bank. Above that width they fill both banks, one per layer.
-  The next layers start with a short batch in profile order.
-  The device sort returns 513 offsets. A nonempty interval that the first batch missed triggers an additional
-  transfer to the original staging slot unless the host computes its complete interval. The original sort order
-  and the destination of every pair stay fixed.
-  For the local SM 12.0 layout, an AVX-512 pool of 15 active workers can handle one- and two-row intervals
-  through 8,192 rows. It uses the packed weights in place and reads a pinned copy of the GPU's latent codes,
-  scales and sorted indices. The host takes at most 120 pairs per layer and only when enough other transfers
-  remain to overlap them. Each successful pair returns 3,072 bytes in place of copying a 3,342,336-byte
-  expert for its interval. An unsupported value sends that whole expert to the GPU. A preemption returns
-  the entire host batch to the GPU. Both transfers and results use the current bank's completion event.
-  Two lists of complete experts share those offsets. The first runs both products for weights already on the
-  card or in the completed initial batch. The mixer and shared expert run next. After the transfer event, the
-  other list completes both products before the residual combines their rows. The lists occupy retired sort
-  output and pinned input scratch. Multi-chunk reads, images, peer devices, file spill, frozen placement and
-  unsupported layouts keep the ordinary two-layer pipeline.
-  With automatic placement through 8,192 rows, one or two complete layers can pass directly from decode to the prompt.
-  The prompt owns their allocation until it releases its work buffers. Incomplete layers are discarded.
-  If space is tight, the engine drops these layers before using any draft, staging or KV reserves.
-  When a full chunk cannot fit, smaller chunks can share a pass.
-  Each layer stages its experts once for the pass while each chunk keeps its own residual streams and positions.
-  On a single slot with 8,192-row chunks, a text read can share staging across two consecutive 16,384-row pieces.
-  A final 81 to 8,192 rows can also join the preceding piece. At this width, up to six chunks can share a pass. Three available buffers can carry
-  three full chunks. With 4,096-row chunks, two full pieces can share eight buffers. It joins whole passes only when the extra sets fit in spare
-  memory after reserving room for the expert tier, work buffers and staging. Progress updates and cancellation
-  checks occur between passes.
-  Tails of up to 80 rows run separately under the usual read policy. A tail that shares staging runs with
-  [prompt precision](../precision/mistral5.md#where-each-stage-rounds), which can change the generated tokens.
-- **Decode:** windows of up to 16 rows. The projections read their weights once a window, the experts run grouped by
-  expert, the attention splits each row's chosen keys in chunks and merges them, so a row's result does not depend on the
-  rows beside it: drafting gives plain decoding's tokens.
+**Short reads.** With experts in RAM, the usual threshold for moving from decode windows to a staged
+prompt is 320 new rows. With every expert on the card it is 32. A single text request with the drafter's
+experts already copied can use windows for up to 400 rows ending within the first 1,024 positions.
+That can rise to 768 rows when four priority layers are ready. A resumed suffix can also use ready copies
+for up to 832 rows through position 262,144. The exact choice depends on pending transfers, repetition
+and the request's reproducibility settings.
+
+**Selective transfers.** One eligible text chunk of up to 10,240 rows ending within the first 16,384
+positions can stage only the host experts it needs after a small initial transfer. Certain restored suffixes
+also qualify. The GPU groups routes in token order. Its 513 offsets tell the host which of 512 experts have
+work. For staged reads of up to 1,024 rows, two separate sets of 24 early transfers can share the rest of the
+staging allocation. Copy events protect that shared space until each previous reader has finished.
+
+With 15 active workers, AVX-512 and a compatible SM 12.0 setup, the CPU can take whole groups of one or
+two token-expert pairs. The specialized weight layout can raise the group limit to four when worker timing
+permits. There is a hard limit of 120 pairs per layer. Sending a 3,072-byte result for each pair can save
+a 3,342,336-byte transfer for the expert. Unsupported groups go back to the GPU. Other configurations can
+use the usual staged GPU products.
+
+**Large reads.** Chunks hold up to 16,384 rows. Several chunks can share a single transfer of each layer's
+experts while keeping separate residual streams and token positions. When memory and the single-slot plan
+allow, up to eight chunks of 8,192 rows share a pass. A tail of 80 rows or fewer stays separate. A longer
+tail can join a previous piece and run with [prompt precision](../precision/mistral5.md#where-each-stage-rounds).
+Prompt and window arithmetic can round differently. Progress and cancellation checks occur between passes.
+
+**Generation.** With `--spec 4`, a normal step checks an anchor and up to three neural proposals.
+An eligible single session can use both 16-row work areas to verify up to 32 positions in a step, including
+the anchor. Longer proposals come from history or repeating records. A mismatch ends the accepted prefix.
+For eligible unseeded sampling the engine can draw from rescored draft alternatives and correct the draw
+against the target distribution. Penalties, grammar constraints and other filters limit these optimizations.
+See [verification and sampling](../mistral5-nano-5090/changes.md#verification-and-sampling).
 
 ## Memory
 
-The projections, the head and the caches sit on the main card. The embedding stays in RAM. With ample RAM, the card
-can cache copies of experts held in RAM (about 270 of 512 a layer on a 32 GB card). With less RAM, the shared expert
-tier can give some experts a permanent home on the card.
+The main card holds the projections, the head and the active cache. The token embedding stays in RAM.
+The loader validates dense tensors and queues reads into one GPU allocation with 256-byte alignment.
+The expert tier assigns permanent homes and can cache additional copies on the card. Check the startup log
+for the actual placement. A smaller `--expert-cache` can leave space for prompts but may push experts into
+the file tier and slow generation.
 
-If the startup log shows expert homes on the main card and long prompts fall back to decode windows, a smaller
-`--expert-cache` can leave room for prompt staging. This can move more experts to the file tier and slow decode.
-
-- **Decode:** the card computes its resident experts from a table of their weights. Rows routed to the CPU pool go
-  through mapped memory while the card computes its own. With one slot and no peer, the expert stream sends
-  the host signal after the router finishes, letting the mixer start concurrently. The next residual waits for
-  both streams. When there is room for copies, experts a conversation keeps
-  routing to can replace cached copies of experts it stopped using.
-- **Prompt** normally computes routed pairs on the GPU. Eligible one-chunk reads can use the selective transfers and CPU work above.
-  Otherwise the ordinary two-layer pipeline stages the off-card experts. Experts on a second card travel directly when peer access and a test copy succeed,
-  otherwise through a page-locked host buffer. The expert hidden rows reuse the mixer's projection buffer, and DeltaProduct and
-  sparse attention share scratch because only one runs in each block. The buffers and staging can borrow VRAM from
-  cached copies until decode starts. Expert homes stay in place. If even a 512-row chunk cannot fit, the engine
-  returns the borrowed memory and reads the remaining rows in smaller decode windows. This is slower and logs a warning.
-  When experts keep homes on the main card, the tier sets aside space for a prompt chunk and two layers of staged
-  experts. As the KV cache grows, the engine first releases available expert copies. If the cache still needs room,
-  it can use the prompt reserve while keeping `--vram-reserve-mib` free. The next prompt may use smaller chunks.
-  16,384-row chunks run when more free memory is available. On a card where the reserve does not fit beside every
-  expert, fewer experts keep VRAM homes and the rest move to RAM or the file tier; `--expert-cache` still caps the homes
-  exactly. A card holding only copies keeps no such room: a prompt borrows the copies.
-- **Context:** the cache is small: the DeltaProduct state does not grow, and each attention layer (the MTP block's too) keeps
-  one FP8 row of 528 bytes and one indexer row of 132 bytes a position. The pool's cells take about 6.4 KB a position:
-  16,384 positions 106 MiB, 262,144 positions 1.6 GiB, 1,048,576 positions 6.4 GiB, besides 201 MiB of state a slot.
-  `--kv int8` stores the attention rows as int8 with the same scales and bytes instead of FP8. What the cells take comes out
-  of the copies: at 16,384 positions the card holds 270 of 512 experts a layer, at 1,048,576 positions 209.
-- **Reserve:** 512 MiB of the card stay free beside the copies (`--vram-reserve-mib`), for the kernels loaded at their
-  first launch, the prompt products' pools and the graphs. When RAM holds all experts and only some copies fit back
-  after a prompt, the tier leaves room for kernel modules without reserving the session a second time.
+- **Expert copies.** With one GPU, one slot and automatic placement, spare VRAM can hold pinned experts
+  from the drafter and selected target layers. A transfer must complete before the next window can use the
+  new mapping. The first target layers in priority order are 1, 2, 4 and 0. Additional room can hold
+  frequently missed experts from layers 3 and 5. The CPU and GPU can round an expert sum differently.
+- **Prompt staging.** The prompt can reuse completed copies from layers 1 and 2 and, for the short shared
+  layout, layer 4. The extra layer saves prompt transfers only. The ordinary pipeline stages two
+  layers ahead. A peer can transfer weights directly when supported or through a pinned host buffer.
+  Smaller chunks or ordinary decode windows can take over if staging does not fit.
+- **Context.** DeltaProduct state has a fixed size. The attention cache grows with token count. With MTP,
+  upstream estimates roughly 106 MiB of cells at 16,384 positions, 1.6 GiB at 262,144 and 6.4 GiB at
+  1,048,576, in addition to per-slot state. `--kv int8` uses the same space as FP8 here.
+- **Reserve.** The engine can drop temporary copies and shrink the space available to future prompts when
+  the KV cache grows. `--vram-reserve-mib` sets a separate allowance for CUDA modules, graphs and work
+  buffers. A reserve does not guarantee free memory after all runtime allocations.
 
 ## Chat format
 
@@ -172,6 +139,10 @@ apart. A user turn of text and then one picture is rendered with the picture fir
   format as before.
 - Stops: `</s>` ends a reply. Sampling options are the server's (`temperature`, `top_p`, `min_p`, `seed`, penalties, `logit_bias`,
   `stop`); greedy is `temperature` 0.
+
+With grammar enabled, Messages accepts `tool_choice.disable_parallel_tool_use` to limit a response to one call.
+The parser buffers arguments until it can validate a complete object. A token cap can drop a partial call.
+See [tool calls and streaming](../mistral5-nano-5090/changes.md#tool-calls-and-streaming) for retry rules.
 
 ## Vision
 
@@ -217,8 +188,8 @@ cards that is about 550 MiB, 174 fewer experts on the peer. An explicit `--peer-
 ## Flags
 
 - `--max-context N`: default 32,768, 1,024 up to 1,048,576 (the model's training length; there is no scaling to go past it).
-- `--spec N`: the verify window with the MTP drafter (default 4: the anchor and three drafts); below 2 the drafter is off
-  and not loaded.
+- `--spec N` sets the ordinary MTP window. The default of four includes the anchor. Values below two leave the
+  drafter unloaded. Eligible history proposals can use a wider verification window.
 - `--kv fp8|int8`: the attention cache's rows (default fp8).
 
 ## Speed
