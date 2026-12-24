@@ -626,6 +626,64 @@ __global__ void __launch_bounds__(VRESCORE) mx_vrescore_kernel(const uint8_t* __
     }
 }
 
+// A solo Nano head has 65536 groups of four logits.  In the generic scan only
+// 128 of 340 blocks see work and each sees a contiguous vocabulary range.  Mix
+// distant ranges in each block, with adjacent threads sharing cache lines.
+// Keep the original mask test, 16-row dot product and reduction tree.
+template <int Blocks, int Run>
+__global__ void __launch_bounds__(VRESCORE)
+mx_vrescore_striped(const uint8_t* __restrict__ w, const uint32_t* __restrict__ x, float* __restrict__ y,
+                    int ncols, const VScratch* __restrict__ vs) {
+    constexpr int n = 262144, n4 = n / 4;
+    constexpr int scans = ((n4 + Blocks * Run - 1) / (Blocks * Run)) * Run;
+    static_assert(scans <= VRESCORE && Run > 0 && (Run & (Run - 1)) == 0);
+    __shared__ uint32_t list[scans * 4];
+    __shared__ float part[8 * 16 * 17];
+    __shared__ float thr[4];
+    __shared__ unsigned count;
+    const int tid = threadIdx.x, lane = tid & 31;
+    pdl_wait();
+    if (tid < ncols) thr[tid] = __ldcg(&vs->thr[tid]);
+    if (!tid) count = 0;
+    __syncthreads();
+    const int r4 = ((tid / Run) * Blocks + (int) blockIdx.x) * Run + (tid % Run);
+    uint32_t mask[4] = {};
+    if (r4 < n4) {
+#pragma unroll
+        for (int c = 0; c < 4; ++c) {
+            if (c >= ncols) break;
+            const float4 v = __ldcg(reinterpret_cast<const float4*>(y + c * n) + r4);
+            const float cut = thr[c];
+            const uint32_t bit = 1u << c;
+            if (v.x >= cut) mask[0] |= bit;
+            if (v.y >= cut) mask[1] |= bit;
+            if (v.z >= cut) mask[2] |= bit;
+            if (v.w >= cut) mask[3] |= bit;
+        }
+    }
+    int live = (mask[0] != 0u) + (mask[1] != 0u) + (mask[2] != 0u) + (mask[3] != 0u);
+    int prefix = live;
+#pragma unroll
+    for (int i = 1; i < 32; i *= 2) {
+        const int v = __shfl_up_sync(0xffffffffu, prefix, i);
+        if (lane >= i) prefix += v;
+    }
+    const int total = __shfl_sync(0xffffffffu, prefix, 31);
+    if (total) {
+        unsigned first = 0;
+        if (lane == 31) first = atomicAdd(&count, (unsigned) total);
+        unsigned base = __shfl_sync(0xffffffffu, first, 31) + (unsigned) (prefix - live);
+#pragma unroll
+        for (int i = 0; i < 4; ++i)
+            if (mask[i]) list[base++] = (mask[i] << 24) | (uint32_t) (4 * r4 + i);
+    }
+    __syncthreads();
+    const unsigned size = count;
+    for (unsigned i = 0; i < (size + 15u) / 16u; ++i)
+        mx_rescore_group16<3072>(w, x, y, n, 0, ncols, list, i, size, tid, part);
+}
+
+
 template <int N_IN>
 constexpr size_t vscore_wide_smem(int ncols) {
     return (size_t) ((ncols + 7) / 8) * (size_t) v_xblk(N_IN) * 4 * sizeof(uint2);
@@ -732,6 +790,13 @@ void vscore_dispatch(const void* proxy, const void* x_q8_1, float* y, int n_out,
 template <int N_IN>
 void vrescore_launch(const void* weights, const void* x_q8_1, float* y, int n_out, int64_t ld_y, int ncols,
                      const VScratch* vs, const int* col_from, cudaStream_t s) {
+    if constexpr (N_IN == 3072) {
+        if (n_out == 262144 && ld_y == n_out && !col_from && ncols >= 2 && ncols <= 4 && sm_count() == 170) {
+            launch_pdl(mx_vrescore_striped<680, 4>, dim3(680), dim3(VRESCORE), 0, s,
+                       (const uint8_t*) weights, (const uint32_t*) x_q8_1, y, ncols, vs);
+            return;
+        }
+    }
     launch_pdl(mx_vrescore_kernel<N_IN>, dim3((unsigned) (2 * sm_count())), dim3(VRESCORE), 0, s,
                (const uint8_t*) weights, (const uint32_t*) x_q8_1, y, n_out, ncols, vs, col_from, ld_y);
 }

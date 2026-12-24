@@ -241,13 +241,15 @@ __global__ void __launch_bounds__(kRingThreads) moe_merge_kernel(const int32_t* 
                                                                  const unsigned long long* __restrict__ tab,
                                                                  const float* host_rows, float* __restrict__ out, int width,
                                                                  MoeBell* bell, const uint32_t* seq, int n,
-                                                                 const char* warm, size_t warm_bytes, PeerLink link) {
+                                                                 const char* warm, size_t warm_bytes, PeerLink link, int need) {
     namespace bk = basalt::kernels;
     const int p = blockIdx.x;
     if (p >= n) {   // a warming block: the next weights into L2 while a pair waits on the host
         int off = 0;
         for (int i = threadIdx.x; i < n; i += kRingThreads) off |= ids[i] >= 0 && !tab[ids[i]] && !(link.has && link.has[ids[i]]);
-        if (!__syncthreads_or(off)) return;
+        // Small windows have one thread per pair. At larger widths need is one,
+        // so a thread covering several pairs still gives the original any-miss test.
+        if (__syncthreads_count(off) < need) return;
         const size_t lines = warm_bytes / 128, per = (lines + gridDim.x - n - 1) / (gridDim.x - n);
         const size_t l0 = (size_t) (p - n) * per, l1 = l0 + per < lines ? l0 + per : lines;
         for (size_t l = l0 + threadIdx.x; l < l1; l += kRingThreads) asm volatile("prefetch.global.L2 [%0];" ::"l"(warm + l * 128));
@@ -311,8 +313,13 @@ void moe_merge(const int32_t* ids, int rows, int k, const unsigned long long* ta
     // layer's copy cannot overwrite it while an earlier one is still in flight.
     if (link.has) peer_wait(link, stream, warm, warm_bytes);
     const int n = rows * k, warmers = warm && warm_bytes ? kWarmBlocks : 0;
+    // On the single card, a short host job usually overlaps the current mixer.
+    // Only read the next GDP matrix early when enough off-card pairs can hide it.
+    const bool small = !link.has && width == 768 && k == 10 && rows >= 2 && rows <= 4 &&
+                       warm_bytes == 18432u * 24u * 132u;
+    const int need = small ? (rows == 2 ? 2 : 3) : 1;
     moe_merge_kernel<<<(unsigned) (n + warmers), kRingThreads, 0, (cudaStream_t) stream>>>(
-        ids, tab, host_rows, out, width, bell, seq, n, static_cast<const char*>(warm), warm_bytes, link);
+        ids, tab, host_rows, out, width, bell, seq, n, static_cast<const char*>(warm), warm_bytes, link, need);
     check("moe_merge");
 }
 

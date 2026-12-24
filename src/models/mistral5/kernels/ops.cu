@@ -751,7 +751,19 @@ __global__ void gdp_gate_norm_kernel(const float* __restrict__ x, const float* _
 
 unsigned elems_grid(int64_t n) { return (unsigned) std::min<int64_t>((n + 255) / 256, 65535); }
 
+#include "gdp_window.cuh"
+
 }  // namespace
+
+void gdp_window_prep(const float* proj, const float* history, const float* weights, const float* x, const uint16_t* w_ab,
+                     const float* a_log, const float* dt, int rows, float* conv, float* rec, float* ab, void* stream) {
+    using joined_ab::prepare_kernel;
+    if (rows < 2 || rows > 4) throw std::runtime_error("mistral5: gdp_window_prep expects two to four rows");
+    bk::launch_pdl(rows > 2 ? prepare_kernel<4> : prepare_kernel<2>, dim3(96 + 66 * rows),
+                   dim3(256), 0, (cudaStream_t)stream, proj, history, weights, x, w_ab, a_log, dt, rows, conv, rec, ab);
+    check("gdp_window_prep");
+}
+
 
 void embed_streams(const uint16_t* table, const int32_t* tokens, int rows, int width, float* streams, void* stream) {
     if (rows <= 0) return;

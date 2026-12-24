@@ -263,6 +263,10 @@ enum class GdpCodes { Q8_1, MXFP8 };
 /// apart. Write y as q8_1 blocks or MXFP8 planes in `codes`, and optionally the unrounded floats in `y`.
 void gdp_gate_norm(const float* x, const float* gate, int64_t ld, const float* w, float eps, int rows, const GdpShape& s,
                    float* y, void* codes, GdpCodes format, void* stream);
+/// Fused projection and four-tap preparation on 2-4 full Nano rows. The unquantized input has 3072 columns, proj
+/// has 18432, w_ab has 96 rows. The AB dot products keep the native BF16 tree and the recurrence reads the usual records.
+void gdp_window_prep(const float* proj, const float* history, const float* weights, const float* x, const uint16_t* w_ab,
+                     const float* a_log, const float* dt, int rows, float* conv, float* rec, float* ab, void* stream);
 
 // ---- the sparse MQA ---------------------------------------------------------------------------------------------------
 

@@ -46,6 +46,26 @@ bool Session::check(std::string& err) {
     return true;
 }
 
+// In a captured solo window, give just the RAM notification the mixer's
+// priority. The GPU expert kernels keep the normal side-stream priority.
+// No change to the event dependencies or to direct launches.
+#if CUDART_VERSION >= 13000
+static void schedule_ring(cudaStream_t routed, cudaStream_t mixer) {
+    cudaStreamCaptureStatus state{};
+    const cudaGraphNode_t* deps = nullptr;
+    const cudaGraphEdgeData* info = nullptr;
+    size_t count = 0;
+    cudaError_t rc = cudaStreamGetCaptureInfo(routed, &state, nullptr, nullptr, &deps, &info, &count);
+    if (rc == cudaSuccess && state == cudaStreamCaptureStatusActive && count == 1) {
+        cudaGraphNode_t ring = deps[0];
+        cudaKernelNodeAttrValue attr{};
+        rc = cudaStreamGetPriority(mixer, &attr.priority);
+        if (rc == cudaSuccess) rc = cudaGraphKernelNodeSetAttribute(ring, cudaKernelNodeAttributePriority, &attr);
+    }
+    if (rc != cudaSuccess) throw std::runtime_error(std::string("mistral5: prioritizing the host handoff: ") + cudaGetErrorString(rc));
+}
+#endif
+
 // A window of `rows` rows at pos0 (rows <= w_.R): its graph by shape, launched once its staging is out. `embeds`
 // (device rows) stand in for the tokens' embeddings, launched direct.
 bool Session::forward(const int32_t* tokens, int rows, int64_t pos0, int head, const float* embeds, std::string& err, int vhead) {
@@ -177,6 +197,10 @@ void Session::gdp(Work& w, const BlockWeights& b, int rows, bool window, bool xq
     const size_t sf = (size_t) s.heads * kGdpV * kGdpK;
     const bool batch = !segs_.empty();
     const bool wide = window && !batch && rows > kRows;
+    const bool joined = window && !batch && !packed && rows >= 2 && rows <= 4 && m_.slots() == 1 &&
+                        !m_.batch_rows() && !m_.experts()->peer() && E == 3072 && P == 18432 &&
+                        s.heads == 24 && s.n == 3 && s.conv == 4 && !(reinterpret_cast<uintptr_t>(b.gdp.ab.w) & 3) &&
+                        !(reinterpret_cast<uintptr_t>(w.xa) & 7) && !(reinterpret_cast<uintptr_t>(b.gdp.conv) & 15);
     const int record = wide ? kSoloRows : kRows;
     float* ab = window && !batch ? rec_ab_ + (size_t) b.state * record * abw : w.ab;
     const int64_t lab = window ? abw : abw + (int64_t) s.heads * s.rec_n();   // a prompt slice's rows keep their inner products after the decays
@@ -184,7 +208,7 @@ void Session::gdp(Work& w, const BlockWeights& b, int rows, bool window, bool xq
         prompt_->gdp_planes(b.gdp.in, w.xa, rows, w.proj, b.gdp.ab.w, abw, ab, lab, stream_);
     } else {
         mx8(w, b.gdp.in, w.xa, rows, w.proj, !xq);
-        bf16(w, b.gdp.ab.w, abw, E, w.xa, rows, ab, lab);
+        if (!joined) bf16(w, b.gdp.ab.w, abw, E, w.xa, rows, ab, lab);
     }
     float* st = gs_ + (size_t) b.state * sf;
     float* cst = gconv_ + (size_t) b.state * (s.conv - 1) * cc;
@@ -200,7 +224,12 @@ void Session::gdp(Work& w, const BlockWeights& b, int rows, bool window, bool xq
             float* in = rec_in_ + (size_t) b.state * record * cc;
             float* conv = wide ? w.conv : rec_conv_ + (size_t) b.state * kRows * cc;
             // A wide window retains the raw input and recomputes prepared rows only for a partial commit.
-            gdp_conv_prep(w.proj, P, b.gdp.conv, cst, rows, s, conv, in, ab, abw, b.gdp.a_log, b.gdp.dt_bias, stream_);
+            if (joined) {
+                gdp_window_prep(w.proj, cst, b.gdp.conv, w.xa, b.gdp.ab.w, b.gdp.a_log, b.gdp.dt_bias, rows,
+                                conv, in, ab, stream_);
+            } else {
+                gdp_conv_prep(w.proj, P, b.gdp.conv, cst, rows, s, conv, in, ab, abw, b.gdp.a_log, b.gdp.dt_bias, stream_);
+            }
             gdp_scan(conv, ab, abw, st, rows == 1 ? st : gs_win_ + (size_t) b.state * sf, rows, s, w.go, stream_);   // one row: in place
         }
     } else {
@@ -623,6 +652,12 @@ void Session::body(Work& w, int rows, int head, int64_t keys, bool window, int o
                     const bk::PdlScope pdl(true, true);
                     if (route_first) {
                         if (defer_send) decode_send(w, b.moe, rows, true, ids);
+#if CUDART_VERSION >= 13000
+                        // The side stream is in stream_ during this scope. Only the solo, unbatched
+                        // RAM path defers this send. Its last node is the host notification.
+                        if (defer_send && rows >= 2 && rows <= 4)
+                            schedule_ring(stream_, side_);
+#endif
                         decode_own(w, b.moe, rows, ids);
                     } else {
                         moe_start(w, b.moe, w.xr, rows, true);
