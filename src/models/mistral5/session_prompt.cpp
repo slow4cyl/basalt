@@ -269,10 +269,24 @@ model::Result Session::prefill_chunk(const model::PrefillRequest& r) {
     stop_ = r.stop ? &r.stop : nullptr;
     if (!settle(r.pos, err)) return {model::Status::Error, "mistral5: " + err};
     hist_.resize((size_t) std::min<int64_t>(r.pos, (int64_t) hist_.size()));
-    if (!m_.draft_ctx(r.tokens, r.n_tokens, -1, stream_))
+    const bool alone = m_.slots() == 1 && !r.yield && !r.chunk_rows && !r.beside && !r.between && !r.others && !r.n_images;
+    constexpr int piece = PromptPath::kMaxChunk;
+    constexpr int boundary = 2 * piece;
+    const int64_t end = r.pos + r.n_tokens;
+    const bool plain = r.plain && alone && r.resumed_text && !r.images && !r.checkpoint &&
+        !r.more && !r.rows_after && !r.next_n && r.total_tokens == r.n_tokens && segs_.empty() &&
+        (r.pos == 0 || r.pos == boundary) && end >= boundary + 3 * piece / 4 && end <= boundary + piece &&
+        (int64_t) r.plain->ids.size() == end + 1 && r.tokens == r.plain->ids.data() + r.pos &&
+        m_.context() == (1 << 20) && m_.kv_fmt() == KvFmt::Fp8 && m_.mtp() && m_.drafts() == 3 &&
+        g_.n_embd == 3072 && g_.n_moe == 28 && g_.n_expert == 512 && g_.n_used == 10 &&
+        w_.R == kSoloRows && m_.experts()->off_card() && m_.tier() &&
+        m_.tier()->peers().empty() && !m_.tier()->spill().experts;
+    // DraftCtx visits missing vocabulary rows in last-use order. Use only the
+    // current request's verified text, without its anchor, just as a cold read.
+    const bool whole = plain && r.pos == boundary;
+    if (!m_.draft_ctx(whole ? r.plain->ids.data() : r.tokens, whole ? end : r.n_tokens, -1, stream_))
         return {model::Status::Error, "mistral5: the draft vocabulary update failed"};
     int done = 0;
-    const bool alone = m_.slots() == 1 && !r.yield && !r.chunk_rows && !r.beside && !r.between && !r.others && !r.n_images;
     bool windows = prompt_windows(r.n_tokens, r.pos, alone, m_.experts()->has_draft_copies(),
                                   m_.experts()->priority_ready());
     // A stream of medium reads used to discard the outstanding plan on every miss.
@@ -300,6 +314,7 @@ model::Result Session::prefill_chunk(const model::PrefillRequest& r) {
     // a short last piece past the window tail rides in the read's last pass as one more chunk (PromptPath::ride)
     const int last = r.n_tokens % PromptPath::kMaxChunk;
     prompt_->ride(r.n_tokens > last && last > chunk_from() && last <= PromptPath::kTailRides ? last : 0);
+    bool edge = false;
     for (int t0 = 0; t0 < r.n_tokens;) {
         if (r.stop && r.stop()) break;
         const int64_t at = r.pos + t0;
@@ -322,17 +337,43 @@ model::Result Session::prefill_chunk(const model::PrefillRequest& r) {
         if (!prefill_step(r.tokens + t0, nullptr, n, at, windows, err, alone && segs_.empty() ? &r : nullptr))
             return {model::Status::Error, "mistral5: " + err};
         if (n == 0) break;   // a stop inside the pass: its rows are not in
+        if (plain && !r.pos && r.plain->state) {
+            // Use the state already committed by a complete two-chunk pass.
+            // Never split a GDP scan or recollect a convolution from its suffix.
+            const bool staged = !windows && !win_rows_ && !shared_end_ && win_pos_ == at + n &&
+                mtp_next_ == win_pos_ - 1 && prompt_->chunk_rows() == piece && prompt_->pass_cap() == 2;
+            if (!t0 && n == boundary && staged && g_.gdp.conv > 1 && g_.gdp.conv - 1 <= kRows &&
+                gs_ && gs_win_ && gconv_ && rec_in_ && h_last_ && tap_) {
+                const size_t history = (size_t) g_.gdp_layers() * (g_.gdp.conv - 1) * g_.gdp.conv_cols();
+                if (cudaMemcpyAsync(gs_win_, gs_, gs_floats_ * sizeof(float), cudaMemcpyDeviceToDevice, stream_) != cudaSuccess ||
+                    cudaMemcpyAsync(rec_in_, gconv_, history * sizeof(float), cudaMemcpyDeviceToDevice, stream_) != cudaSuccess ||
+                    cudaMemcpyAsync(tap_, h_last_, (size_t) g_.n_embd * sizeof(float), cudaMemcpyDeviceToDevice, stream_) != cudaSuccess)
+                    return {model::Status::Error, "mistral5: copying the pass checkpoint failed"};
+                edge = true;
+            } else {
+                // The scratch is idle only across a final staged pass. Any
+                // fallback to window kernels discards the unpublished view.
+                edge = edge && t0 == boundary && n == left && staged;
+            }
+        }
         hist_.insert(hist_.end(), r.tokens + t0, r.tokens + t0 + n);
         t0 += n;
         done = t0;
         if (r.progress && (n > kRows || t0 % (64 * kRows) == 0 || t0 == r.n_tokens)) {
-            cudaStreamSynchronize(stream_);
+            if (cudaStreamSynchronize(stream_) != cudaSuccess && edge)
+                return {model::Status::Error, "mistral5: synchronizing the pass checkpoint failed"};
             r.progress(t0);
         }
     }
     head_rows_ = 0;
     if (cudaStreamSynchronize(stream_) != cudaSuccess) return {model::Status::Error, "mistral5: the prompt failed"};
-    if (done == r.n_tokens) stale_ = false;
+    if (done == r.n_tokens) {
+        stale_ = false;
+        if (edge && done > boundary) {
+            state_view(*r.plain->state, gs_win_, rec_in_, tap_);
+            r.plain->boundary = boundary;
+        }
+    }
     return {};
 }
 

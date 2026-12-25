@@ -393,6 +393,28 @@ void Session::sdsa(Work& w, const SdsaWeights& s, const SdsaCache& c, const floa
             index.cs = kIdxRowBytes;
             idx_gather(sc, (int) prompt_end, index.idx, stream_);
         }
+        // A partial 4K chunk keeps the original 16-row dense pass. Prepare only
+        // complete index panels, using the actual allocation beyond the live
+        // attention output. The last 1..31 rows still read their original qf.
+        uint32_t* partial = nullptr;
+        if (kb == (1 << 20) && prompt_end <= kb && prompt_end - rows >= kb / 2 &&
+            pass == 16 && w.pass == 1024 && w.R == PromptPath::kStagedRows && rows >= 2048 && rows < w.R &&
+            rows % 32 != 0 && row0 == 0 && nrows == rows && segs_.empty() && !use_q8 &&
+            !m_.tp2() && m_.slots() == 1 && !m_.experts()->peer() && m_.context() == kb && sc.fmt == KvFmt::Fp8 &&
+            g_.n_embd == 3072 && g_.n_moe == 28 && g_.gdp.conv_cols() == 16896 && qd == 4096 &&
+            H == 4 && g_.idx_dim == kIdxDim && g_.top_k == 2048 && !w.combine_early &&
+            w.scores == w.xln && w.score_cap >= 32 * kb && w.att == w.conv && w.iq != w.qf &&
+            w.qf != w.conv && w.iq != w.conv && w.top_scr &&
+            !(((uintptr_t) w.conv | (uintptr_t) w.iq | (uintptr_t) w.qf) & 15)) {
+            const int ready_rows = rows / 32 * 32;
+            const int end = (int) (prompt_end - rows + ready_rows);
+            const size_t first_free = (size_t) rows * qd;
+            const size_t capacity = (size_t) w.R * g_.gdp.conv_cols();
+            if (capacity >= first_free && idx_panel_key_bytes(end) <= (capacity - first_free) * sizeof(float)) {
+                partial = reinterpret_cast<uint32_t*>(w.conv + first_free);
+                idx_panels(sc, end, w.qf, ready_rows, partial, w.iq, stream_);
+            }
+        }
         const bool screen = panels && (kb == 524288 || kb == 1048576) && g_.top_k == 2048 &&
                             m_.slots() == 1 && !m_.experts()->peer();
         const bool grouped = screen && pass == 32 && w.pass >= 128;
@@ -408,6 +430,17 @@ void Session::sdsa(Work& w, const SdsaWeights& s, const SdsaCache& c, const floa
                 const int take = grouped && left >= 128 ? 128 : n;
                 const int64_t live = prompt_end - rows + r0 + n;
                 int32_t* selected = w.sel + (size_t) (r0 - g0) * g_.top_k;
+                if (partial && left >= 32) {
+                    const int span = left >= 128 ? 128 : 32;
+                    if (idx_panel_select(w.iq + (size_t) r0 * kIdxDim, w.qw + (size_t) r0 * H,
+                                         pos + r0, partial, span, (int) (live - n + span),
+                                         w.scores, (int) kb, selected, w.top_scr, stream_)) {
+                        r0 += span;
+                        continue;
+                    }
+                    // A refusal queues nothing. Keep this and all later slices dense.
+                    partial = nullptr;
+                }
                 bool screened = false;
                 if (screen && n == 32) {
                     const float* iq = w.iq + (size_t) r0 * kIdxDim;

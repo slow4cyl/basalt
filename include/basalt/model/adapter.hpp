@@ -190,6 +190,16 @@ struct PrefillCheckpoint {
     PrefillCheckpoint* interior = nullptr;  ///< optional position strictly before earlier
 };
 
+/// A complete plain-text prompt, including the anchor, borrowed for this call.
+/// The model can return an optional state at a natural pass boundary. A suffix
+/// receives the submitted text for draft vocabulary selection only. Neither
+/// the boundary nor these tokens authorize reuse of a cached conversation.
+struct PrefillText {
+    const std::vector<int32_t>& ids;
+    core::RunningState* state = nullptr;
+    int64_t boundary = -1;   ///< exclusive, set only for a complete returned state
+};
+
 struct PrefillRequest : PrefillCallbacks {
     const int32_t* tokens = nullptr;
     int n_tokens = 0;
@@ -212,6 +222,7 @@ struct PrefillRequest : PrefillCallbacks {
     PrefillCheckpoint* checkpoint = nullptr;
     bool adaptive_copies = false;        ///< a solo text prompt may continue pending decode transfers
     bool resumed_text = false;           ///< a plain solo suffix of a complete cached text prefix
+    PrefillText* plain = nullptr;         ///< optional, same validity as checkpoint
 };
 
 /// Model-owned per-conversation state (recurrent state, KV, windows).

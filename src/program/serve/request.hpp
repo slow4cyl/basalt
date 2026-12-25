@@ -69,6 +69,7 @@ protected:
     std::string pe{};
     bool ids_ok{};
     bool from_text{};
+    bool plain_text_request{};   ///< solo GENT or intact single-slot text handle with no controls, spans or cuts
     uint64_t held_handle{};   ///< the held prompt the ids start with (`#<handle>`; 0: none)
     int64_t n{};
     std::unique_ptr<basalt::program::grammar::Guard> gguard{};

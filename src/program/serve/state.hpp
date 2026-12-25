@@ -461,7 +461,11 @@ public:
         return room >= rows && series_window(index, generated, rows, out, nullptr, 0) == rows - 1;
     }
     std::mutex gent_mu{};
-    std::map<uint64_t, std::vector<int32_t>> gent_ids{};   // tokenized prompts waiting for their request line, by sequence
+    struct TextInput {
+        std::vector<int32_t> ids;
+        bool plain = false;
+    };
+    std::map<uint64_t, TextInput> gent_ids{};   // tokenized prompts waiting for their request line, by sequence
     uint64_t gent_seq{};
     // ---- the slots: a prompt the server sends once (`PROMPT`: text the engine tokenizes, `PROMPTI`: ids) and then names by
     // handle (`#<handle>[+<id>,...]` where a GEN line has its ids), so a request that runs in several engine runs or
@@ -470,6 +474,7 @@ public:
     struct HeldPrompt {
         std::vector<int32_t> ids;
         bool media = false;   ///< its pictures are placed by the request that reads it: a held conversation meets it only as an exact prefix
+        bool unmarked = false;   ///< verified plain text from PROMPT, never PROMPTI or media
     };
     std::map<uint64_t, HeldPrompt> prompts{};
     /// Prompts held at once at most: past it the oldest goes (a request that never freed its prompt). Every slot's request

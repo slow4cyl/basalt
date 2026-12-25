@@ -6,6 +6,7 @@
 #include "basalt_version.h"
 #include "basalt/platform/cpu.hpp"
 #include "basalt/platform/memory.hpp"
+#include <algorithm>
 
 namespace basalt::program::serve {
 
@@ -452,7 +453,12 @@ int Runtime::init_protocol() {
             if (tids.empty()) { line_out = "ERR_GENT empty prompt"; return true; }
             if (tk[0] == "PROMPT") {
                 const size_t n = tids.size();
-                const uint64_t handle = hold_prompt({std::move(tids), false});
+                // Keep the original tokenizer semantics. An unmarked document
+                // contains no control token, even if parsing them was enabled.
+                const bool ordinary = o.batch == 1 && n > 45056 && n <= 49153 &&
+                    plain_text.empty() && cut_text.empty() &&
+                    std::none_of(tids.begin(), tids.end(), [&](int32_t id) { return token_bytes(id).empty(); });
+                const uint64_t handle = hold_prompt({std::move(tids), false, ordinary});
                 std::printf("PROMPT %llu %zu\n", (unsigned long long) handle, n);
                 std::fflush(stdout);
                 line_out.clear();
@@ -460,7 +466,7 @@ int Runtime::init_protocol() {
             }
             std::lock_guard<std::mutex> lk(gent_mu);
             const uint64_t seq = ++gent_seq;
-            gent_ids[seq] = std::move(tids);
+            gent_ids[seq] = {std::move(tids), tk[0] == "GENT" && !sp && plain_text.empty() && cut_text.empty()};
             constexpr size_t kGentIdsMax = 256;
             while (gent_ids.size() > kGentIdsMax) gent_ids.erase(gent_ids.begin());   // cap unclaimed requests
             line_out = head + " @" + std::to_string(seq);

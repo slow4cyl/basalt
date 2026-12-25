@@ -466,6 +466,31 @@ Flow SessionRequest::read_to(int64_t to) {
             if (prefix_at > at && prefix_at < end && (at == 0 || final_part || appended) && (end == turn_at || separate) &&
                 !beside && !batch_running && !gridded && !pr.yield)
                 pr.checkpoint = &capture;
+            // An independent, optional pass boundary for unmarked documents.
+            // Existing chat, image and explicit checkpoint plans always win.
+            basalt::model::PrefillText plain{ids32};
+            if (plain_text_request && (from_text || held_handle) && !from_live && !resumed_from0 && !resumed_partial &&
+                at == read_from && last_part && end == turn_at && end > 32768 && end <= 49152 &&
+                !beside && !batch_running && !gridded && !pr.yield && !pr.checkpoint && !pr.chunk_rows &&
+                !pr.more && !pr.rows_after && !pr.next_n && pr.resumed_text && blocks_.empty() &&
+                prefix_at < 0 && root_at < 0 && document_at < 0 && pre_root_at < 0 && edit_at < 0 &&
+                !separate && !appended && !renew_root && document_cache_enabled() &&
+                runtime_.o.prompt_cache >= 6 && runtime_.o.prompt_cache_root <= 256 &&
+                runtime_.check_pool >= 4 && runtime_.o.reply_role_token < 0 && runtime_.o.turn_token >= 0 &&
+                (int64_t) ids32.size() == n &&
+                std::find(ids32.begin(), ids32.end(), runtime_.o.turn_token) == ids32.end() &&
+                std::none_of(ids32.begin(), ids32.end(), [&](int32_t id) { return runtime_.token_bytes(id).empty(); })) {
+                if (!at && room && runtime_.checks.size() + 2 <= (size_t) runtime_.check_pool) {
+                    plain.state = &prefix;
+                    pr.plain = &plain;
+                } else if (at > 0 && std::any_of(runtime_.checks.begin(), runtime_.checks.end(),
+                    [&](const ConvCheckpoint& c) {
+                        return c.source == ConvCheckpoint::kPeriodic && c.imgs.empty() &&
+                               (int64_t) c.ids.size() == at && std::equal(c.ids.begin(), c.ids.end(), ids32.begin());
+                    })) {
+                    pr.plain = &plain;
+                }
+            }
             bool failed = false;
             {
                 const basalt::core::trace::Scope cs(basalt::core::trace::Site::prefill_chunk);
@@ -474,6 +499,14 @@ Flow SessionRequest::read_to(int64_t to) {
                 mark_first_phase(FirstTokenTiming::Read);
             }
             if (failed) return Flow::error;
+            if (r.ok() && pr.plain && plain.state && !prefix.regions.empty() && !runtime_.halted()) {
+                // A droppable checkpoint in the existing pool, never a pinned root.
+                if (plain.boundary <= at || plain.boundary >= end || prefix.bytes() != rt_.session().running_bytes() ||
+                    !rt_.checkpoint_at(plain.boundary, ConvCheckpoint::kPeriodic, ids, &prefix)) {
+                    std::printf("ERR saving a pass checkpoint failed: %s\n", runtime_.err.c_str());
+                    return Flow::error;
+                }
+            }
             if (r.ok() && pr.checkpoint && !prefix.regions.empty() && !runtime_.halted()) {
                 // Keep the chain ordered. All snapshots borrow window scratch and
                 // must be copied before any following window can use it.

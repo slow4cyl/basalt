@@ -205,6 +205,7 @@ Flow Request::parse() {
     }
 
     ids_ok = false;
+    plain_text_request = false;
     from_text = false;   // the ids came from a GENT request's text
     if (endp != nullptr) {
         while (*endp == ' ') ++endp;
@@ -212,7 +213,8 @@ Flow Request::parse() {
             std::lock_guard<std::mutex> lk(runtime_.gent_mu);
             const auto it = runtime_.gent_ids.find(std::strtoull(endp + 1, nullptr, 10));
             if (it != runtime_.gent_ids.end()) {
-                ids.assign(it->second.begin(), it->second.end());
+                ids.assign(it->second.ids.begin(), it->second.ids.end());
+                plain_text_request = it->second.plain;
                 runtime_.gent_ids.erase(runtime_.gent_ids.begin(), std::next(it));
                 ids_ok = from_text = true;
             } else {
@@ -227,6 +229,11 @@ Flow Request::parse() {
                 pe = "the held prompt is gone";
             } else {
                 ids.assign(it->second.ids.begin(), it->second.ids.end());
+                // An intact BGEN on the only slot. Never widen eligibility to
+                // image requests, supplied IDs, explicit replies or continuations.
+                plain_text_request = runtime_.admit_slot == 0 && runtime_.o.batch == 1 &&
+                    !runtime_.admit_hold && !geni && req_reply < 0 && req_gprompt < 0 &&
+                    *after == '\0' && !it->second.media && it->second.unmarked;
                 std::vector<int64_t> more;
                 ids_ok = *after != '+' || cli::parse_i64_list(after + 1, more, pe);
                 // what follows the held prompt is the reply so far, unless reply=N says it began earlier (the held
