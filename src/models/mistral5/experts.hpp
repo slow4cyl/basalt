@@ -106,6 +106,9 @@ public:
     void new_request();
     bool has_draft_copies() const;
     bool has_saved_draft() const;
+    bool supports_growth_reuse() const;
+    void mark_growth_saved();
+    bool expire_growth_saved(std::string& err);
     bool plan_refill(PromptRefill& plan, int bank) const;
     void accept_refill(uint8_t*& device, const PromptRefill& plan);
     bool drop_saved_draft(std::string& err);

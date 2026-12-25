@@ -65,7 +65,12 @@ void lay_work(Work& w, const Geometry& g, int R, int64_t context, A&& a, bool ba
     const int64_t conv = std::max((int64_t) R * g.gdp.conv_cols(), chunk ? att : 0);
     const int64_t out = std::max((int64_t) R * g.gdp.out_cols(), chunk ? idx : 0);
     const bool reuse = compact && conv >= std::max(out, R * E) && P * g.n_latent >= R * E;
-    w.routed = reuse ? nullptr : f(R * E), w.hn = reuse ? nullptr : f(R * E);
+    // A 4K text pass can keep its original scan, gate, query and score planes.
+    // The routed residual follows the entire mixer. Readout follows the last
+    // expert join. These two targets do not overlap one another.
+    const bool outputs = reuse || (joined && chunk && R == PromptPath::kStagedRows && context <= 65536 &&
+                                   !early && conv >= R * E && P * g.n_latent >= R * E);
+    w.routed = outputs ? nullptr : f(R * E), w.hn = outputs ? nullptr : f(R * E);
     // A prompt scan splits off its gate and joins the routed products before the shared MLP.
     // The mixer and shared MLP can run between two disjoint sets of routed products.
     const size_t proj = (size_t) R * proj_width(g) * sizeof(float);
@@ -76,7 +81,7 @@ void lay_work(Work& w, const Geometry& g, int R, int64_t context, A&& a, bool ba
     // The mixer consumes xa before its scan output or index projection.
     w.ab = early ? w.upd : f(records);
     w.go = early ? w.xa : f(out), w.gn = reuse ? w.conv : f(out);
-    if (reuse) w.routed = w.conv;
+    if (outputs) w.routed = w.conv;
     w.xln = f(compact ? std::max<int64_t>(R * E, 1 << 25) :
               (1 + pool_router + pool_ffn) * R * E + (pool_scores ? (1 << 24) : 0));
     if (pool_router) w.xr = w.xln;
@@ -106,7 +111,7 @@ void lay_work(Work& w, const Geometry& g, int R, int64_t context, A&& a, bool ba
     // The weighted latent vector survives the mixer, the ten inputs do not.
     // After all blocks, readout and MTP history use the same space.
     w.ex_rows = early ? w.conv : f(P * g.n_latent);
-    if (reuse) w.hn = w.ex_rows;
+    if (outputs) w.hn = w.ex_rows;
     // In a single session the head writes its logits only after the last
     // index scan. They remain readable until the next target window.
     // Settlement builds MTP keys only and the draft chain has its own Work.

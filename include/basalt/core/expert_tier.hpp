@@ -258,6 +258,9 @@ public:
     /// allocated); `grow` opens the planned slots beside the base arena again once they are free, with the experts a
     /// shrink or lend took off the card (most recently used first) and then the profile's ranked ones.
     void shrink();
+    /// Solo full extension only. No intervening tier operation on success.
+    bool prepare_extension_remap();
+    bool commit_extension_remap(const std::function<bool()>& while_closed);
     void grow();
     /// Splits `grow` into async open/enqueue and final stream sync so multi-card callers can overlap cards.
     void grow_start();
@@ -547,8 +550,8 @@ private:
     /// Fills each layer's empty slots with its recall_ experts, then with `ranked_too` the profile's order, and waits for
     /// the copies (a placement the next lookup sees whatever the timing).
     bool restore(bool ranked_too);
-    void restore_enqueue(bool ranked_too);
-    bool bulk_place(int layer, int e, uint64_t stamp = 0);   ///< `stamp` 0: the next tick; else the recency the expert starts with
+    void restore_enqueue(bool ranked_too, const std::vector<int32_t>* previous = nullptr);
+    bool bulk_place(int layer, int e, uint64_t stamp = 0, const std::vector<int32_t>* previous = nullptr);   ///< `stamp` 0: the next tick; else the recency the expert starts with
     bool place_with_reloc(int layer, int e, bool allow_base, uint64_t stamp = 0);
     bool rebalance_weighted_base(uint64_t& free_b, uint64_t room, std::string& err);
     bool resize_weighted_base(uint64_t& free_b, uint64_t room, std::string& err);
@@ -642,6 +645,9 @@ private:
     void count_live();
     /// Moves the most recently used experts of each layer into its first keep[layer] base slots and clears the rest.
     void keep_hottest(const std::vector<int64_t>& keep, const uint8_t* save_end, int staged_layers);
+    void shrink_slots();
+    std::vector<int32_t> ext_phys_;  ///< logical to physical indices in the extension
+    std::vector<int32_t> ext_prev_;  ///< scratch capacity only, never an active snapshot
     core::ExpertCache ext_;                 ///< slots beside the base arena, open only while no prompt workspace is
     int64_t ext_per_layer_ = 0;             ///< slots each layer owns in `ext_`
     /// [ext slot] byte capacity of each ext_ slot when multi-class mixed-rate sizing is active (empty = uniform max_blob).

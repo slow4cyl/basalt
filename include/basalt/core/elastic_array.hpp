@@ -30,6 +30,9 @@ public:
     /// pages first (no device memory is asked for), new ones above it (those need `keep_free` left free). An array that
     /// has backing keeps the source of its first bytes (the reservoir, or its own mappings) until a trim leaves it none.
     bool ensure(uint64_t bytes, uint64_t keep_free, std::string& err, void* stream = nullptr, KvReservoir* reservoir = nullptr);
+    /// Only an explicit device-reserve refusal sets reserve_blocked.
+    bool ensure_classified(uint64_t bytes, uint64_t keep_free, std::string& err, void* stream,
+                           KvReservoir* reservoir, bool& reserve_blocked);
     /// The device bytes ensure(bytes) would back beyond what is backed now (its rounding included); 0 when it backs nothing.
     uint64_t growth(uint64_t bytes) const;
     /// The device bytes ensure(bytes) backs from nothing (its rounding included), whatever is backed now; 0 for a plain
@@ -52,7 +55,8 @@ public:
     bool plain() const { return plain_; }
 
 private:
-    bool ensure_paged(uint64_t n, uint64_t keep_free, std::string& err, void* stream, KvReservoir& reservoir);
+    bool ensure_paged(uint64_t n, uint64_t keep_free, std::string& err, void* stream, KvReservoir& reservoir,
+                      bool& reserve_blocked);
     struct Extent {
         uint64_t off, bytes;
         unsigned long long handle;

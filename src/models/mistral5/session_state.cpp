@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <functional>
 #include <mutex>
 
 namespace basalt::models::mistral5 {
@@ -27,16 +28,35 @@ constexpr int kHostBranch = 0x4d3548;   // complete RAM snapshot with a shared i
 constexpr int kBranchFormat = 0x4d3542;  // transient, single-session branch
 constexpr int kCellFormat = 0x4d35;   // a conversation image of this model's cells: the range's bytes as they lie
 
+// With permanent homes, shrink() closes the uniform extension in all layers,
+// including the drafter. Removing one copy per layer can require two extra
+// staging slots. Credit only the remaining payload, never any padding.
+constexpr uint64_t nano_extension_credit(int64_t slots, int homes) {
+    constexpr int layers = PromptRefill::layer + 1;
+    if (homes <= 0 || slots <= 0 || slots > layers * PromptRefill::experts || slots % layers) return 0;
+    const int64_t extra = slots / layers - homes;
+    return extra > 0 ? (uint64_t) extra * (layers - 2) * PromptRefill::bytes : 0;
+}
+
+// If a regular retry can succeed by releasing the draft alone, do not
+// simulate a shrink. Keep borderline estimates on the ordinary path.
+constexpr bool nano_shrink_required(uint64_t available, uint64_t draft, uint64_t floor, uint64_t budget) {
+    constexpr uint64_t slack = 16ull << 20;
+    if (available < floor) return false;
+    const uint64_t above = available - floor;
+    return above < budget && draft < budget - above && budget - above - draft > slack;
+}
+
 // A trim gives back only whole allocations. A long prompt mapped in one
 // extent would pin it all even after parking and moving to a short chat.
 // Keep the first grid and then groups of four grids independently trimmable.
 // The fixed state, virtual addresses, total rounding and reserve are unchanged.
 bool back_prompt(core::PooledKv& kv, core::SharedKvPool& pool, void* stream, int64_t positions,
-                 bool solo, bool& refused, std::string& err, uint64_t keep) {
+                 bool solo, bool& refused, std::string& err, uint64_t keep, bool& reserve_blocked) {
     const int64_t before = kv.backed();
     constexpr int64_t step = 4 * kGridRows;
     const auto grow = [&](int64_t n) {
-        if (kv.back(n, pool, stream, refused, err, keep)) return true;
+        if (kv.back_classified(n, pool, stream, refused, err, keep, reserve_blocked)) return true;
         if (kv.backed() > before) kv.trim(before, pool);
         return false;
     };
@@ -82,9 +102,14 @@ bool Session::ensure(int64_t positions, bool& refused, std::string& err) {
     // than refusing the conversation (what the cells leave, the tier takes back via restore_tier).
     core::ExpertTier* const tier = m_.tier();
     const bool has_homes = tier->main_card_homes() > 0;
+    if (maps_pages && m_.slots() == 1 && m_.kv_fmt() == KvFmt::Int8 && m_.context() <= 65536 &&
+        !m_.experts()->expire_growth_saved(err)) {
+        m_.experts()->abort_window(err);
+        return false;
+    }
     KvEnsureState st;
     for (;;) {
-        bool short_pool = false;
+        bool short_pool = false, reserve_blocked = false;
         std::string e;
         uint64_t prompt_room = m_.prompt_room();   // ending the prompt frees its buffers
         // The next prompt releases the solo decode copies before it stages experts. Do not
@@ -97,7 +122,7 @@ bool Session::ensure(int64_t positions, bool& refused, std::string& err) {
             prompt_room -= std::min(prompt_room, copies);
         }
         const uint64_t keep_free = kv_ensure_keep_free(tier->free_floor(), prompt_room, st);
-        if (back_prompt(pk_, pool, stream_, positions, m_.slots() == 1, short_pool, e, keep_free)) break;
+        if (back_prompt(pk_, pool, stream_, positions, m_.slots() == 1, short_pool, e, keep_free, reserve_blocked)) break;
         bool pool_short = false;
         {
             const std::lock_guard<std::mutex> lk(pool.mu);
@@ -108,6 +133,73 @@ bool Session::ensure(int64_t positions, bool& refused, std::string& err) {
             refused = pool_short;
             err = "the caches cannot grow to " + std::to_string(positions) + " positions: " + e;
             return false;
+        }
+        // The normal demand exceeded the soft prompt reserve. Only a complete
+        // automatic tier can borrow against its own reclaimable payload. KV
+        // pages still have to fit above the hard floor. Keep other layouts
+        // and true allocation failures on the existing recovery path.
+        const auto& req = m_.flags();
+        if (short_pool && reserve_blocked && maps_pages && st.keep_prompt && has_homes &&
+            kv_ensure_next_step(st, tier->frozen(), has_homes, tier->partial_lend(), prompt_room) == KvEnsureStep::Shrink &&
+            m_.kv_fmt() == KvFmt::Int8 && m_.slots() == 1 && m_.context() <= 65536 && m_.mtp() &&
+            req.gpus.mode == program::GpuMode::One && req.expert_cache <= 0 && !req.resident_budget &&
+            !req.diag_tier_frozen && req.diag_tier_vram < 0 && req.diag_tier_ram < 0 && !req.reproducible &&
+            !req.vision && !req.vision_stream && !prompt_->began() && !tier->partial_lend() &&
+            tier->peers().empty() && !tier->spill().experts && m_.experts()->supports_growth_reuse() &&
+            g_.n_moe == PromptRefill::layer && g_.n_expert == PromptRefill::experts &&
+            m_.pack().experts.size() == PromptRefill::layer + 1 && m_.stage_slot() == PromptRefill::bytes &&
+            std::all_of(m_.pack().experts.begin(), m_.pack().experts.end(),
+                        [](const auto& layer) { return layer.blob_bytes == PromptRefill::bytes; })) {
+            auto* ex = m_.experts();
+            const auto failed = [&] {
+                if (err.empty()) err = "cannot refresh the retained expert slots";
+                // A refused draft alone can be skipped. A failed table refresh
+                // must also block the next target window.
+                ex->abort_window(err);
+                return false;
+            };
+            // A real draft bank means the previous window learns BEFORE
+            // shrink. Without a draft the same log is consumed while closed.
+            const bool with_draft = ex->has_draft_copies() || ex->has_saved_draft();
+            if (with_draft && !ex->prompt_begin(stream_, err, true)) return failed();
+            if (cudaStreamSynchronize(stream_) != cudaSuccess) return failed();
+            tier->settle();
+            if (tier->tier_failed()) return failed();
+            int64_t unused = 0;
+            uint64_t draft = 0;
+            ex->report_copies(unused, draft, nullptr);
+            const uint64_t budget = m_.prompt_room();
+            const auto freed = nano_extension_credit(tier->slots(), tier->main_card_homes());
+            size_t available = 0, total = 0;
+            const bool queried = core::gpu_mem_info(&available, &total) == cudaSuccess;
+            if (!queried) (void) cudaGetLastError();
+            const bool stable_bank = with_draft ? (draft && ex->has_saved_draft()) : !draft;
+            // Confirm the regular path must shrink even after freeing the
+            // draft. Leave borderline and memory-query failures unchanged.
+            if (queried && freed && stable_bank &&
+                nano_shrink_required(available, draft, tier->free_floor(), budget) &&
+                tier->prepare_extension_remap()) {
+                const uint64_t room = budget - std::min<uint64_t>(budget, freed + draft);
+                const auto learn = [&] {
+                    return with_draft || (ex->prompt_begin(stream_, err) &&
+                                           cudaStreamSynchronize(stream_) == cudaSuccess);
+                };
+                const std::function<bool()> while_closed = std::cref(learn);
+                if (back_prompt(pk_, pool, stream_, positions, true, short_pool, e,
+                                tier->free_floor() + room, reserve_blocked)) {
+                    // Account for the pages before the fallible table refresh.
+                    backed_ = positions;
+                    if (!tier->commit_extension_remap(while_closed) || !ex->prompt_begin(stream_, err, true) ||
+                        cudaStreamSynchronize(stream_) != cudaSuccess || tier->tier_failed())
+                        return failed();
+                    ex->mark_growth_saved();
+                    return true;
+                }
+                if (!pk_.usable()) {
+                    err = e;
+                    return failed();
+                }
+            }
         }
         if (m_.experts()->has_draft_copies() || m_.experts()->has_saved_draft()) {
             if (!m_.experts()->prompt_begin(stream_, err) || cudaStreamSynchronize(stream_) != cudaSuccess) return false;

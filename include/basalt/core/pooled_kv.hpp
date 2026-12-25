@@ -81,6 +81,10 @@ public:
     /// The first `positions` positions of every cache backed from `shared` (new pages zeroed on `stream`), each map leaving
     /// `keep_free` device bytes free. False with nothing counted when the pool is short (`refused`) or a map failed (`err`).
     bool back(int64_t positions, SharedKvPool& shared, void* stream, bool& refused, std::string& err, uint64_t keep_free = 0);
+    /// Report the reason from this transaction, including on partial rollback.
+    /// Callers must still check usable() before any further backing attempt.
+    bool back_classified(int64_t positions, SharedKvPool& shared, void* stream, bool& refused, std::string& err,
+                         uint64_t keep_free, bool& reserve_blocked);
     /// Every cache past `positions` given back to `shared` (the device is synchronised first: ElasticArray::trim).
     void trim(int64_t positions, SharedKvPool& shared);
     bool empty() const { return arrays_.empty(); }

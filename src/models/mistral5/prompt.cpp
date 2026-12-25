@@ -216,6 +216,12 @@ void PromptPath::free_all() {
 int PromptPath::pass_limit() const { return kPassChunks; }
 
 int PromptPath::pass_rows(int offered) const {
+    // A following piece may reuse these buffers. Preserve a two-stream
+    // limit if its own short tail could otherwise move between paths.
+    // Lookahead can also hide a tail of up to 80 rows at exactly kMaxChunk.
+    if (joined_ && rows_ == kStagedRows && m_.context() <= 65536 &&
+        (offered == kMaxChunk || (offered % rows_ > 0 && offered % rows_ <= 320)))
+        return std::min(offered, 2 * rows_);
     return prompt_pass_rows(offered, kMaxChunk, rows_, pass_cap(), joined_, tail_stream_rows() ? ride_ : 0);
 }
 
@@ -380,6 +386,30 @@ bool PromptPath::begin(cudaStream_t st, int rows, bool& windows, std::string& er
             pass = std::min(pass, 4);
         // A partial second piece cannot participate. Keep the spare bytes free in that case.
         if (m_.slots() == 1 && rows_ * 4 == kMaxChunk && pass > 4 && pass < 8) pass = 4;
+    }
+    // On a long solo read the ordinary width and two full streams already
+    // fit. Only then try the smaller scratch for one more stream. Keep the
+    // same reserve, stage, and chunk boundaries, including the window tail.
+    const auto& req = m_.flags();
+    if (pass == 2 && !joined_ && rows_ == kStagedRows && rows > 3 * kMaxChunk &&
+        (rows % rows_ == 0 || rows % rows_ > 320) && !tail_rows && !ride_ && text && !small &&
+        m_.slots() == 1 && m_.context() <= 65536 && m_.kv_fmt() == KvFmt::Int8 &&
+        req.gpus.mode == program::GpuMode::One && req.expert_cache <= 0 && !req.resident_budget &&
+        !req.diag_tier_frozen && req.diag_tier_vram < 0 && req.diag_tier_ram < 0 && !req.reproducible &&
+        !req.vision && !req.vision_stream && !tier->frozen() && !tier->partial_lend() &&
+        tier->main_card_homes() > 0 && tier->peers().empty() && !tier->spill().experts &&
+        slot == PromptRefill::bytes && g.n_moe == 28 && g.n_expert == 512 && g.n_embd == 3072 &&
+        g.n_used == 10 && g.n_latent == 768 && g.n_ff_exp == 4096 && g.gdp.heads == 24 &&
+        g.gdp.n == 3 && g.gdp.conv == 4 && g.n_head == 16 && g.head_dim == 256 &&
+        g.idx_heads == 4 && g.idx_dim == 128 && g.top_k == 2048) {
+        const uint64_t packed = buffer_bytes(g, m_.context(), rows_, true) + kMargin;
+        const uint64_t third = 2 * rows_ * pass_row_bytes(g);
+        if (packed < own && spare_stage < third && third - spare_stage <= own - packed) {
+            // joined_pass at quarter width uses the ordinary row planner.
+            joined_ = true;
+            spare_stage += own - packed;
+            pass = 3;
+        }
     }
     // Lends and shrinks can move an expert even if its slot number did not change.
     if (!m_.experts()->prompt_begin(st, err, save_draft) || cudaStreamSynchronize(st) != cudaSuccess) return false;

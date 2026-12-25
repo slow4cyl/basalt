@@ -118,6 +118,13 @@ uint64_t ElasticArray::growth(uint64_t bytes) const {
 }
 
 bool ElasticArray::ensure(uint64_t bytes, uint64_t keep_free, std::string& err, void* stream, KvReservoir* reservoir) {
+    bool ignored = false;
+    return ensure_classified(bytes, keep_free, err, stream, reservoir, ignored);
+}
+
+bool ElasticArray::ensure_classified(uint64_t bytes, uint64_t keep_free, std::string& err, void* stream,
+                                     KvReservoir* reservoir, bool& reserve_blocked) {
+    reserve_blocked = false;
     out_of_memory_ = false;
     if (unusable_) {
         err = "the array's backing is uncertain";
@@ -135,7 +142,7 @@ bool ElasticArray::ensure(uint64_t bytes, uint64_t keep_free, std::string& err, 
     // the first extent decides where the array's pages come from until it holds none again: its extents are all the
     // reservoir's one-granule pages or all its own mappings
     if (extents_.empty()) reservoir_ = reservoir != nullptr && reservoir->active() && reservoir->granule() == gran_ ? reservoir : nullptr;
-    if (reservoir_) return ensure_paged(n, keep_free, err, stream, *reservoir_);
+    if (reservoir_) return ensure_paged(n, keep_free, err, stream, *reservoir_, reserve_blocked);
     if (keep_free > 0) {
         uint64_t free_b = 0, total_b = 0;
         std::string why;
@@ -144,6 +151,7 @@ bool ElasticArray::ensure(uint64_t bytes, uint64_t keep_free, std::string& err, 
             return false;
         }
         if (keep_free > free_b || n > free_b - keep_free) {
+            reserve_blocked = true;
             err = "the VRAM reserve of " + std::to_string(keep_free >> 20) + " MiB stays free";
             return false;
         }
@@ -187,7 +195,8 @@ bool ElasticArray::ensure(uint64_t bytes, uint64_t keep_free, std::string& err, 
     return true;
 }
 
-bool ElasticArray::ensure_paged(uint64_t n, uint64_t keep_free, std::string& err, void* stream, KvReservoir& res) {
+bool ElasticArray::ensure_paged(uint64_t n, uint64_t keep_free, std::string& err, void* stream,
+                                KvReservoir& res, bool& reserve_blocked) {
     const uint64_t pages = n / gran_;
     if (keep_free > 0) {   // only the pages the floor cannot give are new device memory
         const uint64_t fresh = pages > res.free_pages() ? (pages - res.free_pages()) * gran_ : 0;
@@ -199,6 +208,7 @@ bool ElasticArray::ensure_paged(uint64_t n, uint64_t keep_free, std::string& err
                 return false;
             }
             if (keep_free > free_b || fresh > free_b - keep_free) {
+                reserve_blocked = true;
                 err = "the VRAM reserve of " + std::to_string(keep_free >> 20) + " MiB stays free";
                 return false;
             }

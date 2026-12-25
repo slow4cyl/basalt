@@ -103,6 +103,7 @@ struct TierExperts::Impl {
     uint8_t* extra = nullptr;
     // A dormant draft allocation owns no table entries. Only the next draft may publish it.
     uint8_t* saved = nullptr;
+    bool growth_saved = false;
     std::vector<const uint8_t*> draft_copy;
     uint64_t draft_bytes = 0;
     bool tried = false;
@@ -119,6 +120,7 @@ struct TierExperts::Impl {
             return false;
         }
         saved = nullptr;
+        growth_saved = false;
         return true;
     }
 
@@ -140,6 +142,7 @@ struct TierExperts::Impl {
                 same = missing == (draft_copy[(size_t) e] != nullptr) && (!missing || tier->pinned_blob(l, e));
             }
             if (same) {
+                growth_saved = false;
                 extra = saved;
                 saved = nullptr;
                 basalt::log::info("basalt mistral5", "draft copies: reused staged allocation");
@@ -703,6 +706,17 @@ bool TierExperts::has_saved_draft() const { return impl_->saved != nullptr; }
 
 bool TierExperts::drop_saved_draft(std::string& err) { return impl_->drop_saved(err); }
 
+bool TierExperts::supports_growth_reuse() const {
+    return impl_->off && impl_->incremental && impl_->draft_bytes == PromptRefill::bytes;
+}
+
+// A retained but never activated bank (for example during scoring) was
+// absent in the reference. Do not let it pull learn() before shrink().
+void TierExperts::mark_growth_saved() { impl_->growth_saved = impl_->saved != nullptr; }
+bool TierExperts::expire_growth_saved(std::string& err) {
+    return !impl_->growth_saved || impl_->drop_saved(err);
+}
+
 bool TierExperts::plan_refill(PromptRefill& plan, int bank) const {
     const auto& p = *impl_;
     return p.off && p.incremental && p.learn_layers == PromptRefill::layer && p.n_layers == p.learn_layers + 1 &&
@@ -720,6 +734,7 @@ void TierExperts::accept_refill(uint8_t*& device, const PromptRefill& plan) {
     int i = 0;
     for (int e = 0; e < p.n_expert; ++e)
         if (plan.host[e]) p.draft_copy[e] = device + i++ * p.draft_bytes;
+    p.growth_saved = false;
     p.saved = device;
     device = nullptr;
     basalt::log::info("basalt mistral5", "draft copies staged during prompt: %d experts", i);
@@ -878,6 +893,7 @@ bool TierExperts::prompt_begin(cudaStream_t stream, std::string& err, bool save_
         const bool retain = save_draft && p.incremental && !p.tier->closed_wanted(0);
         if (!p.routed.release(err, retain ? keep : nullptr)) return false;
         p.tables = false;
+        p.growth_saved = false;
         p.saved = p.extra;
         p.extra = nullptr;
     }

@@ -26,7 +26,10 @@ const uint8_t* ExpertTier::blob_of(int layer, int e) const {
 const uint8_t* ExpertTier::slot_ptr(int32_t slot) const {
     const int64_t nb = base_slots();
     if (slot < nb) return cache_.device_slot(phys_.empty() ? slot : phys_[(size_t) slot]);
-    return ext_.device_slot((int32_t) (slot - nb));
+    const int32_t i = (int32_t) (slot - nb);
+    if (ext_phys_.empty()) return ext_.device_slot(i);
+    if (i < 0 || (size_t) i >= ext_phys_.size()) return nullptr;
+    return ext_.device_slot(ext_phys_[(size_t) i]);
 }
 
 void ExpertTier::apply(const Pending& p) {
@@ -64,8 +67,11 @@ void ExpertTier::land(int layer) {
             pending_[keep++] = p;
             continue;
         }
-        if (const cudaError_t ce = cudaEventSynchronize(events_[(size_t) p.event]); ce != cudaSuccess)
+        if (const cudaError_t ce = cudaEventSynchronize(events_[(size_t) p.event]); ce != cudaSuccess) {
+            tier_failed_ = true;
             basalt::log::error(s_.area.c_str(), "tier land layer %d sync: %s", layer, cudaGetErrorString(ce));
+            continue;
+        }
         apply(p);
     }
     pending_.resize(keep);
@@ -88,8 +94,11 @@ void ExpertTier::land_all() {
     finish_bulk();
     issue(-1, kAllPieces);
     for (const Pending& p : pending_) {
-        if (const cudaError_t ce = cudaEventSynchronize(events_[(size_t) p.event]); ce != cudaSuccess)
+        if (const cudaError_t ce = cudaEventSynchronize(events_[(size_t) p.event]); ce != cudaSuccess) {
+            tier_failed_ = true;
             basalt::log::error(s_.area.c_str(), "tier land_all layer %d sync: %s", p.layer, cudaGetErrorString(ce));
+            continue;
+        }
         apply(p);
     }
     pending_.clear();
@@ -109,8 +118,10 @@ void ExpertTier::settle() {
     land_all();
     for (const auto& [name, st] : std::array<std::pair<const char*, cudaStream_t>, 3>{
              {{"copy", copy_stream_}, {"out", out_stream_}, {"fetch", fetch_stream_}}}) {
-        if (const cudaError_t ce = cudaStreamSynchronize(st); ce != cudaSuccess)
+        if (const cudaError_t ce = cudaStreamSynchronize(st); ce != cudaSuccess) {
+            tier_failed_ = true;
             basalt::log::error(s_.area.c_str(), "tier settle %s sync: %s", name, cudaGetErrorString(ce));
+        }
     }
 }
 

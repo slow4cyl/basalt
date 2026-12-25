@@ -133,6 +133,13 @@ uint64_t want_bytes(uint64_t per_cell, uint64_t fixed, int64_t positions, uint64
 }  // namespace
 
 bool PooledKv::back(int64_t positions, SharedKvPool& shared, void* stream, bool& refused, std::string& err, uint64_t keep_free) {
+    bool ignored = false;
+    return back_classified(positions, shared, stream, refused, err, keep_free, ignored);
+}
+
+bool PooledKv::back_classified(int64_t positions, SharedKvPool& shared, void* stream, bool& refused, std::string& err,
+                               uint64_t keep_free, bool& reserve_blocked) {
+    reserve_blocked = false;
     refused = false;
     if (arrays_.empty() || positions <= backed_) return true;
     const std::lock_guard<std::mutex> lk(shared.mu);
@@ -150,7 +157,8 @@ bool PooledKv::back(int64_t positions, SharedKvPool& shared, void* stream, bool&
     size_t done = 0;   // the caches this call grew whole
     for (; done < arrays_.size(); ++done) {
         const uint64_t before = arrays_[done]->backed();
-        ok = arrays_[done]->ensure(want_bytes(cell_[done], fixed_[done], positions, arrays_[done]->capacity()), keep_free, err, stream, &shared.reservoir);
+        const uint64_t want = want_bytes(cell_[done], fixed_[done], positions, arrays_[done]->capacity());
+        ok = arrays_[done]->ensure_classified(want, keep_free, err, stream, &shared.reservoir, reserve_blocked);
         got += arrays_[done]->backed() - before;
         if (!ok) break;
     }

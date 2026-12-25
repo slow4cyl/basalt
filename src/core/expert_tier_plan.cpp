@@ -8,7 +8,9 @@
 #include "basalt/log.hpp"
 
 #include <algorithm>
+#include <bitset>
 #include <cstdint>
+#include <new>
 #include <string>
 #include <utility>
 #include <vector>
@@ -34,7 +36,7 @@ bool ExpertTier::recalled() const {
     return false;
 }
 
-bool ExpertTier::bulk_place(int layer, int e, uint64_t stamp) {
+bool ExpertTier::bulk_place(int layer, int e, uint64_t stamp, const std::vector<int32_t>* previous) {
     if (bulk_submit_failed_ || !pinned(layer, e)) return false;
     const uint64_t bytes = blob_bytes_at(layer, e);
     const uint64_t at = stamp ? stamp : ++tick_;
@@ -45,6 +47,19 @@ bool ExpertTier::bulk_place(int layer, int e, uint64_t stamp) {
     owner_[(size_t) slot] = e;
     busy_[(size_t) slot] = 1;
     stamp_[(size_t) layer * n_expert_ + e] = at;
+    if (previous && slot >= base_slots()) {
+        // Reuse only this layer's unchanged payload. A logical slot already
+        // claimed by an earlier restore entry must keep its assigned address.
+        const size_t j = (size_t) (slot - base_slots());
+        const size_t lo = (size_t) layer * ext_per_layer_;
+        for (size_t k = lo; k < lo + (size_t) ext_per_layer_; ++k) {
+            if (k != j && owner_[(size_t) base_slots() + k] >= 0) continue;
+            if ((*previous)[(size_t) ext_phys_[k]] != e) continue;
+            std::swap(ext_phys_[j], ext_phys_[k]);
+            return true;
+        }
+        // A changed owner takes the regular checked copy, fence and rollback.
+    }
     uint8_t* dst = const_cast<uint8_t*>(slot_ptr(slot));
     if (const cudaError_t ce = cudaMemcpyAsync(dst, blob_of(layer, e), bytes, cudaMemcpyHostToDevice, copy_stream_);
         ce != cudaSuccess) {
@@ -203,6 +218,7 @@ bool ExpertTier::finish_bulk() {
             tier_failed_ = true;
         }
         if (ext_zero_pending_) {   // its zeroing was part of the failed batch; a later grow opens it again
+            ext_phys_.clear();
             ext_.close();
             ext_cap_.clear();
             ext_per_layer_ = 0;
@@ -217,7 +233,7 @@ bool ExpertTier::finish_bulk() {
     return ok;
 }
 
-void ExpertTier::restore_enqueue(bool ranked_too) {
+void ExpertTier::restore_enqueue(bool ranked_too, const std::vector<int32_t>* previous) {
     if (recall_.empty()) recall_.resize((size_t) n_layers_);
     if (!base_ready()) return;   // cache_ may have been zeroed on stream 0, off copy_stream_
     const int64_t nb = base_slots();
@@ -241,7 +257,7 @@ void ExpertTier::restore_enqueue(bool ranked_too) {
         };
         const auto place = [&](int e) {
             if (!pinned(l, e) || held(e)) return true;
-            if (!bulk_place(l, e, lead_on_ ? core::policy::seed_stamp(top, put) : 0)) return false;
+            if (!bulk_place(l, e, lead_on_ ? core::policy::seed_stamp(top, put) : 0, previous)) return false;
             if (lead_on_) ++put;
             --empty;
             return true;
@@ -303,9 +319,95 @@ bool ExpertTier::restore(bool ranked_too) {
     return finish_bulk();
 }
 
+// A single owner can release the extension logically while preserving its
+// immutable payload. Reserve everything up front. On failure the caller can
+// still lend the memory using the regular shrink path.
+bool ExpertTier::prepare_extension_remap() {
+    if (tier_failed_ || frozen() || exact_per_layer_ > 0 || lead_on_ || direct_vram_ssd_ ||
+        !peers_.empty() || reads_open() || partial_lend() || lent_bytes_ || lent_per_layer_ ||
+        homes_.main <= 0 || per_layer_ != homes_.main || closed_wanted(0) ||
+        ext_per_layer_ <= 0 || ext_per_layer_ != ext_n_ || ext_per_layer_ > n_expert_ - per_layer_ ||
+        any_per_expert() || !base_cap_.empty() || !ext_cap_.empty() || recalled() ||
+        !queue_.empty() || !pending_.empty() || claims_ || !bulk_pending_.empty() || !d2d_pending_.empty() ||
+        bulk_submit_failed_ || base_zero_pending_ || ext_zero_pending_ || !cache_.valid() || !ext_.valid())
+        return false;
+    const size_t nb = (size_t) base_slots();
+    const size_t n = (size_t) ext_per_layer_;
+    const size_t count = n * n_layers_;
+    if (n > kMaxK || !count || ext_.slots() != (int64_t) count || ext_.full_slots() != (int64_t) count ||
+        owner_.size() != nb + count || busy_.size() != nb + count || tick_ > UINT64_MAX - count ||
+        (!ext_phys_.empty() && ext_phys_.size() != count)) return false;
+    // The ordinary restore fills base holes first. Only a complete, settled
+    // extension permits the simpler one-to-one address map.
+    for (size_t s = 0; s < nb; ++s)
+        if (owner_[s] < 0 || busy_[s]) return false;
+    for (int l = 0; l < n_layers_; ++l) {
+        const size_t lo = (size_t) l * n;
+        std::bitset<kMaxK> seen;
+        for (size_t i = lo; i < lo + n; ++i) {
+            const int e = owner_[nb + i];
+            if (e < 0 || e >= n_expert_ || busy_[nb + i] || !pinned(l, e) ||
+                res_[(size_t) l * n_expert_ + e] != (int32_t) (nb + i)) return false;
+            const size_t p = ext_phys_.empty() ? i : (size_t) ext_phys_[i];
+            if (p < lo || p >= lo + n || seen[p - lo]) return false;
+            seen.set(p - lo);
+        }
+    }
+    try {
+        recall_.resize((size_t) n_layers_);
+        for (auto& list : recall_) list.reserve(n);
+        bulk_pending_.reserve(count);
+        ext_prev_.reserve(count);
+        if (ext_phys_.empty()) {
+            ext_phys_.resize(count);
+            for (size_t i = 0; i < count; ++i) ext_phys_[i] = (int32_t) i;
+        }
+    } catch (const std::bad_alloc&) {
+        return false;
+    }
+    return true;
+}
+
+// Between prepare and commit the caller may only map KV cells. The owner
+// snapshot is passed explicitly to this one restore. A later regular restore
+// can never see an earlier snapshot, even after a failed call.
+bool ExpertTier::commit_extension_remap(const std::function<bool()>& while_closed) {
+    const int64_t n = ext_per_layer_, nb = base_slots();
+    std::vector<int32_t> previous;
+    previous.swap(ext_prev_);
+    try {
+        previous.resize(ext_phys_.size());
+        for (size_t i = 0; i < ext_phys_.size(); ++i)
+            previous[(size_t) ext_phys_[i]] = owner_[(size_t) nb + i];
+        // Preserve the reference order: recall, learn with the extension
+        // absent if necessary, then restore with the usual admission rules.
+        shrink_slots();
+        const bool ok = while_closed();
+        ext_per_layer_ = n;
+        ext_zero_pending_ = true;  // retire the entire allocation on restore failure
+        owner_.resize((size_t) slot_total(), -1);
+        busy_.resize((size_t) slot_total(), 0);
+        restore_enqueue(true, &previous);
+        previous.clear();
+        previous.swap(ext_prev_);
+        return finish_bulk() && ok && !tier_failed_;
+    } catch (...) {
+        // Disallow further lookups if metadata could only be rebuilt in part.
+        // Normal destruction drains the copy streams before freeing the tier.
+        tier_failed_ = true;
+        return false;
+    }
+}
+
 void ExpertTier::shrink() {
     if (ext_per_layer_ == 0) return;
     settle();
+    shrink_slots();
+    ext_phys_.clear();
+    ext_.close();
+}
+
+void ExpertTier::shrink_slots() {
     const int64_t nb = base_slots();
     for (int l = 0; l < n_layers_; ++l) recall(l, nb + (int64_t) l * ext_per_layer_, ext_per_layer_);
     for (int64_t s = nb; s < (int64_t) owner_.size(); ++s) {
@@ -314,7 +416,6 @@ void ExpertTier::shrink() {
     }
     owner_.resize((size_t) nb);
     busy_.resize((size_t) nb);
-    ext_.close();
     ext_cap_.clear();
     ext_per_layer_ = 0;
 }
@@ -917,6 +1018,7 @@ void ExpertTier::grow_start() {
         return;
     }
     ext_zero_pending_ = true;
+    ext_phys_.clear();
     ext_per_layer_ = n;
     ext_cap_ = any_tiered ? std::move(caps) : std::vector<uint64_t>{};
     owner_.resize((size_t) slot_total(), -1);
