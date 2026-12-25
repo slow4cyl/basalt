@@ -84,6 +84,29 @@ scales) is the format the model was trained in.
 `--kv int8` and a second card (`--gpu-mode peer`) are not scored here; the peer's experts are the same bits and compute on the
 card in the same way as the main card's.
 
+## Single GPU in the R6 Christmas fork
+
+We ran two profiled native builds on [one RTX 5090 at 600 W](../mistral5-nano-5090/hardware.md) with the same [Heretic MXFP4 pack](../mistral5-nano-5090/weights.md), FP8 KV, 1,048,576 context, 15 CPU workers, speculation level 4 and automatic placement. The [R5 engine](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/d0a61204ee1e85c17a0bf85e3394d01db6153887) and [R6 engine](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2) each had 163 GPU and 349 RAM homes per layer. Disk spill and prefix reuse were zero.
+
+Both builds predicted the next token after each supplied prefix. We compared their top 256 scores with the [published Nano assistant reference](https://huggingface.co/datasets/jesdga/basalt-quality-v2/resolve/0213ca223ffee2d55c5059f597eb51868a8d8585/mistral5-nano-preview/ref_mistral5_nano_assistant.safetensors). The reference uses stock weights, BF16 activations and BF16 KV. Heretic changes the weights, so absolute scores include model differences. Use the **paired change** to compare builds. Lower KL and perplexity ratios and higher top-choice agreement are better.
+
+| Group and measure | R5 | R6 | Paired change |
+| --- | ---: | ---: | ---: |
+| Seven long inputs · Mean KL divergence, nats | 0.058196 ± 0.005554 | 0.058196 ± 0.005554 | 0.000000 ± 0.000000 |
+| Seven long inputs · Top choice vs reference, % | 93.3121 ± 0.4901 | 93.3121 ± 0.4901 | 0.0000 ± 0.0000 |
+| Seven long inputs · Perplexity ratio vs reference | 1.057196 ± 0.006663 | 1.057196 ± 0.006663 | 0.000000 ± 0.000000 |
+| 17 additional splits · Mean KL divergence, nats | 0.015500 ± 0.002120 | 0.015500 ± 0.002120 | 0.000000 ± 0.000000 |
+| 17 additional splits · Top choice vs reference, % | 96.5993 ± 0.4341 | 96.5993 ± 0.4341 | 0.0000 ± 0.0000 |
+| 17 additional splits · Perplexity ratio vs reference | 1.019357 ± 0.003415 | 1.019357 ± 0.003415 | 0.000000 ± 0.000000 |
+
+Each ± value is one standard error from 2,000 resamples of whole conversations. The last column is R6 minus R5 with the same draws, in percentage points for top choice. The test allows up to one paired standard error of higher mean KL or lower top-choice agreement. The long-input check covered **12,530** assistant positions, including reasoning. Perplexity uses the 12,530 positions where the reference included the target.
+
+Seven conversations (410–416) exercised the scan at the normal prompt boundary. To check chat and code, we also moved the boundary to the last 256 assistant tokens in 17 other conversations with at least 3,072 preceding tokens. This forced Nano to process the earlier part of an answer as a prompt. Those 4,352 positions are reported separately. Together these are 24 of the 417 published conversations. R5’s long-input scores were preserved from an earlier run on the same machine, boot, binary and settings. The other checks ran fresh on both builds.
+
+**R5 and R6 produced byte-identical top-256 score files on both sets.** The precision comparison covers these prefixes and the supplied target tokens. Other prompts, sampling and hardware may give different answers.
+
+[Protocol and measured performance](../mistral5-nano-5090/r6.md) · [Per-conversation sums, quality intervals and checksums](../mistral5-nano-5090/r6-checks.json)
+
 ## Tensor mode
 
 `--gpu-mode tensor` ([GPUs](../configuration/gpus.md#tensor-mode)) splits each layer between two cards and sums the halves:

@@ -19,6 +19,9 @@ R4_RELEASE = "32453104275d7f3660663404d1484ce74e970423"
 R5 = "4b813b7854021d10264069b00a462543cc4e0af9"
 TREE5 = "3e757dfa6c33721515ba56291fe56e0500d1f249"
 R5_NATIVE = "d0a61204ee1e85c17a0bf85e3394d01db6153887"
+R5_RELEASE = "8a493d54f1e1345b06df9ba516a2af56e94a9955"
+R6 = "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2"
+TREE6 = "d9b7e3b6c01a0ad92fce949c97e74174be1fd423"
 PIN = "tools/nano-5090/revision.json"
 GUIDE = "docs/mistral5-nano-5090"
 REPO = "https://github.com/slow4cyl/basalt-zen5-5090-nano"
@@ -32,7 +35,8 @@ DIAGNOSTIC = "nano-bf16-attention.patch"
 CONFIGS = ("nano-64k.json", "nano-1m.json")
 DEFAULTS = ("upstream-results.json", "upstream-runs.csv", "measurements.json", "benchmarks.json", "context.csv",
             "serve-results.json", "candidate-checks.json", "checks.json", "r4-checks.json",
-            "r5-checks.json", "r5-comparison.json", "r5-requests.csv")
+            "r5-checks.json", "r5-comparison.json", "r5-requests.csv",
+            "r6-checks.json", "r6-comparison.json", "r6-requests.csv")
 
 
 def require(ok, msg):
@@ -77,14 +81,23 @@ def private_index(repo, rev, tmp):
         git(db, "merge-base", "--is-ancestor", R4, commit)
         pin = json.loads(git(db, "show", f"{commit}:{PIN}"))
         require(text(db, "rev-parse", R4 + "^{tree}") == TREE4, "unexpected R4 source tree")
-        if pin["commit"] == R5:
+        if pin["commit"] in (R5, R6):
             git(db, "merge-base", "--is-ancestor", R4_RELEASE, R5_NATIVE)
             git(db, "merge-base", "--is-ancestor", R5, commit)
-            require(text(db, "rev-parse", R5 + "^") == R5_NATIVE and pin["native_commit"] == R5_NATIVE
-                    and text(db, "rev-parse", R5_NATIVE + "^{tree}") == pin["native_tree"]
-                    and text(db, "rev-parse", R5 + "^{tree}") == pin["tree"] == TREE5,
+            r5 = pin if pin["commit"] == R5 else json.loads(git(db, "show", f"{R5_RELEASE}:{PIN}"))
+            require(r5["commit"] == R5 and text(db, "rev-parse", R5 + "^") == R5_NATIVE
+                    and r5["native_commit"] == R5_NATIVE
+                    and text(db, "rev-parse", R5_NATIVE + "^{tree}") == r5["native_tree"]
+                    and text(db, "rev-parse", R5 + "^{tree}") == r5["tree"] == TREE5,
                     "unexpected R5 source tree")
             anchor = R5
+            if pin["commit"] == R6:
+                git(db, "merge-base", "--is-ancestor", R5, R5_RELEASE)
+                git(db, "merge-base", "--is-ancestor", R5_RELEASE, R6)
+                git(db, "merge-base", "--is-ancestor", R6, commit)
+                require(pin["native_commit"] == R6 and text(db, "rev-parse", R6 + "^{tree}") ==
+                        pin["native_tree"] == pin["tree"] == TREE6, "unexpected R6 source tree")
+                anchor = R6
         else:
             require(pin["commit"] == R4 and pin["tree"] == TREE4, "unexpected R4 revision")
             anchor = R4
@@ -191,10 +204,15 @@ def patches(db, commit, directory, pin):
     if pin:
         for info in result.values():
             info["result_commit"] = R3
-        if pin["commit"] == R5:
+        if pin["commit"] in (R5, R6):
             r4 = json.loads(git(db, "show", f"{R4_RELEASE}:{PIN}"))
             update_patches(db, directory, result, 4, R3_RELEASE, R4_RELEASE, r4)
-            update_patches(db, directory, result, 5, R4_RELEASE, commit, pin)
+            if pin["commit"] == R6:
+                r5 = json.loads(git(db, "show", f"{R5_RELEASE}:{PIN}"))
+                update_patches(db, directory, result, 5, R4_RELEASE, R5_RELEASE, r5)
+                update_patches(db, directory, result, 6, R5_RELEASE, commit, pin)
+            else:
+                update_patches(db, directory, result, 5, R4_RELEASE, commit, pin)
         else:
             update_patches(db, directory, result, 4, R3_RELEASE, commit, pin)
     bf16 = git(db, "show", f"{commit}:{GUIDE}/{DIAGNOSTIC}")
@@ -249,7 +267,7 @@ def package(args):
         a, b = (comparisons["binaries"][k] for k in ("upstream", "preview"))
         require(a["commit"] == MAIN and b["commit"] == R3 and b["tree"] == TREE and
                 a["cmake"] == b["cmake"] and a["build"] == b["build"], "native comparison mismatch")
-        edition = 5 if pin and pin["commit"] == R5 else 4 if pin else 3
+        edition = {R4: 4, R5: 5, R6: 6}[pin["commit"]] if pin else 3
         stem = f"basalt-zen5-5090-nano-0.11.0.{edition}"
         tar = dist / (stem + ".tar.gz")
         archive(db, commit, files, tar, stem, pin)
@@ -278,15 +296,24 @@ def package(args):
             manifest.update(date=text(db, "show", "-s", "--format=%cs", commit),
                             engine_commit=pin["commit"], engine_tree=pin["tree"],
                             engine_inputs_sha256=pin["inputs_sha256"], contributions=pin["contributions"])
-        if edition == 5:
+        if edition >= 5:
             manifest.update(native_commit=pin["native_commit"], native_tree=pin["native_tree"],
-                            upgrade_from=R4_RELEASE, previous_contributions=json.loads(
+                            upgrade_from=R5_RELEASE if edition == 6 else R4_RELEASE, previous_contributions=json.loads(
                                 git(db, "show", f"{R4_RELEASE}:{PIN}"))["contributions"])
             for name in ("r5-checks.json", "r5-comparison.json", "r5-requests.csv"):
                 require((dist / name).is_file(), f"missing R5 evidence {name}")
             checks = json.loads((dist / "r5-checks.json").read_bytes())
             require((checks["baseline"], checks["native"], checks["server"]) == (R4, R5_NATIVE, R5),
                     "unexpected R5 measurement revisions")
+        if edition == 6:
+            r5 = json.loads(git(db, "show", f"{R5_RELEASE}:{PIN}"))
+            manifest["previous_contributions"].extend(r5["contributions"])
+            require(f"{GUIDE}/r6.md" in files, "missing R6 guide")
+            for name in ("r6-checks.json", "r6-comparison.json", "r6-requests.csv"):
+                require(f"{GUIDE}/{name}" in files and (dist / name).is_file(), f"missing R6 evidence {name}")
+            checks = json.loads((dist / "r6-checks.json").read_bytes())
+            require((checks["baseline"], checks["candidate"]) == (R5_NATIVE, R6),
+                    "unexpected R6 measurement revisions")
         (dist / "source.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         sums = "".join(f"{sha(p)}  {p.name}\n" for p in sorted(dist.iterdir()))
         (dist / "SHA256SUMS").write_text(sums)

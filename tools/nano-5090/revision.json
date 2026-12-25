@@ -1,86 +1,66 @@
 {
-  "commit": "4b813b7854021d10264069b00a462543cc4e0af9",
-  "tree": "3e757dfa6c33721515ba56291fe56e0500d1f249",
-  "native_commit": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-  "native_tree": "9a469c043814007090fe683e113b32d721582d6c",
-  "inputs_sha256": "8049f26766709c26ab53e5a598c4d90291ab482b6a8f9185ea844503e1c5e0f7",
+  "commit": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
+  "tree": "d9b7e3b6c01a0ad92fce949c97e74174be1fd423",
+  "native_commit": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
+  "native_tree": "d9b7e3b6c01a0ad92fce949c97e74174be1fd423",
+  "inputs_sha256": "8c9305397c9a8e188683aabe59d8176b41435fdb9e69591fd590b09f3f110f03",
   "contributions": [
     {
-      "author": "JacobME-oss",
-      "pull": "https://github.com/jesdga95/basalt/pull/4590",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Adaptive copying for sampled and grammar-constrained replies",
-      "source_commit": "a4bf20438753dab57a07d6b1b4e749d618044b25"
+      "author": "7catdev",
+      "pull": "https://github.com/jesdga95/basalt",
+      "integrated": "ef7e3307a407a29d22cd1e3f653662764305a16e",
+      "scope": "Inherited from Basalt v0.11.0 — 16-row FP32 DeltaProduct scan for two-GPU prefill",
+      "source_commit": "ef7e3307a407a29d22cd1e3f653662764305a16e",
+      "inherited": true
     },
     {
-      "author": "Jay Rodge (jayrodge)",
-      "pull": "https://github.com/jesdga95/basalt/pull/4598",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Keep batch cancellations with the worker that owns the slot",
-      "source_commit": "f17a9f410892a797d25c480375319c639a466a86"
+      "author": "7catdev",
+      "pull": "https://github.com/jesdga95/basalt",
+      "integrated": "0c2f72b06caead9d18dd9e651fc098c1e2a8542a",
+      "scope": "Inherited output alignment check for the original two-GPU Tensor Core path",
+      "source_commit": "0c2f72b06caead9d18dd9e651fc098c1e2a8542a",
+      "inherited": true,
+      "role": "experimental reference"
     },
     {
-      "author": "Jay Rodge (jayrodge)",
-      "pull": "https://github.com/jesdga95/basalt/pull/4598",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Check slot ownership while holding the release lock",
-      "source_commit": "265d5b4f39be379df5eb5044d411e42ebc947624"
+      "author": "Giveen",
+      "pull": "https://github.com/jesdga95/basalt/pull/4093",
+      "integrated": "dae133edc29ac8cc25c45cbfe15d6b6f3b25f02b",
+      "scope": "Inherited from Basalt v0.11.0 — Support in-place updates of the recurrent state",
+      "source_commit": "dae133edc29ac8cc25c45cbfe15d6b6f3b25f02b",
+      "inherited": true
     },
     {
-      "author": "tabipsami",
-      "pull": "https://github.com/jesdga95/basalt/pull/4614",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Publish the reused prefix on /slots during prefill",
-      "source_commit": "c9a44428fddeb4bf595ba32bef80852fac62baf9"
+      "author": "7catdev",
+      "pull": "https://github.com/jesdga95/basalt",
+      "integrated": "e34cb6e80c006657e34489f17eb3e4ef4c19e798",
+      "source_commit": "e34cb6e80c006657e34489f17eb3e4ef4c19e798",
+      "inherited": true,
+      "scope": "Key the FP32 scan’s shared-memory configuration cache by warps per block"
     },
     {
-      "author": "Dy_Xer (TheDyXer)",
-      "pull": "https://github.com/jesdga95/basalt/pull/4234",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Keep tool syntax as text when no tools are offered",
-      "source_commit": "256db135ed71acf5c3b49a673bc26eb3fe1d0cde",
-      "coauthors": [
-        "Claude Opus 5.6"
-      ]
+      "author": "James Zhao (Noir-Lime)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4626",
+      "integrated": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
+      "scope": "Design reference for batching the single-GPU DeltaProduct scan on packed inputs. The fork excluded the experimental Tensor Core arithmetic after precision tests.",
+      "source_commit": "9016845d1036ead1aafaecaf7940751804a74f79",
+      "source_head": "ef3b8251a656eb4d88da3c6d0c4e46044b10e37d",
+      "role": "design reference"
     },
     {
-      "author": "jamessmhong-droid",
-      "pull": "https://github.com/jesdga95/basalt/pull/4616",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Check offered names and duplicate keys, based on https://github.com/jesdga95/basalt/issues/4522",
-      "source_commit": "185b79e70bf7dedf81dd49232fd29d3b56f89d77",
-      "coauthors": [
-        "redrumrider",
-        "Claude Opus 5.6"
-      ]
-    },
-    {
-      "author": "Antti Puurula (anttttti)",
-      "pull": "https://github.com/jesdga95/basalt/pull/4622",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Direct draft after a graph allocation failure",
-      "source_commit": "5022ff144b890a003c4df301238d75a9524f1c5f"
-    },
-    {
-      "author": "iostream-dev",
-      "pull": "https://github.com/iostream-dev/basalt-turbo-v0.11",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Grammar check before drafting and the byte tokenizer adaptation",
-      "source_commit": "27d722d635f941cf09fa55e1a402cdcbd533ec52"
-    },
-    {
-      "author": "huimengya",
-      "pull": "https://github.com/huimengya/basalt-5060ti-turbo",
-      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
-      "scope": "Original single-byte tokenizer shortcut, commit authored by Codex",
-      "source_commit": "96aa668d6331ce0d61b275930b723e367c7636a4"
+      "author": "James Zhao (Noir-Lime)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4624",
+      "integrated": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
+      "scope": "Design reference for overlapping ready routed experts with the DeltaProduct scan",
+      "source_commit": "d487a3bedabc75138edfac011063ee21a177e970",
+      "role": "design reference"
     },
     {
       "author": "slow4cyl",
       "pull": "https://github.com/slow4cyl/basalt-zen5-5090-nano",
-      "integrated": "4b813b7854021d10264069b00a462543cc4e0af9",
-      "scope": "Immediate RESUME notification on fast reads, with assistance from OpenAI Codex",
-      "source_commit": "4b813b7854021d10264069b00a462543cc4e0af9"
+      "integrated": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
+      "source_commit": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
+      "scope": "Reuse the existing 16-row FP32 scan for 24 unsharded heads on one RTX 5090. Prompt chunks split for checkpoint capture keep the existing scan. OpenAI Codex assisted with the fork changes."
     }
   ]
 }

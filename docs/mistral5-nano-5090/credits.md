@@ -132,7 +132,7 @@ The [R4 changes](r4.md) adapt these contributions to the single-card Nano code. 
 
 ## Combined Nano changes after R4
 
-The [R5 release](r5.md) includes a [machine-readable credit list](../../tools/nano-5090/revision.json). Both R5 upgrade patches carry contributor and source references. This work builds on [Christmas R4](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/32453104275d7f3660663404d1484ce74e970423) and the Basalt engine by [Jesús Gulfo](https://github.com/jesdga95) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors). The links below identify the revisions used here, even if a pull request changes later.
+The [R5 release](r5.md) includes a [machine-readable credit list](https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/8a493d54f1e1345b06df9ba516a2af56e94a9955/tools/nano-5090/revision.json). Both R5 upgrade patches carry contributor and source references. This work builds on [Christmas R4](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/32453104275d7f3660663404d1484ce74e970423) and the Basalt engine by [Jesús Gulfo](https://github.com/jesdga95) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors). The links below identify the revisions used here, even if a pull request changes later.
 
 ### Basalt pull requests
 
@@ -160,3 +160,20 @@ The [R5 release](r5.md) includes a [machine-readable credit list](../../tools/na
 [slow4cyl](https://github.com/slow4cyl) integrated and checked the changes for Mistral 5 Nano on one RTX 5090 with assistance from OpenAI Codex. The [combined commit](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/d0a61204ee1e85c17a0bf85e3394d01db6153887) records the source revisions and co-authors. A [follow-up to #4614](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/4b813b7854021d10264069b00a462543cc4e0af9) reports cached tokens immediately even when a fast read finishes without a progress update.
 
 Basalt, [Basalt Turbo v0.11](https://github.com/iostream-dev/basalt-turbo-v0.11/blob/27d722d635f941cf09fa55e1a402cdcbd533ec52/LICENSE) and [basalt-5060ti-turbo](https://github.com/huimengya/basalt-5060ti-turbo/blob/96aa668d6331ce0d61b275930b723e367c7636a4/LICENSE) share the [MIT license](../../LICENSE), copyright © 2026 Jesús Gulfo. The [third-party notices](../../THIRD_PARTY_LICENSES) and the model and conversion credits above still apply.
+
+## Christmas update · R6
+
+[R6](r6.md) builds on [Christmas R5](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/8a493d54f1e1345b06df9ba516a2af56e94a9955). The [source comparison](https://github.com/slow4cyl/basalt-zen5-5090-nano/compare/8a493d54f1e1345b06df9ba516a2af56e94a9955...22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2) and [credit list](../../tools/nano-5090/revision.json) identify the fork changes.
+
+[James Zhao (Noir-Lime)](https://github.com/Noir-Lime) contributed both upstream designs.
+
+- [#4626](https://github.com/jesdga95/basalt/pull/4626) inspired R6’s use of batched DeltaProduct scans on packed inputs for single-GPU prompt reads. [The original change](https://github.com/jesdga95/basalt/commit/9016845d1036ead1aafaecaf7940751804a74f79) and [the reviewed revision](https://github.com/jesdga95/basalt/commit/ef3b8251a656eb4d88da3c6d0c4e46044b10e37d) describe the Tensor Core approach tested in the fork.
+- [#4624](https://github.com/jesdga95/basalt/pull/4624) introduced [the scheduling approach](https://github.com/jesdga95/basalt/commit/d487a3bedabc75138edfac011063ee21a177e970) for running routed experts alongside the scan on a separate CUDA stream. R6 applies it selectively to the group of experts ready to run.
+
+R6 reuses [7catdev’s FP32 scan](https://github.com/jesdga95/basalt/commit/ef7e3307a407a29d22cd1e3f653662764305a16e) from two-GPU prefill. [The shared-memory fix](https://github.com/jesdga95/basalt/commit/e34cb6e80c006657e34489f17eb3e4ef4c19e798) tracks the launch setting separately for each warp count. [Giveen’s change in #4093](https://github.com/jesdga95/basalt/commit/dae133edc29ac8cc25c45cbfe15d6b6f3b25f02b) supports in-place updates of the recurrent state.
+
+Three Tensor Core prototypes in this fork failed the [long-context quality checks](r6.md). The first used BF16, the second changed direct state accumulation and the third retained extra precision in the products. [7catdev’s output alignment check](https://github.com/jesdga95/basalt/commit/0c2f72b06caead9d18dd9e651fc098c1e2a8542a) applies to the earlier two-GPU Tensor Core path. R6 keeps the existing FP32 scan order.
+
+[slow4cyl](https://github.com/slow4cyl) adapted [the single-card path](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2) with assistance from OpenAI Codex. It uses the existing 16-row FP32 kernel for all 24 heads on one RTX 5090. Prompt chunks split for checkpoint capture keep the existing scan.
+
+The numerical comparison uses the [Basalt quality reference](https://huggingface.co/datasets/jesdga/basalt-quality-v2/tree/0213ca223ffee2d55c5059f597eb51868a8d8585/mistral5-nano-preview) published by jesdga for [Mistral AI’s Nano Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview). See [Basalt’s quality suite](../precision/quality-suite.md#what-it-is) for the data sources and [the weight guide](weights.md) for synthetic0x’s Heretic checkpoint and conversion credits. The release includes measurements and a synthetic ledger generator. The reference files and weights remain separate downloads.

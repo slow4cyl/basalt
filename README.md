@@ -4,7 +4,9 @@
 
 An independent fork of [Basalt](https://github.com/jesdga95/basalt) for **Mistral 5 Nano on AMD Zen 5 and one NVIDIA GeForce RTX 5090**. Run the OpenAI-compatible API or web UI locally with 64K or 1M context. Merry Christmas!
 
-[**Get R5**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.5) · [Setup and results](docs/mistral5-nano-5090.md) · [Changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
+[**Get R6**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.6) · [Setup and results](docs/mistral5-nano-5090.md) · [Changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
+
+**[Christmas update · R6](docs/mistral5-nano-5090/r6.md)** reads long documents faster. On one RTX 5090 at 600 W, a 65,507-token input went from **2.672 to 2.599 seconds** versus R5, a **2.8%** increase in prompt throughput. On a 262,145-token input, R6 saved 0.27 seconds in one comparison. R5 and R6 returned matching scores on all 320 full-vocabulary checks. [Speed and accuracy](docs/mistral5-nano-5090/r6.md#results) · [Contributors](docs/mistral5-nano-5090/credits.md#christmas-update--r6)
 
 **[Christmas update · R5](docs/mistral5-nano-5090/r5.md)** speeds up copying, checks tool calls, shows cached tokens earlier and keeps old cancellation requests from stopping a new worker. On one RTX 5090, the combined changes raised decode throughput **4.09%** across a mixed test of 38 requests per build. Copying improved most. The 48K document sequence ran slower in that mix. [Results and limits](docs/mistral5-nano-5090/r5.md#results) · [Contributors and original patches](docs/mistral5-nano-5090/credits.md#combined-nano-changes-after-r4)
 
@@ -19,7 +21,7 @@ I think Nano is the best model to run on an RTX 5090 right now. That’s why I b
 This is a **source release** for Linux x86-64. We used 32 GiB of VRAM and 48 GiB of system RAM. The 55.15 GiB [Nano Heretic pack](docs/mistral5-nano-5090/weights.md) is a separate download and conversion. Start with the [build requirements](docs/mistral5-nano-5090/build.md).
 
 ~~~bash
-git clone --depth 1 --branch v0.11.0-zen5-5090-nano.5 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
+git clone --depth 1 --branch v0.11.0-zen5-5090-nano.6 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
 cd basalt-zen5-5090-nano
 ./build-nano
 uv sync --locked

@@ -2,6 +2,14 @@
 
 [Release guide](../mistral5-nano-5090.md) · [Reproduce the checks](reproduce.md) · [Machine-readable results](candidate-checks.json)
 
+## R6 checks
+
+See the [combined prompt and generation results](r6.md), [per-run measurements](r6-requests.csv) and [numerical checks](r6-checks.json). The comparison uses the R5 native engine as its baseline.
+
+## R5 checks
+
+The [R5 report](r5.md) covers structured copies, generation speed, serving and error handling.
+
 ## R4 checks
 
 The [Christmas update](r4.md) records the final engine comparison, device-memory tests and scripted server checks. [Downloadable counts](r4-checks.json) cover the five changes.

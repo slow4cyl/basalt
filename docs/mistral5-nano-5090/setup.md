@@ -6,22 +6,22 @@ Use Linux x86-64 with an RTX 5090, the [build dependencies](build.md#dependencie
 
 ## 1. Get the source
 
-Download the Christmas R5 archive in an empty directory. These commands verify the file against the release checksum.
+Download the Christmas R6 archive in an empty directory. These commands verify the file against the release checksum.
 
 ~~~bash
 (
   set -euo pipefail
-  release=https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.5
-  archive=basalt-zen5-5090-nano-0.11.0.5.tar.gz
+  release=https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.6
+  archive=basalt-zen5-5090-nano-0.11.0.6.tar.gz
   curl -fsSLO "$release/$archive"
   curl -fsSLO "$release/SHA256SUMS"
   grep -F "  $archive" SHA256SUMS | sha256sum --check -
   tar -xzf "$archive"
 )
-cd basalt-zen5-5090-nano-0.11.0.5
+cd basalt-zen5-5090-nano-0.11.0.6
 ~~~
 
-If you cloned [the release tag](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/v0.11.0-zen5-5090-nano.5) instead, start inside that checkout. Keep the hidden `.github` directory. CMake reads the minimum CUDA version from it.
+If you cloned [the release tag](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/v0.11.0-zen5-5090-nano.6) instead, start inside that checkout. Keep the hidden `.github` directory. CMake reads the minimum CUDA version from it.
 
 ## 2. Build and get the weights
 

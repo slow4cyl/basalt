@@ -27,7 +27,16 @@ The card was overclocked. These are the configured offsets on the test machine. 
 | NVD | +392 MHz | −8 mV |
 | Memory | +6,000 MHz in driver units | Unchanged |
 
-## Build identity
+## R6 test binaries
+
+The [R6 comparison](r6.md) uses separate GCC profiles and BOLT training for each build. On the machine above, the executable SHA-256 values were
+
+| Engine | SHA-256 |
+| --- | --- |
+| R5 `d0a61204ee` | `ff39e6b5b0698f862f37879e78724d6083eafbdb15e0fc91883523baf31219e0` |
+| R6 `22a6ff8925` | `52b3aa8786a8c2ff5049939d4d6cc0d89e01cb69badf30bcaca4c628e4964757` |
+
+## R3 build identity
 
 The [matched source comparison](upstream.md) uses the native Zen 5 compiler settings on both checkouts. Neither of those binaries uses profile-guided optimization. The [HTTP comparison](serving.md) also measures the separately optimized server executable. Its [profile recipe](profiles.md) uses GCC PGO followed by LLVM BOLT. The published source contains synthetic training inputs so that another machine can generate its own profiles.
 

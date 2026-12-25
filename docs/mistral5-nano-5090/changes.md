@@ -2,7 +2,7 @@
 
 [RTX 5090 guide](../mistral5-nano-5090.md) · [Benchmarks](upstream.md) · [Validation](validation.md) · [Credits](credits.md)
 
-The fork starts at [Basalt v0.11.0, `14a54d7236`](https://github.com/jesdga95/basalt/commit/14a54d72362ff3c92d15acc19fd3054cf20bc3b6). The benchmark uses a newer upstream revision, [`d7f166a2bb`](https://github.com/jesdga95/basalt/commit/d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2). The Christmas engine includes four revisions on top of [Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/21ad71dc9f66421bc39b750d02fb64e816d226e8).
+The fork starts at [Basalt v0.11.0, `14a54d7236`](https://github.com/jesdga95/basalt/commit/14a54d72362ff3c92d15acc19fd3054cf20bc3b6). The benchmark uses a newer upstream revision, [`d7f166a2bb`](https://github.com/jesdga95/basalt/commit/d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2). The Christmas engine includes six revisions on top of [Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/21ad71dc9f66421bc39b750d02fb64e816d226e8).
 
 | Revision | When it matters | What the engine does |
 | --- | --- | --- |
@@ -11,6 +11,7 @@ The fork starts at [Basalt v0.11.0, `14a54d7236`](https://github.com/jesdga95/ba
 | [R3](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/104b9ae2584fc3d3db9509ff756c1358cc4d2b1c) | FP8 cache, 1,048,576 positions | Uses complete groups inside a partial chunk. Saves an extra checkpoint for some plain-text documents. |
 | [R4](r4.md) | Streaming, tool calls and long reads on one GPU | Drains queued tokens, preserves tool text and retries, pipelines dense FP8 scoring on the 5090 and checks free memory on reopen. |
 | [R5](r5.md) | Copying, tool use and serving | Adapts the number of tokens copied at once, checks tool arguments, isolates cancellations, reports cache hits earlier and recovers from draft graph allocation failures. |
+| [R6](r6.md) | Reading long prompts | Batches data transfers for 16 rows at a time, preserves FP32 updates and runs ready experts during the scan. |
 
 ## R1 · Keep resident experts during cache growth
 
@@ -31,6 +32,10 @@ Nano selects 2,048 attention keys for each eligible query. In the 524,288- and 1
 **Plain-text edits.** Consider a 48,000-token document with a revised paragraph near the end. If the first read completes a natural pass at 32,768 tokens, [Nano can save the running state there](../../src/models/mistral5/session_prompt.cpp). A later request with the same first 32,768 tokens can resume from that point. Editing the opening invalidates that match.
 
 [The server](../../src/program/serve/session_request_read.cpp) requires plain text without turn markers, 45,056–49,152 prompt rows plus the final anchor token, a spare checkpoint, and no competing checkpoint plan. The checkpoint can be evicted. Chat templates, images and user-supplied token IDs follow their existing paths. Upstream’s [optional document checkpoint](https://github.com/jesdga95/basalt/blob/d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2/docs/models/mistral5.md#L128-L134) has different requirements, including disabled RAM and disk conversation tiers.
+
+## R6 · Reading on one GPU
+
+The [prompt scheduler](../../src/models/mistral5/session_forward.cpp) can start expert work while the [scan](../../src/models/mistral5/kernels/prefill_tp2_ops.cu) processes a block. The two streams use separate memory until their work rejoins. One block stages 16 rows while it processes the previous 16. All 24 heads run on one card. The [R6 report](r6.md) covers the eligibility checks, numerical comparisons and measured times.
 
 ## What carries over from Preview 2
 
