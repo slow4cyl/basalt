@@ -1,0 +1,235 @@
+"""Build the Christmas source release from Git objects. No checkout, network or publication."""
+import argparse
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+TAG = "v0.11.0-zen5-5090-nano.3"
+STEM = "basalt-zen5-5090-nano-0.11.0.3"
+GUIDE = "docs/mistral5-nano-5090"
+REPO = "https://github.com/slow4cyl/basalt-zen5-5090-nano"
+UPSTREAM = "https://github.com/jesdga95/basalt"
+BASE = "14a54d72362ff3c92d15acc19fd3054cf20bc3b6"
+EARLIER = "21ad71dc9f66421bc39b750d02fb64e816d226e8"
+R3 = "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c"
+TREE = "f97158c319fac933fd06897cb74c2d4d60bea054"
+MAIN = "d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2"
+DIAGNOSTIC = "nano-bf16-attention.patch"
+CONFIGS = ("nano-64k.json", "nano-1m.json")
+DEFAULTS = ("upstream-results.json", "upstream-runs.csv", "measurements.json", "benchmarks.json", "context.csv",
+            "serve-results.json", "candidate-checks.json", "checks.json")
+
+
+def require(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with path.open("rb") as stream:
+        for buf in iter(lambda: stream.read(1024**2), b""):
+            h.update(buf)
+    return h.hexdigest()
+
+
+GIT_ENV = dict(PATH=os.environ["PATH"], LC_ALL="C", GIT_OPTIONAL_LOCKS="0", GIT_NO_REPLACE_OBJECTS="1",
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_NO_LAZY_FETCH="1")
+
+
+def git(repo, *args, data=None):
+    return subprocess.check_output(["git", "-C", repo, *args], env=GIT_ENV, input=data)
+
+
+def text(repo, *args):
+    return git(repo, *args).decode().strip()
+
+
+def private_index(repo, rev, tmp):
+    commit = text(repo, "rev-parse", "--verify", "--end-of-options", rev + "^{commit}")
+    objects = Path(text(repo, "rev-parse", "--path-format=absolute", "--git-path", "objects"))
+    require(objects.is_absolute() and "\n" not in str(objects), "invalid object store")
+    db = tmp / "index.git"
+    git(tmp, "init", "--bare", "--quiet", "--template=", db)
+    (db / "objects/info/alternates").write_text(str(objects) + "\n")
+    for base in (BASE, EARLIER, R3):
+        git(db, "merge-base", "--is-ancestor", base, commit)
+    require(text(db, "rev-parse", R3 + "^{tree}") == TREE, "unexpected R3 source tree")
+    changed = git(db, "diff", "--no-renames", "--name-only", "-z", R3, commit).decode().split("\0")
+    for name in filter(None, changed):
+        require(name.startswith(("docs/", "assets/", "tools/nano-5090/", ".github/")) or
+                name in {"build-nano", "README.md", ".gitignore", ".gitattributes", ".dockerignore",
+                         "tools/check_file_lines.py"}, f"review changes outside release material: {name}")
+    return db, commit
+
+
+def listing(db, commit):
+    files = {}
+    for rec in git(db, "ls-tree", "-rz", commit).split(b"\0"):
+        if not rec:
+            continue
+        info, name = rec.decode().split("\t", 1)
+        mode, kind, oid = info.split()
+        require(mode in ("100644", "100755") and kind == "blob", f"unexpected Git entry {name}")
+        require(not name.startswith(("/", "bin/", "build/", ".venv/", "models/")) and
+                ".." not in name.split("/") and not name.endswith((".basalt", ".gcda", ".fdata", ".o", ".pyc")),
+                f"unintended file {name}")
+        files[name] = (int(mode, 8) & 0o777, oid)
+    for name in ("LICENSE", "THIRD_PARTY_LICENSES", "build-nano", ".github/workflows/release.yml",
+                 "tools/nano-5090/build.py", "tools/nano-5090/profile.cmake", "tools/nano-5090/profile_build.py",
+                 "tools/nano-5090/train.py", f"{GUIDE}/build.md", f"{GUIDE}/profiles.md",
+                 f"{GUIDE}/upstream-results.json", f"{GUIDE}/{DIAGNOSTIC}"):
+        require(name in files, f"missing committed file {name}")
+    require(files["build-nano"][0] == 0o755, "build-nano must be executable in Git")
+    workflow = git(db, "show", commit + ":.github/workflows/release.yml")
+    require(re.search(rb'^  CUDA_VERSION: "13\.0\.', workflow, re.M), "check the CUDA minimum in release.yml")
+    return files
+
+
+def archive(db, commit, files, path):
+    command = ["git", "-C", db, "-c", "tar.umask=0022", "archive", "--format=tar", "--prefix=" + STEM + "/", commit]
+    with path.open("xb") as f, gzip.GzipFile(filename="", fileobj=f, mode="wb", compresslevel=6, mtime=0) as z:
+        with subprocess.Popen(command, env=GIT_ENV, stdout=subprocess.PIPE) as proc:
+            shutil.copyfileobj(proc.stdout, z, length=1024**2)
+            require(proc.wait() == 0, "git archive failed")
+    remaining = files.copy()
+    with tarfile.open(path, "r|gz") as tar:
+        for member in tar:
+            require((member.name == STEM or member.name.startswith(STEM + "/")) and
+                    ".." not in member.name.split("/"), "unexpected archive path")
+            if member.isdir():
+                continue
+            name = member.name[len(STEM) + 1:]
+            require(member.isfile() and name in remaining, f"unexpected archive member {name}")
+            mode, oid = remaining.pop(name)
+            require(member.mode & 0o777 == mode, f"archive mode changed for {name}")
+            h = hashlib.sha1(f"blob {member.size}\0".encode(), usedforsecurity=False)
+            with tar.extractfile(member) as source:
+                for block in iter(lambda: source.read(1024**2), b""):
+                    h.update(block)
+            require(h.hexdigest() == oid, f"archive content changed for {name}")
+        require(tar.pax_headers.get("comment") == commit and not remaining, "incomplete source archive")
+
+
+def apply(db, base, patch):
+    git(db, "read-tree", base)
+    git(db, "apply", "--cached", "--whitespace=error", "-", data=patch)
+    return text(db, "write-tree")
+
+
+def patches(db, commit, directory):
+    result = {}
+    for name, base in (("nano-engine.patch", BASE), ("nano-r3.patch", EARLIER)):
+        patch = git(db, "diff", "--full-index", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames",
+                    base, R3)
+        require(apply(db, base, patch) == TREE, f"{name} did not recreate the R3 tree")
+        path = directory / name
+        path.write_bytes(patch)
+        if base == EARLIER:
+            require(sha(path) == "25ed0808192f9ccb97eeed3e94d83184640fe7faf22e4ff832f6bc5afedae783",
+                    "release build patch differs from the R3 record")
+        result[name] = dict(base_commit=base, result_tree=TREE)
+    bf16 = git(db, "show", f"{commit}:{GUIDE}/{DIAGNOSTIC}")
+    require(apply(db, R3, bf16) == "a8fa2ecb886e2b1d19c768ef640e6614b68928b7", "unexpected BF16 patch")
+    diagnostic_tree = apply(db, commit, bf16)
+    (directory / DIAGNOSTIC).write_bytes(bf16)
+    result[DIAGNOSTIC] = dict(base_commit=commit, result_tree=diagnostic_tree, optional=True, measured=False)
+    return result
+
+
+def assets(db, commit, files, directory, extras):
+    names = {key: None for key in (*CONFIGS, *DEFAULTS) if f"{GUIDE}/{key}" in files}
+    for item in extras:
+        name, sep, file = item.partition("=")
+        require(re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(?:csv|json)", name)
+                and name != "source.json", "pass --asset NAME.json or --asset NAME.csv[=FILE]")
+        require(name not in names or names[name] is None, f"duplicate external asset {name}")
+        names[name] = Path(file) if sep else None
+    for name, source in names.items():
+        blob = f"{GUIDE}/{name}"
+        stored = git(db, "show", f"{commit}:{blob}") if blob in files else None
+        if source is None:
+            require(stored, f"missing asset {blob}")
+            data = stored
+        else:
+            require(source.is_file() and not source.is_symlink(), f"expected a regular file for {name}")
+            data = source.read_bytes()
+            require(data and (stored is None or stored == data), f"external asset differs from committed {name}")
+        require(not re.search(rb"/(?:home|Users)/[^/\s]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----", data),
+                f"review machine-specific content in {name}")
+        if name.endswith(".json"):
+            parsed = json.loads(data)
+            if name in CONFIGS:
+                require(parsed["server"]["host"] == "127.0.0.1" and len(parsed["models"]) == 1 and
+                        parsed["models"][0]["model"] == "./model.basalt", f"unsafe config template {name}")
+        (directory / name).write_bytes(data)
+    require(set(CONFIGS) <= set(names), "missing one or both model templates")
+
+
+def package(args):
+    out = args.out.absolute()
+    require(out.parent.is_dir() and not os.path.lexists(out), "use a new destination in an existing directory")
+    with tempfile.TemporaryDirectory(prefix=".nano-", dir=out.parent) as staging:
+        tmp = Path(staging)
+        db, commit = private_index(args.repo, args.commit, tmp)
+        files = listing(db, commit)
+        dist = tmp / "dist"
+        dist.mkdir()
+        ids = patches(db, commit, dist)
+        assets(db, commit, files, dist, args.asset)
+        comparisons = json.loads((dist / "upstream-results.json").read_bytes())
+        a, b = (comparisons["binaries"][k] for k in ("upstream", "preview"))
+        require(a["commit"] == MAIN and b["commit"] == R3 and b["tree"] == TREE and
+                a["cmake"] == b["cmake"] and a["build"] == b["build"], "native comparison mismatch")
+        tar = dist / (STEM + ".tar.gz")
+        archive(db, commit, files, tar)
+        manifest = {
+            "name": "Mistral 5 Nano on Basalt for Zen 5 and RTX 5090", "tag": TAG, "version": "0.11.0",
+            "date": "2026-12-25", "repository": REPO, "branch": args.branch, "release_commit": commit,
+            "release_tree": text(db, "rev-parse", commit + "^{tree}"), "archive": tar.name,
+            "upstream": dict(repository=UPSTREAM, release="v0.11.0", commit=BASE),
+            "comparison_upstream": dict(repository=UPSTREAM, commit=MAIN, tree=a["tree"]),
+            "tested_commit": R3, "tested_tree": TREE, "patches": ids,
+            "pack": comparisons["model"], "included_weights": False, "included_binaries": False,
+            "native_build": dict(pgo=False, bolt=False, engine_sha256=b["basalt_sha256"],
+                                 bench_sha256=b["bench_sha256"], details="upstream-results.json"),
+            "profiled_build": dict(pgo=True, bolt=True,
+                engine_sha256="532681f94a29ebbf3e2f7949345cf8ac1a2ab4e6145590b504ffbce4343bfc18",
+                details=GUIDE + "/profiles.md"),
+            "platform": dict(host="AMD EPYC 4585PX", ram_GiB=48, gpu="NVIDIA GeForce RTX 5090",
+                             gpu_power_limit_W=600, sm="120-real", os="CachyOS 7.4.0-3-cachyos-epyc-nano-bb",
+                             driver="620.85.02", cuda="13.5.79", gcc="16.2.1", cmake="3.31.6"),
+            "artifacts_sha256": {p.name: sha(p) for p in sorted(dist.iterdir())},
+        }
+        (dist / "source.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+        sums = "".join(f"{sha(p)}  {p.name}\n" for p in sorted(dist.iterdir()))
+        (dist / "SHA256SUMS").write_text(sums)
+        require(not os.path.lexists(out), "destination appeared during packaging")
+        dist.rename(out)
+    print(f"{commit}   {len(files)} tracked files   {out}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[2])
+    parser.add_argument("--commit", default="HEAD")
+    parser.add_argument("--branch", default="zen5-5090-nano")
+    parser.add_argument("--out", type=Path, required=True, help="new directory to create")
+    parser.add_argument("--asset", action="append", default=[], metavar="NAME[=FILE]",
+                        help="extra JSON or CSV from the guide, or a named local file")
+    package(parser.parse_args())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError, tarfile.TarError) as error:
+        sys.exit(f"package: {error}")

@@ -1,0 +1,296 @@
+{
+  "scope": "Archived single-GPU Nano checks. No current upstream engine in these comparisons.",
+  "engines": {
+    "preview_2": {
+      "commit": "21ad71dc9f66421bc39b750d02fb64e816d226e8",
+      "tree": "9db1ccc53212db4ea212d374f309524c5cac1196",
+      "engine_sha256": "60152a8d829c9cbc0eae50486f1015cf3a7eff406f4afcbb7b5340a1fb505d93"
+    },
+    "r1": {
+      "commit": "6f2d1f781e260c20c9c0bd2cb41fc9f32ef361d7",
+      "tree": "df1371e296652af870d43cbc2cd9c93e39548cfb",
+      "engine_sha256": "c6201f71669fc8736e320736435388d861036ff6cb2305c57d4db4b79b58614e"
+    },
+    "r2": {
+      "commit": "10389b896bf910bd668ba000ca21605244c4986e",
+      "tree": "7a60c3732c041e1b02d2d277890edca9b6547b11",
+      "engine_sha256": "6b7afdf0f722449e5128b09ad0fbf00cf14969ee8f69bedbf80a15ac10ef2933"
+    },
+    "r3": {
+      "commit": "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c",
+      "tree": "f97158c319fac933fd06897cb74c2d4d60bea054",
+      "engine_sha256": "532681f94a29ebbf3e2f7949345cf8ac1a2ab4e6145590b504ffbce4343bfc18"
+    }
+  },
+  "r3_checkpoint": {
+    "kv": "FP8",
+    "spec": 4,
+    "context_limit": 1048576,
+    "expert_placement": "frozen",
+    "expert_slots": 4292,
+    "workers": 15,
+    "reference": "Archived diagnostic built from Preview 2 with checkpointing disabled for this path",
+    "reference_source_base": "21ad71dc9f66421bc39b750d02fb64e816d226e8",
+    "reference_engine_sha256": "b91e2946c0e7e2ac573a9e07b51d43cdab2423786591497115f4a31d8a257c7d",
+    "method": "SHA-256 equality over the entire scored stream including row headers",
+    "reference_reused_tokens": [
+      0,
+      0
+    ],
+    "stages": [
+      {
+        "action": "insert",
+        "prompt_tokens": 48473,
+        "reused_tokens": 0,
+        "forced_rows": 0
+      },
+      {
+        "action": "switch",
+        "prompt_tokens": 29,
+        "reused_tokens": 0,
+        "forced_rows": 0
+      },
+      {
+        "action": "return",
+        "prompt_tokens": 48473,
+        "reused_tokens": 32768,
+        "forced_rows": 52
+      },
+      {
+        "action": "edit",
+        "prompt_tokens": 48472,
+        "reused_tokens": 32768,
+        "forced_rows": 26
+      }
+    ],
+    "scored_rows": 78,
+    "matched_rows": 78,
+    "columns_per_row": 262144,
+    "fp8_service_loaded": true,
+    "separate_reference_experiment": {
+      "includes_r3": false,
+      "compared_free_replies": 9,
+      "identical_free_replies": 8,
+      "note": "The earlier diagnostic modes agreed on the forced streams but differed on one free reply."
+    }
+  },
+  "prior_replay": {
+    "r1": {
+      "reference": "Preview 2",
+      "scored_rows": 2820,
+      "matched_rows": 2820,
+      "original_check_passed": true,
+      "groups": [
+        {
+          "kv": "INT8",
+          "context_limit": 59375,
+          "placement": "automatic",
+          "comparison": "paired streams",
+          "prompt_tokens": [
+            64,
+            59331
+          ],
+          "scored_rows": 1762,
+          "matched_rows": 1762,
+          "maximum_kl_nats": 0.0
+        },
+        {
+          "kv": "INT8",
+          "context_limit": 61440,
+          "placement": "automatic",
+          "comparison": "paired streams",
+          "prompt_tokens": [
+            257,
+            57345,
+            57664,
+            57665,
+            57666
+          ],
+          "scored_rows": 577,
+          "matched_rows": 577,
+          "maximum_kl_nats": 0.0
+        },
+        {
+          "kv": "FP8",
+          "context_limit": 1048576,
+          "placement": "automatic",
+          "comparison": "paired streams",
+          "prompt_tokens": [
+            257,
+            59331
+          ],
+          "scored_rows": 481,
+          "matched_rows": 481,
+          "maximum_kl_nats": 0.0
+        }
+      ]
+    },
+    "r2": {
+      "reference": "Preview 2",
+      "scored_rows": 3012,
+      "matched_rows": 3012,
+      "original_check_passed": false,
+      "groups": [
+        {
+          "kv": "INT8",
+          "context_limit": 59375,
+          "placement": "automatic",
+          "comparison": "archived digest",
+          "prompt_tokens": [
+            64,
+            59331
+          ],
+          "scored_rows": 1762,
+          "matched_rows": 1762,
+          "maximum_kl_nats": 0.0
+        },
+        {
+          "kv": "INT8",
+          "context_limit": 61440,
+          "placement": "automatic",
+          "comparison": "archived digest",
+          "prompt_tokens": [
+            257,
+            57345,
+            57664,
+            57665,
+            57666
+          ],
+          "scored_rows": 577,
+          "matched_rows": 577,
+          "maximum_kl_nats": 0.0
+        },
+        {
+          "kv": "FP8",
+          "context_limit": 1048576,
+          "placement": "automatic",
+          "comparison": "archived digest",
+          "prompt_tokens": [
+            257,
+            59331
+          ],
+          "scored_rows": 481,
+          "matched_rows": 481,
+          "maximum_kl_nats": 0.0
+        },
+        {
+          "kv": "INT8",
+          "context_limit": 65536,
+          "placement": "automatic",
+          "comparison": "paired streams",
+          "prompt_tokens": [
+            53569,
+            53570,
+            61761,
+            61762
+          ],
+          "scored_rows": 128,
+          "matched_rows": 128,
+          "maximum_kl_nats": 0.0
+        },
+        {
+          "kv": "FP8",
+          "context_limit": 1048576,
+          "placement": "frozen 4292",
+          "comparison": "paired streams",
+          "prompt_tokens": [
+            262145,
+            266241
+          ],
+          "scored_rows": 64,
+          "matched_rows": 64,
+          "maximum_kl_nats": 0.0
+        }
+      ],
+      "staging_review": {
+        "staged_rows": 53568,
+        "expected_capacity": 2,
+        "observed_capacity_both_builds": 3,
+        "original_assertions_failed": 2,
+        "source_and_log_review_passed": true,
+        "explanation": "The 320-row guard controls optional expansion. Ordinary allocation could already provide three chunks."
+      }
+    }
+  },
+  "historical_cold_prefill": {
+    "reference": "Preview 2",
+    "candidate": "R2",
+    "samples_per_build_per_length": 1,
+    "workers": 15,
+    "kv": "FP8",
+    "spec": 4,
+    "context_limit": 1048576,
+    "expert_placement": "automatic",
+    "power_limit_w": 600,
+    "vram_reserve_mib": 712,
+    "fresh_process": true,
+    "reused_tokens": 0,
+    "expert_hits_matched": true,
+    "expert_promotions_matched": true,
+    "expert_drops": 0,
+    "rows": [
+      {
+        "prompt_tokens": 8842,
+        "preview_2_ms": 522.1,
+        "r2_ms": 520.6,
+        "seconds_saved": 0.0015,
+        "throughput_change_percent": 0.2881,
+        "scored_rows": 35,
+        "matched_rows": 35,
+        "first": "R2",
+        "expert_hits_each": 4268,
+        "lookups_each": 6060,
+        "promotions_each": 441
+      },
+      {
+        "prompt_tokens": 524288,
+        "preview_2_ms": 27283.6,
+        "r2_ms": 24296.5,
+        "seconds_saved": 2.9871,
+        "throughput_change_percent": 12.2944,
+        "scored_rows": 64,
+        "matched_rows": 64,
+        "first": "R2",
+        "expert_hits_each": 7983,
+        "lookups_each": 11402,
+        "promotions_each": 939
+      },
+      {
+        "prompt_tokens": 1043037,
+        "preview_2_ms": 63378.5,
+        "r2_ms": 56841.3,
+        "seconds_saved": 6.5372,
+        "throughput_change_percent": 11.5008,
+        "scored_rows": 46,
+        "matched_rows": 46,
+        "first": "Preview 2",
+        "expert_hits_each": 5966,
+        "lookups_each": 9263,
+        "promotions_each": 788
+      }
+    ]
+  },
+  "preview_2_only": {
+    "each_public_build": {
+      "cpu_tests": 23,
+      "gpu_tests": 14
+    },
+    "python_tests": 271,
+    "python_subtests": 764,
+    "portable_vs_zen5_greedy_tokens": 768,
+    "verification_head_single_gpu_cases": 28,
+    "http_contexts": [
+      65536,
+      1048576
+    ],
+    "inventory_rows": 216,
+    "facts_recalled": 9,
+    "tool_checks": 3,
+    "document_edit_and_switch_checks": 13,
+    "preview_1_comparison": {
+      "reference_commit": "74085edc1dbf4ee716975ddc4f1174fd64d7688d",
+      "auto_exact_rows": 1733,
+      "frozen_exact_rows": 501
+    }
+  }
+}

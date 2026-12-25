@@ -1,0 +1,193 @@
+{
+  "settings": {
+    "commit": "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c",
+    "tree": "f97158c319fac933fd06897cb74c2d4d60bea054",
+    "model": "Mistral 5 Nano Heretic MXFP4 MTP",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "gpu_power_limit_w": 600,
+    "logical_cpu_count": 32,
+    "fixture_tree": "503efab10da27cb8fb6b53be27ef37d1c7d0f24a"
+  },
+  "builds": {
+    "portable": {
+      "engine_sha256": "39c0390b7fbfddb06a601b46ad4097d0be19bb0adf6ef5ef9022c95fecd32801",
+      "bench_sha256": "b5511c4d492a07eff7e690bf225b58cf9a0c39510e28c757fe4022a0b2de7f1b",
+      "device_sha256": "00a61a1207f144e658ce6ef874a01cb995642f6c588fe8d72c0d1cf376b32413",
+      "profile_sha256": "ce7587d07f92193c0012a93fb4591ff8cc29b15124d477b7e6af86248a0c2b57",
+      "exe_helper_sha256": "d2f0a61d4b158a9af85206e90271fb4c3b1e2837602c358ac20b456e6df2aebf",
+      "release_flags": [],
+      "cpu": [
+        "batch_check_test",
+        "batch_rows_test",
+        "batch_window_test",
+        "between_requests_test",
+        "console_stats_test",
+        "engine_session_test",
+        "loader_test",
+        "mistral5_experts_learn_test",
+        "mistral5_kv_ensure_test",
+        "mistral5_pass_plan_test",
+        "mistral5_prompt_pass_test",
+        "mistral5_proposal_test",
+        "mistral5_residency_test",
+        "mistral5_tp_limits_test",
+        "mistral5_vision_test",
+        "mxfp4_cpu_rows_test",
+        "pool_native_test",
+        "pool_shared_test",
+        "pool_stress",
+        "program_header_tests",
+        "respell_bound_test",
+        "slot_meets_test",
+        "spec_tests"
+      ],
+      "gpu": [
+        "expert_cache_zero_order_test",
+        "expert_tier_grow_test",
+        "expert_tier_test",
+        "iq_multi_parity",
+        "mistral5_kernels_parity",
+        "mistral5_park_test",
+        "mistral5_sdsa_parity",
+        "mmvq_mx_parity",
+        "moe_mxfp8_test",
+        "moe_mxfp8_tile_parity",
+        "mx_vhead_3072_parity",
+        "router_geometry_test",
+        "sampler_parity",
+        "sampler_rows_wide_parity"
+      ],
+      "avx512_outside_dispatch": 0
+    },
+    "zen5": {
+      "engine_sha256": "d06f99d0e8c4a599f5205835308b8ed8790fbb6524c1ad85bfe9d5cdf8db2ec2",
+      "bench_sha256": "bacc85fd09840e2b6155b000fee09f3979e0f31e33fdff62a816000d897d5400",
+      "device_sha256": "1d09df4a25568a678f328e17d1dab1c71d3cc7b794c89fe7aa7076de22ffa720",
+      "profile_sha256": "ce7587d07f92193c0012a93fb4591ff8cc29b15124d477b7e6af86248a0c2b57",
+      "exe_helper_sha256": "d2f0a61d4b158a9af85206e90271fb4c3b1e2837602c358ac20b456e6df2aebf",
+      "release_flags": [
+        "-DCMAKE_C_FLAGS_RELEASE=-O3 -DNDEBUG -march=znver5 -mtune=znver5 -mprefer-vector-width=512 -flto=6 -fno-math-errno -fno-reorder-blocks-and-partition",
+        "-DCMAKE_CXX_FLAGS_RELEASE=-O3 -DNDEBUG -march=znver5 -mtune=znver5 -mprefer-vector-width=512 -flto=6 -fno-math-errno -fno-reorder-blocks-and-partition",
+        "-DCMAKE_CUDA_FLAGS_RELEASE=-O3 -DNDEBUG -Xcompiler=-march=znver5,-mtune=znver5"
+      ],
+      "cpu": [
+        "batch_check_test",
+        "batch_rows_test",
+        "batch_window_test",
+        "between_requests_test",
+        "console_stats_test",
+        "engine_session_test",
+        "loader_test",
+        "mistral5_experts_learn_test",
+        "mistral5_kv_ensure_test",
+        "mistral5_pass_plan_test",
+        "mistral5_prompt_pass_test",
+        "mistral5_proposal_test",
+        "mistral5_residency_test",
+        "mistral5_tp_limits_test",
+        "mistral5_vision_test",
+        "mxfp4_cpu_rows_test",
+        "pool_native_test",
+        "pool_shared_test",
+        "pool_stress",
+        "program_header_tests",
+        "respell_bound_test",
+        "slot_meets_test",
+        "spec_tests"
+      ],
+      "gpu": [
+        "expert_cache_zero_order_test",
+        "expert_tier_grow_test",
+        "expert_tier_test",
+        "iq_multi_parity",
+        "mistral5_kernels_parity",
+        "mistral5_park_test",
+        "mistral5_sdsa_parity",
+        "mmvq_mx_parity",
+        "moe_mxfp8_test",
+        "moe_mxfp8_tile_parity",
+        "mx_vhead_3072_parity",
+        "router_geometry_test",
+        "sampler_parity",
+        "sampler_rows_wide_parity"
+      ],
+      "cpu_target": "znver5"
+    }
+  },
+  "python": {
+    "tests": 271,
+    "subtests": 764,
+    "paths": [
+      "serve/tests/test_mistral5_calls.py",
+      "serve/tests/test_mistral5_dialect.py",
+      "serve/tests/test_mistral5_literal_markers.py",
+      "serve/tests/test_mistral5_vision.py",
+      "serve/tests/test_pass_counts.py",
+      "serve/tests/test_tool_markup_retry.py",
+      "serve/tests/test_chat_tool_results.py",
+      "serve/tests/test_vision_cache.py",
+      "serve/tests/test_config_schema.py",
+      "serve/tests/test_tool_order.py",
+      "serve/tests/test_deferred_tools.py",
+      "serve/tests/test_grammar.py",
+      "serve/tests/test_tool_result_images.py",
+      "serve/tests/test_context_overflow.py",
+      "serve/tests/test_prompt_progress.py",
+      "serve/tests/test_reasoning_effort.py",
+      "serve/tests/test_vision_pixel_budget.py"
+    ]
+  },
+  "portable_output_head": {
+    "rows": 262144,
+    "columns": 3072,
+    "cases": 28,
+    "widths": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      12,
+      16,
+      32,
+      40,
+      64
+    ],
+    "input_distributions": [
+      "flat",
+      "spread"
+    ],
+    "cpu_copy_deltas": 0,
+    "nonzero_error_counters": 0,
+    "split_checks": 8,
+    "multi_gpu_tested": false
+  },
+  "greedy_portable_vs_zen5": {
+    "identical_tokens": 768,
+    "requests": 3,
+    "max_generated": 256,
+    "temperature": 0,
+    "context": 65536,
+    "workers": 15,
+    "kv": "fp8",
+    "spec": 4,
+    "expert_cache": 4292,
+    "diag_tier_frozen": true,
+    "expert_profile": "data/profiles/mistral5-72x512.prof",
+    "fixtures": [
+      "conv",
+      "struct",
+      "prose"
+    ]
+  },
+  "portable_vision_parity": {
+    "fixture": "assets/basalt-lockup-dark.png",
+    "rows_sha256": "9691ff41b4a63cccdfbcebea80a0e673d030f17d1da24ea2de5226f70241f0f1",
+    "planar_sha256": "ed5fa4dbfb8a347457c68852eed74eb42f108196e9838a437620737aa12bfe4a"
+  },
+  "benchmarks_sha256": "2974e73dfecbc5d5f140dfe446c80b5aff4277668ff68073da780a1e72427bed"
+}

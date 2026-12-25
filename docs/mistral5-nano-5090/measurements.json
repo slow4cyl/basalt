@@ -1,0 +1,511 @@
+{
+  "schema": 1,
+  "description": "Fresh Nano synthetic HTTP measurements. R3 is the profiled engine. Warm-ups excluded from generation summaries. Memory is sampled at load and end.",
+  "pack": {
+    "upstream": "synthetic0x/NemoChonk-Nano-95B-A7B-Heretic",
+    "revision": "10de1c683c072e9aa50965cd629faad8e1e76a1c",
+    "bytes": 59214119832,
+    "sha256": "fa971b9b3335488ff39688beb3fbdb8372d37e76cc4e7163caddd52348c4bdf3",
+    "routed_experts": "MXFP4",
+    "projections": "MXFP8",
+    "drafter": "MTP"
+  },
+  "profiles": {
+    "64k": {
+      "upstream": {
+        "arm": "upstream",
+        "commit": "d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2",
+        "binary_sha256": "e46dd6b0f6bd65ba58ef46f433fd284459053d561236d554804c683dcd21a45f",
+        "context": 65536,
+        "kv": "fp8",
+        "profiled": false,
+        "power_limit_W": 600,
+        "request_count": 15,
+        "passed_count": 15,
+        "memory": {
+          "placement": "automatic",
+          "gpu_homes": 217,
+          "ram_homes": 295,
+          "gpu_tier": 237,
+          "primary_slots": 6873,
+          "ram_experts_mib": 27361,
+          "kv_budget_mib": 696,
+          "cells_mib": 413,
+          "per_slot_state_mib": 283,
+          "scratch_mib": 71,
+          "expert_disk_spill": 0,
+          "loaded": {
+            "free_vram_mib": 4211,
+            "available_system_mib": 14886,
+            "expert_slots": 6873
+          },
+          "end": {
+            "free_vram_mib": 1261,
+            "available_system_mib": 14703,
+            "expert_slots": 7698
+          }
+        },
+        "generation": {
+          "seeded": {
+            "chat": {
+              "requests": 3,
+              "generated_tokens": 4879,
+              "passed": 3,
+              "decode_ms": 12125.6,
+              "tokens_per_second": 402.37184139341565,
+              "wall_ms": 12383.883318,
+              "prompt_ms": 220.4,
+              "median_visible_ms": 3310.456249,
+              "median_first_ms": 78.920819,
+              "visible_count": 3
+            },
+            "prose": {
+              "requests": 3,
+              "generated_tokens": 5270,
+              "passed": 3,
+              "decode_ms": 13101.7,
+              "tokens_per_second": 402.23787752734376,
+              "wall_ms": 13337.36772,
+              "prompt_ms": 185.9,
+              "median_visible_ms": 3480.540372,
+              "median_first_ms": 70.714952,
+              "visible_count": 3
+            },
+            "pooled": {
+              "requests": 6,
+              "generated_tokens": 10149,
+              "passed": 6,
+              "decode_ms": 25227.3,
+              "tokens_per_second": 402.30226778133215,
+              "wall_ms": 25721.251038000002,
+              "prompt_ms": 406.3,
+              "median_visible_ms": 3437.35588,
+              "median_first_ms": 76.010318,
+              "visible_count": 6
+            }
+          }
+        }
+      },
+      "r3": {
+        "arm": "r3",
+        "commit": "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c",
+        "binary_sha256": "532681f94a29ebbf3e2f7949345cf8ac1a2ab4e6145590b504ffbce4343bfc18",
+        "context": 65536,
+        "kv": "fp8",
+        "profiled": true,
+        "power_limit_W": 600,
+        "request_count": 15,
+        "passed_count": 15,
+        "memory": {
+          "placement": "automatic",
+          "gpu_homes": 237,
+          "ram_homes": 275,
+          "gpu_tier": 255,
+          "primary_slots": 7395,
+          "ram_experts_mib": 25512,
+          "kv_budget_mib": 598,
+          "cells_mib": 413,
+          "per_slot_state_mib": 185,
+          "scratch_mib": 96,
+          "expert_disk_spill": 0,
+          "loaded": {
+            "free_vram_mib": 2911,
+            "available_system_mib": 17060,
+            "expert_slots": 7395
+          },
+          "end": {
+            "free_vram_mib": 1769,
+            "available_system_mib": 16600,
+            "expert_slots": 7652
+          }
+        },
+        "generation": {
+          "seeded": {
+            "chat": {
+              "requests": 3,
+              "generated_tokens": 4719,
+              "passed": 3,
+              "decode_ms": 10664.0,
+              "tokens_per_second": 442.51687921980493,
+              "wall_ms": 10885.342849,
+              "prompt_ms": 183.4,
+              "median_visible_ms": 3035.366655,
+              "median_first_ms": 68.198637,
+              "visible_count": 3
+            },
+            "prose": {
+              "requests": 3,
+              "generated_tokens": 5254,
+              "passed": 3,
+              "decode_ms": 11765.6,
+              "tokens_per_second": 446.5560617393079,
+              "wall_ms": 11966.789369,
+              "prompt_ms": 153.3,
+              "median_visible_ms": 3193.385183,
+              "median_first_ms": 59.853311,
+              "visible_count": 3
+            },
+            "pooled": {
+              "requests": 6,
+              "generated_tokens": 9973,
+              "passed": 6,
+              "decode_ms": 22429.6,
+              "tokens_per_second": 444.635660020687,
+              "wall_ms": 22852.132218,
+              "prompt_ms": 336.7,
+              "median_visible_ms": 3114.375919,
+              "median_first_ms": 66.1343785,
+              "visible_count": 6
+            }
+          }
+        }
+      }
+    },
+    "1m": {
+      "upstream": {
+        "arm": "upstream",
+        "commit": "d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2",
+        "binary_sha256": "e46dd6b0f6bd65ba58ef46f433fd284459053d561236d554804c683dcd21a45f",
+        "context": 1048576,
+        "kv": "fp8",
+        "profiled": false,
+        "power_limit_W": 600,
+        "request_count": 105,
+        "passed_count": 105,
+        "memory": {
+          "placement": "automatic",
+          "gpu_homes": 143,
+          "ram_homes": 369,
+          "gpu_tier": 168,
+          "primary_slots": 4872,
+          "ram_experts_mib": 34201,
+          "kv_budget_mib": 6831,
+          "cells_mib": 6548,
+          "per_slot_state_mib": 283,
+          "scratch_mib": 139,
+          "expert_disk_spill": 0,
+          "loaded": {
+            "free_vram_mib": 10509,
+            "available_system_mib": 8427,
+            "expert_slots": 4872
+          },
+          "end": {
+            "free_vram_mib": 4703,
+            "available_system_mib": 6397,
+            "expert_slots": 6592
+          }
+        },
+        "generation": {
+          "natural": {
+            "chat": {
+              "requests": 10,
+              "generated_tokens": 26376,
+              "passed": 10,
+              "decode_ms": 65028.5,
+              "tokens_per_second": 405.6067724151718,
+              "wall_ms": 66100.118728,
+              "prompt_ms": 985.3,
+              "median_visible_ms": 6011.2588510000005,
+              "median_first_ms": 110.0592815,
+              "visible_count": 10
+            },
+            "prose": {
+              "requests": 10,
+              "generated_tokens": 44930,
+              "passed": 10,
+              "decode_ms": 98777.4,
+              "tokens_per_second": 454.8611322023054,
+              "wall_ms": 99752.273466,
+              "prompt_ms": 835.0,
+              "median_visible_ms": 9858.793957,
+              "median_first_ms": 94.75737649999999,
+              "visible_count": 10
+            },
+            "pooled": {
+              "requests": 20,
+              "generated_tokens": 71306,
+              "passed": 20,
+              "decode_ms": 163805.9,
+              "tokens_per_second": 435.3078857354955,
+              "wall_ms": 165852.392194,
+              "prompt_ms": 1820.3,
+              "median_visible_ms": 7906.3784785,
+              "median_first_ms": 108.107088,
+              "visible_count": 20
+            }
+          },
+          "seeded": {
+            "chat": {
+              "requests": 10,
+              "generated_tokens": 14946,
+              "passed": 10,
+              "decode_ms": 36796.3,
+              "tokens_per_second": 406.18214331332223,
+              "wall_ms": 37853.399640999996,
+              "prompt_ms": 893.3,
+              "median_visible_ms": 3340.7452805000003,
+              "median_first_ms": 101.7178145,
+              "visible_count": 10
+            },
+            "prose": {
+              "requests": 10,
+              "generated_tokens": 17477,
+              "passed": 10,
+              "decode_ms": 40712.9,
+              "tokens_per_second": 429.27425950988504,
+              "wall_ms": 41710.548919,
+              "prompt_ms": 821.6,
+              "median_visible_ms": 3329.5892085,
+              "median_first_ms": 90.179147,
+              "visible_count": 10
+            },
+            "pooled": {
+              "requests": 20,
+              "generated_tokens": 32423,
+              "passed": 20,
+              "decode_ms": 77509.2,
+              "tokens_per_second": 418.31163268360405,
+              "wall_ms": 79563.94856,
+              "prompt_ms": 1714.9,
+              "median_visible_ms": 3333.5669065,
+              "median_first_ms": 95.85205300000001,
+              "visible_count": 20
+            }
+          },
+          "structured": {
+            "requests": 3,
+            "generated_tokens": 4980,
+            "passed": 3,
+            "decode_ms": 7249.5,
+            "tokens_per_second": 686.9439271673908,
+            "wall_ms": 9057.928558,
+            "prompt_ms": 1777.1,
+            "median_visible_ms": 1423.169607,
+            "median_first_ms": 601.134841,
+            "visible_count": 3
+          },
+          "long": {
+            "requests": 3,
+            "generated_tokens": 8213,
+            "passed": 3,
+            "decode_ms": 18441.7,
+            "tokens_per_second": 445.34939837433643,
+            "wall_ms": 28128.919289,
+            "prompt_ms": 9500.3,
+            "median_visible_ms": 8338.068868,
+            "median_first_ms": 2863.434669,
+            "visible_count": 3
+          },
+          "tools": {
+            "requests": 3,
+            "generated_tokens": 248,
+            "passed": 3,
+            "decode_ms": 582.9,
+            "tokens_per_second": 425.45891233487737,
+            "wall_ms": 1194.479525,
+            "prompt_ms": 574.9,
+            "median_visible_ms": null,
+            "median_first_ms": 126.63637,
+            "visible_count": 0
+          },
+          "edits": {
+            "requests": 13,
+            "generated_tokens": 230,
+            "passed": 13,
+            "decode_ms": 577.9,
+            "tokens_per_second": 397.9927323066275,
+            "wall_ms": 6251.873594,
+            "prompt_ms": 5570.2,
+            "median_visible_ms": null,
+            "median_first_ms": null,
+            "visible_count": 0
+          },
+          "history": {
+            "requests": 32,
+            "generated_tokens": 3657,
+            "passed": 32,
+            "decode_ms": 7628.3,
+            "tokens_per_second": 479.39907974253765,
+            "wall_ms": 27144.428775,
+            "prompt_ms": 19262.2,
+            "median_visible_ms": 717.4697900000001,
+            "median_first_ms": 591.4926519999999,
+            "visible_count": 32
+          }
+        }
+      },
+      "r3": {
+        "arm": "r3",
+        "commit": "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c",
+        "binary_sha256": "532681f94a29ebbf3e2f7949345cf8ac1a2ab4e6145590b504ffbce4343bfc18",
+        "context": 1048576,
+        "kv": "fp8",
+        "profiled": true,
+        "power_limit_W": 600,
+        "request_count": 105,
+        "passed_count": 105,
+        "memory": {
+          "placement": "automatic",
+          "gpu_homes": 163,
+          "ram_homes": 349,
+          "gpu_tier": 186,
+          "primary_slots": 5394,
+          "ram_experts_mib": 32353,
+          "kv_budget_mib": 6733,
+          "cells_mib": 6548,
+          "per_slot_state_mib": 185,
+          "scratch_mib": 133,
+          "expert_disk_spill": 0,
+          "loaded": {
+            "free_vram_mib": 6117,
+            "available_system_mib": 9973,
+            "expert_slots": 6372
+          },
+          "end": {
+            "free_vram_mib": 1627,
+            "available_system_mib": 7617,
+            "expert_slots": 7676
+          }
+        },
+        "generation": {
+          "natural": {
+            "chat": {
+              "requests": 10,
+              "generated_tokens": 23451,
+              "passed": 10,
+              "decode_ms": 46666.2,
+              "tokens_per_second": 502.52645383596695,
+              "wall_ms": 47435.892585,
+              "prompt_ms": 694.0,
+              "median_visible_ms": 3555.8953985,
+              "median_first_ms": 79.7396255,
+              "visible_count": 10
+            },
+            "prose": {
+              "requests": 10,
+              "generated_tokens": 47905,
+              "passed": 10,
+              "decode_ms": 84698.2,
+              "tokens_per_second": 565.5964353433721,
+              "wall_ms": 85461.359396,
+              "prompt_ms": 619.6,
+              "median_visible_ms": 8674.406921,
+              "median_first_ms": 72.0518505,
+              "visible_count": 10
+            },
+            "pooled": {
+              "requests": 20,
+              "generated_tokens": 71356,
+              "passed": 20,
+              "decode_ms": 131364.4,
+              "tokens_per_second": 543.1913060159374,
+              "wall_ms": 132897.251981,
+              "prompt_ms": 1313.6,
+              "median_visible_ms": 7062.500313500001,
+              "median_first_ms": 77.236321,
+              "visible_count": 20
+            }
+          },
+          "seeded": {
+            "chat": {
+              "requests": 10,
+              "generated_tokens": 14398,
+              "passed": 10,
+              "decode_ms": 29409.7,
+              "tokens_per_second": 489.56636755900263,
+              "wall_ms": 30220.544422,
+              "prompt_ms": 684.0,
+              "median_visible_ms": 2657.0137825,
+              "median_first_ms": 79.57173,
+              "visible_count": 10
+            },
+            "prose": {
+              "requests": 10,
+              "generated_tokens": 17707,
+              "passed": 10,
+              "decode_ms": 32811.3,
+              "tokens_per_second": 539.6616409590598,
+              "wall_ms": 33573.574085,
+              "prompt_ms": 601.2,
+              "median_visible_ms": 2858.4825735000004,
+              "median_first_ms": 70.6719875,
+              "visible_count": 10
+            },
+            "pooled": {
+              "requests": 20,
+              "generated_tokens": 32105,
+              "passed": 20,
+              "decode_ms": 62221.0,
+              "tokens_per_second": 515.98334967294,
+              "wall_ms": 63794.118507,
+              "prompt_ms": 1285.2,
+              "median_visible_ms": 2843.9699845,
+              "median_first_ms": 76.87816950000001,
+              "visible_count": 20
+            }
+          },
+          "structured": {
+            "requests": 3,
+            "generated_tokens": 4985,
+            "passed": 3,
+            "decode_ms": 4807.7,
+            "tokens_per_second": 1036.8783409946545,
+            "wall_ms": 5940.121027,
+            "prompt_ms": 1110.7,
+            "median_visible_ms": 877.242997,
+            "median_first_ms": 262.121749,
+            "visible_count": 3
+          },
+          "long": {
+            "requests": 3,
+            "generated_tokens": 8354,
+            "passed": 3,
+            "decode_ms": 15348.6,
+            "tokens_per_second": 544.2841692401913,
+            "wall_ms": 24411.18496,
+            "prompt_ms": 8893.2,
+            "median_visible_ms": 7462.067493,
+            "median_first_ms": 2679.679028,
+            "visible_count": 3
+          },
+          "tools": {
+            "requests": 3,
+            "generated_tokens": 260,
+            "passed": 3,
+            "decode_ms": 464.2,
+            "tokens_per_second": 560.1034037052995,
+            "wall_ms": 864.1202519999999,
+            "prompt_ms": 369.7,
+            "median_visible_ms": null,
+            "median_first_ms": 94.061835,
+            "visible_count": 0
+          },
+          "edits": {
+            "requests": 13,
+            "generated_tokens": 219,
+            "passed": 13,
+            "decode_ms": 477.1,
+            "tokens_per_second": 459.02326556277507,
+            "wall_ms": 5599.72524,
+            "prompt_ms": 5022.8,
+            "median_visible_ms": null,
+            "median_first_ms": null,
+            "visible_count": 0
+          },
+          "history": {
+            "requests": 32,
+            "generated_tokens": 3634,
+            "passed": 32,
+            "decode_ms": 5150.2,
+            "tokens_per_second": 705.6036658770533,
+            "wall_ms": 13059.897797,
+            "prompt_ms": 7669.5,
+            "median_visible_ms": 303.645292,
+            "median_first_ms": 201.682241,
+            "visible_count": 32
+          }
+        }
+      }
+    }
+  }
+}

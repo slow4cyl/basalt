@@ -1,0 +1,23 @@
+diff --git a/src/models/mistral5/kernels/sdsa.cu b/src/models/mistral5/kernels/sdsa.cu
+index c3a195d43f8996a7c3a0014334a62dc63867b914..2709018ae10e7d81ddc1fc2e588a78d588c7fcaf 100644
+--- a/src/models/mistral5/kernels/sdsa.cu
++++ b/src/models/mistral5/kernels/sdsa.cu
+@@ -812,9 +812,16 @@ void sdsa_attend_rows(const float* q, int64_t ld_q, const int32_t* pos, const in
+     const int64_t cs = kv_stride(c);
+     const bool h8 = heads <= 8;
+     switch (c.fmt) {
++        // Keep the cache in FP8 but use the decode path's BF16 products for
++        // whole prompt rows. Requantizing the query and softmax weights here
++        // can change the continuation after a long prefill.
+         case KvFmt::Fp8:
+-            if (h8) launch_attend_rows_tc<KvFmt::Fp8, 8>(q, ld_q, pos, sel, rows, heads, top_k, scale, c.kv, cs, out, st);
+-            else launch_attend_rows_tc<KvFmt::Fp8, kSdsaMaxHeads>(q, ld_q, pos, sel, rows, heads, top_k, scale, c.kv, cs, out, st);
++            if (h8)
++                attend_rows_kernel<KvFmt::Fp8, 8><<<(unsigned) rows, kAttnThreads, 0, st>>>(q, ld_q, pos, sel, heads,
++                                                                                             top_k, scale, c.kv, cs, out, 0);
++            else
++                attend_rows_kernel<KvFmt::Fp8, kSdsaMaxHeads><<<(unsigned) rows, kAttnThreads, 0, st>>>(
++                    q, ld_q, pos, sel, heads, top_k, scale, c.kv, cs, out, 0);
+             break;
+         case KvFmt::Int8:
+             if (h8) launch_attend_rows_tc<KvFmt::Int8, 8>(q, ld_q, pos, sel, rows, heads, top_k, scale, c.kv, cs, out, st);

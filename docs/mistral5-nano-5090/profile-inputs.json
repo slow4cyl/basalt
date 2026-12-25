@@ -1,0 +1,528 @@
+{
+  "reference_commit": "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c",
+  "source_tree": "f97158c319fac933fd06897cb74c2d4d60bea054",
+  "pack_sha256": "fa971b9b3335488ff39688beb3fbdb8372d37e76cc4e7163caddd52348c4bdf3",
+  "profiles_shared": false,
+  "reference_tool_sha256": {
+    "gcc": "8b6fa442b7833ec1f00bdb91f32ab110b0b8426d59df4ff6cdc2918aeeba82e0",
+    "g++": "bc6936283b79d2cc84f67b97f03b50d3e21b8a3b52bee1539cd9dcc603ccb1b5",
+    "gcc-ar": "8ae3b2702f7aaf685184714228c024459062c9fe29f280ee390edfd12d0510cd",
+    "nvcc": "35e3aa5f0022e69178804512d06256a5462321d57992655bac1f1d7f6af9008c",
+    "llvm-bolt": "25c79da10108d34b432648d3ca5fb77d49c5d6958e41723cbb5beabbf0a7544f",
+    "merge-fdata": "d5b26b562e63e2c5e5fbd0f25a619f79763662294917f0a268ac8edb2965a8fb",
+    "libbolt_rt_instr.a": "52229d926b5e083a5ab4e3adaaea71a0f3407678d92b7f2ec1642b339c11b679"
+  },
+  "binary_sha256": {
+    "basalt-pgo": "34d24346ce9b1db438497e52ddb1dd6df800715431496c49b4d9523e55492d84",
+    "basalt-bolt": "532681f94a29ebbf3e2f7949345cf8ac1a2ab4e6145590b504ffbce4343bfc18"
+  },
+  "cuda_fatbin": {
+    "fatbin": "4d974aad5c8c690c1f4579d0d486db7fe7ed655dc58c701254f1d79e49bc7204",
+    "bytes": 71545400
+  },
+  "training": {
+    "fp8": {
+      "args": [
+        "--serve",
+        "--model",
+        "PACK",
+        "--kv",
+        "fp8",
+        "--max-context",
+        "1048576",
+        "--expert-cache",
+        "auto",
+        "--expert-profile",
+        "data/profiles/mistral5-72x512.prof",
+        "--ram-reserve-mib",
+        "4096",
+        "--vram-reserve-mib",
+        "712",
+        "--spec",
+        "4",
+        "--pool-workers",
+        "15",
+        "--prompt-cache-root",
+        "256",
+        "--gpu",
+        "0",
+        "--grammar",
+        "on",
+        "--prompt-cache",
+        "9",
+        "--draft-vocab",
+        "data/draft-vocab/mistral5-mtp.txt",
+        "--checkpoint-pool-mib",
+        "304",
+        "--conversation-cache-mib",
+        "2560",
+        "--conversation-cache-slots",
+        "10",
+        "--conversation-cache-min-free-mib",
+        "6144"
+      ],
+      "inputs": {
+        "sanity": {
+          "limit": 80,
+          "bytes": 186,
+          "sha256": "32d72bd9f18953f7ccad13eb0a2d404ca10cde62c240df394aecbd81e45d208c"
+        },
+        "conversation": {
+          "limit": 384,
+          "bytes": 347,
+          "sha256": "9d6849144fe857d72ab08f63b62ca4571c2cb5851ac1f7de0cd7c23a0a2953d6"
+        },
+        "prose": {
+          "limit": 544,
+          "bytes": 355,
+          "sha256": "e9352af3b985a3ea07743da8b986370ad927ea45aea67e394642f261dcc8ac5d"
+        },
+        "structured": {
+          "limit": 480,
+          "bytes": 359,
+          "sha256": "d1f53d384c240ce29533a089fcb464590fce9ff54e87e92b20e77982e77beac1"
+        },
+        "cross": {
+          "limit": 96,
+          "bytes": 77657,
+          "sha256": "2a10ec1514f34dc69ca4366cae04a71964df67c296f1eb65978702b216de1973"
+        },
+        "panels": {
+          "limit": 40,
+          "bytes": 2708898,
+          "sha256": "14219a5c4194ee92e8f644984edbf7b6210441ec5150c2eaa6d4d1e246f42383"
+        },
+        "dock": {
+          "limit": 128,
+          "bytes": 239394,
+          "sha256": "a47fda6f992a499bcad10d958a3eba37bde2996677549f64079efff78e1f18de"
+        },
+        "edit": {
+          "limit": 128,
+          "bytes": 239394,
+          "sha256": "ca2eeaafa8570f0571f635c58932fa2d74ae52b819b1d5d2b9719e40e115f0b8"
+        },
+        "return": {
+          "limit": 128,
+          "bytes": 239394,
+          "sha256": "ebf39f1ee654088bc7816abc05d27c9a2a259b3c996829d62512a841acac5a26"
+        }
+      },
+      "reference": {
+        "gcc": {
+          "primary_gpu_slots": 5394,
+          "ram_experts_mib": 32353,
+          "requests": [
+            {
+              "name": "sanity",
+              "generated": 22,
+              "prompt": 27,
+              "finish": "stop"
+            },
+            {
+              "name": "conversation",
+              "generated": 384,
+              "prompt": 53,
+              "finish": "length"
+            },
+            {
+              "name": "prose",
+              "generated": 544,
+              "prompt": 56,
+              "finish": "length"
+            },
+            {
+              "name": "structured",
+              "generated": 480,
+              "prompt": 66,
+              "finish": "length"
+            },
+            {
+              "name": "cross",
+              "generated": 35,
+              "prompt": 16976,
+              "finish": "stop"
+            },
+            {
+              "name": "panels",
+              "generated": 40,
+              "prompt": 621636,
+              "finish": "length"
+            },
+            {
+              "name": "dock",
+              "generated": 53,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "edit",
+              "generated": 36,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "return",
+              "generated": 62,
+              "prompt": 54709,
+              "finish": "stop"
+            }
+          ]
+        },
+        "bolt": {
+          "primary_gpu_slots": 5394,
+          "ram_experts_mib": 32353,
+          "requests": [
+            {
+              "name": "sanity",
+              "generated": 22,
+              "prompt": 27,
+              "finish": "stop"
+            },
+            {
+              "name": "conversation",
+              "generated": 384,
+              "prompt": 53,
+              "finish": "length"
+            },
+            {
+              "name": "prose",
+              "generated": 544,
+              "prompt": 56,
+              "finish": "length"
+            },
+            {
+              "name": "structured",
+              "generated": 480,
+              "prompt": 66,
+              "finish": "length"
+            },
+            {
+              "name": "cross",
+              "generated": 35,
+              "prompt": 16976,
+              "finish": "stop"
+            },
+            {
+              "name": "panels",
+              "generated": 40,
+              "prompt": 621636,
+              "finish": "length"
+            },
+            {
+              "name": "dock",
+              "generated": 54,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "edit",
+              "generated": 35,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "return",
+              "generated": 62,
+              "prompt": 54709,
+              "finish": "stop"
+            }
+          ]
+        }
+      }
+    },
+    "int8": {
+      "args": [
+        "--serve",
+        "--model",
+        "PACK",
+        "--kv",
+        "int8",
+        "--max-context",
+        "61440",
+        "--expert-cache",
+        "auto",
+        "--expert-profile",
+        "data/profiles/mistral5-72x512.prof",
+        "--ram-reserve-mib",
+        "4096",
+        "--spec",
+        "4",
+        "--pool-workers",
+        "15",
+        "--prompt-cache-root",
+        "2048",
+        "--gpu",
+        "0",
+        "--grammar",
+        "on",
+        "--prompt-cache",
+        "6",
+        "--draft-vocab",
+        "data/draft-vocab/mistral5-mtp.txt"
+      ],
+      "inputs": {
+        "sanity": {
+          "limit": 80,
+          "bytes": 186,
+          "sha256": "32d72bd9f18953f7ccad13eb0a2d404ca10cde62c240df394aecbd81e45d208c"
+        },
+        "conversation": {
+          "limit": 384,
+          "bytes": 347,
+          "sha256": "9d6849144fe857d72ab08f63b62ca4571c2cb5851ac1f7de0cd7c23a0a2953d6"
+        },
+        "prose": {
+          "limit": 544,
+          "bytes": 355,
+          "sha256": "e9352af3b985a3ea07743da8b986370ad927ea45aea67e394642f261dcc8ac5d"
+        },
+        "structured": {
+          "limit": 480,
+          "bytes": 359,
+          "sha256": "d1f53d384c240ce29533a089fcb464590fce9ff54e87e92b20e77982e77beac1"
+        },
+        "cross": {
+          "limit": 96,
+          "bytes": 77657,
+          "sha256": "2a10ec1514f34dc69ca4366cae04a71964df67c296f1eb65978702b216de1973"
+        },
+        "dock": {
+          "limit": 128,
+          "bytes": 239394,
+          "sha256": "a47fda6f992a499bcad10d958a3eba37bde2996677549f64079efff78e1f18de"
+        },
+        "edit": {
+          "limit": 128,
+          "bytes": 239394,
+          "sha256": "ca2eeaafa8570f0571f635c58932fa2d74ae52b819b1d5d2b9719e40e115f0b8"
+        },
+        "return": {
+          "limit": 128,
+          "bytes": 239394,
+          "sha256": "ebf39f1ee654088bc7816abc05d27c9a2a259b3c996829d62512a841acac5a26"
+        }
+      },
+      "reference": {
+        "gcc": {
+          "primary_gpu_slots": 7395,
+          "ram_experts_mib": 25512,
+          "requests": [
+            {
+              "name": "sanity",
+              "generated": 27,
+              "prompt": 27,
+              "finish": "stop"
+            },
+            {
+              "name": "conversation",
+              "generated": 384,
+              "prompt": 53,
+              "finish": "length"
+            },
+            {
+              "name": "prose",
+              "generated": 544,
+              "prompt": 56,
+              "finish": "length"
+            },
+            {
+              "name": "structured",
+              "generated": 480,
+              "prompt": 66,
+              "finish": "length"
+            },
+            {
+              "name": "cross",
+              "generated": 35,
+              "prompt": 16976,
+              "finish": "stop"
+            },
+            {
+              "name": "dock",
+              "generated": 66,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "edit",
+              "generated": 24,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "return",
+              "generated": 60,
+              "prompt": 54709,
+              "finish": "stop"
+            }
+          ]
+        },
+        "bolt": {
+          "primary_gpu_slots": 7395,
+          "ram_experts_mib": 25512,
+          "requests": [
+            {
+              "name": "sanity",
+              "generated": 27,
+              "prompt": 27,
+              "finish": "stop"
+            },
+            {
+              "name": "conversation",
+              "generated": 384,
+              "prompt": 53,
+              "finish": "length"
+            },
+            {
+              "name": "prose",
+              "generated": 544,
+              "prompt": 56,
+              "finish": "length"
+            },
+            {
+              "name": "structured",
+              "generated": 480,
+              "prompt": 66,
+              "finish": "length"
+            },
+            {
+              "name": "cross",
+              "generated": 35,
+              "prompt": 16976,
+              "finish": "stop"
+            },
+            {
+              "name": "dock",
+              "generated": 50,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "edit",
+              "generated": 24,
+              "prompt": 54709,
+              "finish": "stop"
+            },
+            {
+              "name": "return",
+              "generated": 57,
+              "prompt": 54709,
+              "finish": "stop"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "gcc_files": 173,
+  "gcc_covered_functions": {
+    "elastic_array.cpp": 10,
+    "expert_tier_lookup.cpp": 38,
+    "expert_tier_plan.cpp": 52,
+    "experts.cpp": 96,
+    "pool.cpp": 39,
+    "pooled_kv.cpp": 11,
+    "prompt.cpp": 83,
+    "protocol.cpp": 44,
+    "request_parse.cpp": 4,
+    "session.cpp": 64,
+    "session_decode.cpp": 9,
+    "session_forward.cpp": 25,
+    "session_mtp.cpp": 7,
+    "session_prompt.cpp": 14,
+    "session_request_read.cpp": 45,
+    "session_state.cpp": 56,
+    "slot_window.cpp": 7
+  },
+  "gcc_sources_without_counters": [
+    "src/core/host_plan.cpp",
+    "src/core/ram_table.cpp",
+    "src/core/staged_copy.cpp",
+    "src/core/prompt_stage.cpp",
+    "src/core/weights.cpp",
+    "src/ngram/ple_reader.cpp",
+    "src/kernels/cpu/kq_avx1.cpp",
+    "src/model/stage_tuner.cpp",
+    "src/model/split_hooks.cpp",
+    "src/core/arena_expert_source.cpp",
+    "src/program/load_summary.cpp",
+    "src/program/image_loan.cpp",
+    "src/program/engine_session.cpp",
+    "src/program/auto_plan.cpp",
+    "src/program/community_row.cpp",
+    "src/program/tokenizer/pretok_glm4.cpp",
+    "src/spec/controller.cpp",
+    "src/program/host_rates.cpp",
+    "src/vision/mrope_positions.cpp",
+    "src/program/tokenizer/pretok_qwen35.cpp",
+    "src/vision/mmproj.cpp",
+    "src/vision/cpu_pool.cpp",
+    "src/vision/gemm_cpu_avx512.cpp",
+    "src/vision/gemm_cpu.cpp",
+    "src/vision/encoder_cpu.cpp",
+    "src/models/qwen4exp/plan/device_main.cpp",
+    "src/vision/encoder_region.cpp",
+    "src/program/bench_options.cpp",
+    "src/program/bench_main.cpp",
+    "src/program/quality_suite.cpp",
+    "src/program/bench_report.cpp",
+    "tools/vision/vision.cpp",
+    "src/program/bench_sessions.cpp"
+  ],
+  "bolt_merged_records": 38283,
+  "build_helper_check": {
+    "purpose": "Validate the public helper on R3, separate from the benchmark executables.",
+    "source": "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c",
+    "jobs": 12,
+    "training": [
+      {
+        "phase": "gcc",
+        "kv": "fp8",
+        "matching_inputs": 9,
+        "max_prompt": 621636,
+        "primary_slots": 5394,
+        "spill_experts": 0
+      },
+      {
+        "phase": "gcc",
+        "kv": "int8",
+        "matching_inputs": 8,
+        "max_prompt": 54709,
+        "primary_slots": 7395,
+        "spill_experts": 0
+      },
+      {
+        "phase": "bolt",
+        "kv": "fp8",
+        "matching_inputs": 9,
+        "max_prompt": 621636,
+        "primary_slots": 5394,
+        "spill_experts": 0
+      },
+      {
+        "phase": "bolt",
+        "kv": "int8",
+        "matching_inputs": 8,
+        "max_prompt": 54709,
+        "primary_slots": 7395,
+        "spill_experts": 0
+      }
+    ],
+    "gcc_files": 173,
+    "matches_reference_missing_sources": true,
+    "bolt_merged_records": 38273,
+    "cuda_fatbin_sha256_unchanged_between_phases": "00fab4be617d91b92252b73153bf247028f4d82282ba49c0796121c162cac385",
+    "build_script_sha256": {
+      "build-nano": "028103ed5621422e3114f2a4c61a1d9665469de30900e40e1cb1e14f4fd0c077",
+      "tools/nano-5090/profile.cmake": "4ea304682d56e415cdff32642068f4ac79bf8c63b249ae886fe9e70ccfd503e5",
+      "tools/nano-5090/train.py": "b3cd3f3d970ab11f044e4031ccfc0b20e2136ebd3fc6ffb3b09641a9c674f272",
+      "tools/nano-5090/build.py": "d2f0a61d4b158a9af85206e90271fb4c3b1e2837602c358ac20b456e6df2aebf",
+      "tools/nano-5090/profile_build.py": "535a9d256df13d2cc24d94f2c4050fe411fde1dbe7516dbc115ec4c2a10a0abb"
+    },
+    "pgo_sha256": "62d8b213392dec719a4ad24e4200d949fe8049b337c6f9ab53c7ecaea3dcfe72",
+    "bolt_sha256": "8bcd869073e520be9a40283a35121aca7e12cdf3357eb4169ec72a017fc641f2",
+    "versions_checked": true,
+    "benchmark_executable": false
+  }
+}
