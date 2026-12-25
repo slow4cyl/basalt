@@ -1,6 +1,7 @@
 // src/models/mistral5/session_forward.cpp - a Mistral 5 session's forward: a call's staging, the window's graph, the
 // blocks' launches and the draw.
 #include "models/mistral5/session_internal.hpp"
+#include "models/mistral5/kernels/sdsa_screen.hpp"
 
 #include "basalt/core/window_sync.hpp"
 #include "basalt/kernels/bf16_gemv.hpp"
@@ -392,19 +393,33 @@ void Session::sdsa(Work& w, const SdsaWeights& s, const SdsaCache& c, const floa
             index.cs = kIdxRowBytes;
             idx_gather(sc, (int) prompt_end, index.idx, stream_);
         }
-        const bool screen = panels && kb == (1 << 20) && g_.top_k == 2048 && m_.slots() == 1 && !m_.experts()->peer();
+        const bool screen = panels && (kb == 524288 || kb == 1048576) && g_.top_k == 2048 &&
+                            m_.slots() == 1 && !m_.experts()->peer();
+        const bool grouped = screen && pass == 32 && w.pass >= 128;
         // A prompt chunk's passes pick into w.sel side by side (it holds w.pass rows) and one attention takes the group: a
         // launch of one pass's rows (few of them deep into a long prompt) leaves most of the card idle.
         const int group = use_q8 ? pass : std::max(pass, w.pass / pass * pass);
         for (int g0 = row0; g0 < row0 + nrows; g0 += group) {
             const int gn = std::min(group, row0 + nrows - g0);
-            for (int r0 = g0; r0 < g0 + gn; r0 += pass) {   // the scores' scratch holds a pass
-                const int n = std::min(pass, g0 + gn - r0);
+            for (int r0 = g0; r0 < g0 + gn;) {
+                const int left = g0 + gn - r0;
+                const int n = std::min(pass, left);
+                // Share keys across complete panels within this attention batch only.
+                const int take = grouped && left >= 128 ? 128 : n;
                 const int64_t live = prompt_end - rows + r0 + n;
                 int32_t* selected = w.sel + (size_t) (r0 - g0) * g_.top_k;
-                const bool screened = screen && n == 32 &&
-                    idx_panel_select(w.iq + (size_t) r0 * kIdxDim, w.qw + (size_t) r0 * H, pos + r0, panels,
-                                     (int) live, w.scores, (int) kb, selected, w.top_scr, stream_);
+                bool screened = false;
+                if (screen && n == 32) {
+                    const float* iq = w.iq + (size_t) r0 * kIdxDim;
+                    const float* qw = w.qw + (size_t) r0 * H;
+                    if (take == 128) {
+                        screened = idx_panel_select(iq, qw, pos + r0, panels, take, (int) (live - n + take),
+                                                    w.scores, (int) kb, selected, w.top_scr, stream_);
+                    } else if (kb == 1048576) {
+                        screened = idx_panel_select(iq, qw, pos + r0, panels, (int) live,
+                                                    w.scores, (int) kb, selected, w.top_scr, stream_);
+                    }
+                }
                 if (!screened) {
                     if (panels && n % 32 == 0)
                         idx_panel_scores(w.iq + (size_t) r0 * kIdxDim, w.qw + (size_t) r0 * H, pos + r0, n, g_.top_k,
@@ -424,6 +439,7 @@ void Session::sdsa(Work& w, const SdsaWeights& s, const SdsaCache& c, const floa
                 if (use_q8)
                     sdsa_attend_q8_1(w.proj + (size_t) r0 * ld, ld, pos + r0, w.sel, n, g_.n_head, g_.top_k, scale, sc, kb,
                                      w.attn_scr, static_cast<uint8_t*>(w.xq) + (size_t) r0 * q8_row_bytes, stream_);
+                r0 += screened ? take : n;
             }
             if (!use_q8)   // a prompt chunk: a block per row, no chunk scratch
                 sdsa_attend_rows(w.proj + (size_t) g0 * ld, ld, pos + g0, w.sel, gn, g_.n_head, g_.top_k, scale, sc,

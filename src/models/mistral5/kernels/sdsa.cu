@@ -3,6 +3,7 @@
 // its bits do not depend on the rows beside it.
 #include "basalt/models/mistral5/kernels.hpp"
 #include "basalt/kernels/pdl.hpp"
+#include "sdsa_screen.hpp"
 #include "sdsa_attend.cuh"
 #include "sdsa_attend_tc.cuh"
 #include "sdsa_sampled.cuh"
@@ -600,41 +601,64 @@ void idx_panel_scores(const float* queries, const float* qw, const int32_t* pos,
     check("idx_panel_scores");
 }
 
-// Full 32-row score panels in the 1M bucket. The transient sample, cuts,
-// counters and candidates fit in the score workspace. The retry mask is
-// separate and uses four bytes of the selector's 512-byte alignment margin.
-bool idx_panel_select(const float* queries, const float* qw, const int32_t* pos, const uint32_t* keys, int live,
-                      float* scores, int ld, int32_t* sel, void* scratch, void* stream) {
+// Screen up to four adjacent panels together. Their samples and candidate lists
+// share the ordinary score buffer until all rows are finished or marked for retry.
+bool idx_panel_select(const float* queries, const float* qw, const int32_t* pos, const uint32_t* keys, int rows,
+                      int live, float* scores, int ld, int32_t* sel, void* scratch, void* stream) {
     const auto st = (cudaStream_t) stream;
-    constexpr int rows = 32, K = kPanelTop, chunks = 5;
-    if (ld != (1 << 20) || live <= ld / 2 || live > ld || !scratch ||
-        (((uintptr_t) scores | (uintptr_t) scratch) & 15u) || top_chunks(rows, K, live, st) != chunks) return false;
+    constexpr int panel = 32, K = kPanelTop, chunks = 5;
+    constexpr size_t bytes = 128 * (kSampleKeys * sizeof(float) + sizeof(TopCut) +
+                                    kStripes * (sizeof(uint32_t) + kTopThreads * sizeof(uint64_t)));
+    static_assert(bytes <= panel * 524288ull * sizeof(float));
+    // top_chunks(panel, ...) == 5 guarantees at least 160 count slots.
+    // idx_topk_scratch_bytes adds 512 bytes to the candidate/count arrays.
+    static_assert(128 / panel * sizeof(uint32_t) <= 512);
+    static_assert(kPanelTop == 2048 && kIdxHeads == 4 && sizeof(int) == sizeof(uint32_t));
+    if ((rows != panel && rows != 128) || (ld != 1048576 && !(ld == 524288 && rows == 128)) ||
+        live <= ld / 2 + rows - panel || live > ld || !queries || !qw || !pos || !keys || !scores || !sel || !scratch ||
+        (((uintptr_t) queries | (uintptr_t) keys | (uintptr_t) scores | (uintptr_t) scratch) & 15u)) return false;
+    const int groups = rows / panel, first = live - rows + panel;
+    // The last panel must use the same five-way fallback as the first.
+    if (top_chunks(panel, K, first, st) != chunks) return false;
+
     const auto* q = reinterpret_cast<const uint4*>(queries);
     auto* cuts = reinterpret_cast<TopCut*>(scores + rows * kSampleKeys);
     auto* counts = reinterpret_cast<uint32_t*>(cuts + rows);
     auto* kept = reinterpret_cast<uint64_t*>(counts + rows * kStripes);
     auto* cand = static_cast<uint64_t*>(scratch);
-    auto* count = reinterpret_cast<int*>(cand + rows * chunks * K);
-    auto* retry = reinterpret_cast<uint32_t*>(count + rows * chunks);
+    auto* count = reinterpret_cast<int*>(cand + panel * chunks * K);
+    auto* retry = reinterpret_cast<uint32_t*>(count + panel * chunks);
     const PanelScreen buffers{cuts, counts, kept, retry};
-    const dim3 grid((live + kKeyPanel - 1) / kKeyPanel);
-    bk::launch_pdl(idx_panel_scores_kernel<false, PanelMode::Sample>, dim3(kSampleKeys / kKeyPanel), dim3(256), 0, st,
-                   q, qw, pos, K, keys, scores, int64_t(live), buffers);
-    bk::launch_pdl(idx_screen_cut, dim3(rows), dim3(kTopThreads), 0, st, scores, live, cuts, counts, retry);
+    const dim3 grid(groups, (live + kKeyPanel - 1) / kKeyPanel);
+    bk::launch_pdl(idx_panel_scores_kernel<false, PanelMode::Sample>, dim3(kSampleKeys / kKeyPanel, groups), dim3(256), 0, st,
+                   q, qw, pos, K, keys, scores, int64_t(first), buffers);
+    bk::launch_pdl(idx_screen_cut, dim3(rows), dim3(kTopThreads), 0, st, scores, first, cuts, counts, retry);
     bk::launch_pdl(idx_panel_scores_kernel<false, PanelMode::Filter>, grid, dim3(256), 0, st,
                    q, qw, pos, K, keys, scores, int64_t(live), buffers);
     bk::launch_pdl(idx_finish_screen, dim3(rows), dim3(kTopThreads), 0, st, kept, counts, retry, sel);
-    // Retry entirely on the device. The full selector is unchanged for all
-    // other calls. Only the marked rows can replace a finished selection.
-    const int chunk = ((live + chunks - 1) / chunks + 1023) / 1024 * 1024;
-    bk::launch_pdl(idx_panel_scores_kernel<false, PanelMode::Retry>, grid, dim3(256), 0, st,
-                   q, qw, pos, K, keys, scores, int64_t(ld), buffers);
-    bk::launch_pdl(idx_topk_chunk_kernel<false, false, true>, dim3(chunks, rows), dim3(kTopThreads), 0, st,
-                   scores, int64_t(ld), pos, K, chunk, chunks, cand, count);
-    bk::launch_pdl(idx_topk_merge_kernel<false, true>, dim3(rows), dim3(kTopThreads), 0, st,
-                   pos, K, chunk, chunks, cand, count, sel);
+
+    // Reuse one panel of scores in stream order. Moving the counts by one word
+    // per panel places its retry mask just past the counts. Only masks that have
+    // already been consumed can be overwritten. Four words fit in the scratch margin.
+    for (int g = 0; g < groups; ++g) {
+        const int r = g * panel, n = first + r;
+        const int chunk = ((n + chunks - 1) / chunks + 1023) / 1024 * 1024;
+        const dim3 retry_grid((n + kKeyPanel - 1) / kKeyPanel);
+        bk::launch_pdl(idx_panel_scores_kernel<false, PanelMode::Retry>, retry_grid, dim3(256), 0, st,
+                       q + r * kIdxDim / 4, qw + r * kIdxHeads, pos + r, K, keys, scores, int64_t(ld),
+                       PanelScreen{nullptr, nullptr, nullptr, retry + g});
+        bk::launch_pdl(idx_topk_chunk_kernel<false, false, true>, dim3(chunks, panel), dim3(kTopThreads), 0, st,
+                       scores, int64_t(ld), pos + r, K, chunk, chunks, cand, count + g);
+        bk::launch_pdl(idx_topk_merge_kernel<false, true>, dim3(panel), dim3(kTopThreads), 0, st,
+                       pos + r, K, chunk, chunks, cand, count + g, sel + r * K);
+    }
     check("idx_panel_select");
     return true;
+}
+
+bool idx_panel_select(const float* queries, const float* qw, const int32_t* pos, const uint32_t* keys, int live,
+                      float* scores, int ld, int32_t* sel, void* scratch, void* stream) {
+    return idx_panel_select(queries, qw, pos, keys, 32, live, scores, ld, sel, scratch, stream);
 }
 
 void idx_scores_packed(const float* qf, const float* qw, const int32_t* pos, int top_k, const SdsaCache& c,
