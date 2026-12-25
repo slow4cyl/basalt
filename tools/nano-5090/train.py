@@ -132,7 +132,7 @@ def session(process, kv):
     io.send(b"QUIT\n")
     process.stdin.close()
     require(process.wait(timeout=120) == 0, "training process failed to exit cleanly")
-    return dict(placement=expected, requests=rows, pid=process.pid)
+    return dict(placement=expected, requests=rows, pid=process.pid, commit=io.info.get("commit"))
 
 
 def train(exe, pack, folder, kv):

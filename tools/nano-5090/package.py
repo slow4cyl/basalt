@@ -1,4 +1,4 @@
-"""Build the Christmas source release from Git objects. No checkout, network or publication."""
+"""Build a Nano source release from Git objects. No checkout, network or publication."""
 import argparse
 import gzip
 import hashlib
@@ -12,8 +12,10 @@ import sys
 import tarfile
 import tempfile
 
-TAG = "v0.11.0-zen5-5090-nano.3"
-STEM = "basalt-zen5-5090-nano-0.11.0.3"
+R3_RELEASE = "f28030cbf5658a9da552e3c6a11888d605406dd1"
+R4 = "aa0ba983f59fe6fe0f8f855934a03d5228559f32"
+TREE4 = "8898e8803993dde5972c3c1897ede59e44f17bf7"
+PIN = "tools/nano-5090/revision.json"
 GUIDE = "docs/mistral5-nano-5090"
 REPO = "https://github.com/slow4cyl/basalt-zen5-5090-nano"
 UPSTREAM = "https://github.com/jesdga95/basalt"
@@ -63,12 +65,21 @@ def private_index(repo, rev, tmp):
     for base in (BASE, EARLIER, R3):
         git(db, "merge-base", "--is-ancestor", base, commit)
     require(text(db, "rev-parse", R3 + "^{tree}") == TREE, "unexpected R3 source tree")
-    changed = git(db, "diff", "--no-renames", "--name-only", "-z", R3, commit).decode().split("\0")
+    pin = None
+    anchor = R3
+    if commit != R3_RELEASE:
+        git(db, "merge-base", "--is-ancestor", R3_RELEASE, R4)
+        git(db, "merge-base", "--is-ancestor", R4, commit)
+        pin = json.loads(git(db, "show", f"{commit}:{PIN}"))
+        require(pin["commit"] == R4 and pin["tree"] == TREE4 and
+                text(db, "rev-parse", R4 + "^{tree}") == TREE4, "unexpected R4 source tree")
+        anchor = R4
+    changed = git(db, "diff", "--no-renames", "--name-only", "-z", anchor, commit).decode().split("\0")
     for name in filter(None, changed):
         require(name.startswith(("docs/", "assets/", "tools/nano-5090/", ".github/")) or
                 name in {"build-nano", "README.md", ".gitignore", ".gitattributes", ".dockerignore",
-                         "tools/check_file_lines.py"}, f"review changes outside release material: {name}")
-    return db, commit
+                         "tools/check_file_lines.py", "cmake/git_stamp.cmake"}, f"review changes outside release material: {name}")
+    return db, commit, pin
 
 
 def listing(db, commit):
@@ -94,8 +105,9 @@ def listing(db, commit):
     return files
 
 
-def archive(db, commit, files, path):
-    command = ["git", "-C", db, "-c", "tar.umask=0022", "archive", "--format=tar", "--prefix=" + STEM + "/", commit]
+def archive(db, commit, files, path, stem, pin):
+    inputs = {}
+    command = ["git", "-C", db, "-c", "tar.umask=0022", "archive", "--format=tar", "--prefix=" + stem + "/", commit]
     with path.open("xb") as f, gzip.GzipFile(filename="", fileobj=f, mode="wb", compresslevel=6, mtime=0) as z:
         with subprocess.Popen(command, env=GIT_ENV, stdout=subprocess.PIPE) as proc:
             shutil.copyfileobj(proc.stdout, z, length=1024**2)
@@ -103,20 +115,28 @@ def archive(db, commit, files, path):
     remaining = files.copy()
     with tarfile.open(path, "r|gz") as tar:
         for member in tar:
-            require((member.name == STEM or member.name.startswith(STEM + "/")) and
+            require((member.name == stem or member.name.startswith(stem + "/")) and
                     ".." not in member.name.split("/"), "unexpected archive path")
             if member.isdir():
                 continue
-            name = member.name[len(STEM) + 1:]
+            name = member.name[len(stem) + 1:]
             require(member.isfile() and name in remaining, f"unexpected archive member {name}")
             mode, oid = remaining.pop(name)
             require(member.mode & 0o777 == mode, f"archive mode changed for {name}")
             h = hashlib.sha1(f"blob {member.size}\0".encode(), usedforsecurity=False)
+            digest = hashlib.sha256()
             with tar.extractfile(member) as source:
                 for block in iter(lambda: source.read(1024**2), b""):
                     h.update(block)
+                    digest.update(block)
             require(h.hexdigest() == oid, f"archive content changed for {name}")
+            if name in ("CMakeLists.txt", "CMakePresets.json") or name.startswith(
+                    ("cmake/", "src/", "include/", "data/", "serve/")):
+                inputs[name] = digest.hexdigest()
         require(tar.pax_headers.get("comment") == commit and not remaining, "incomplete source archive")
+    if pin:
+        data = "".join(f"{inputs[name]}  {name}\n" for name in sorted(inputs))
+        require(hashlib.sha256(data.encode()).hexdigest() == pin["inputs_sha256"], "archive engine inputs changed")
 
 
 def apply(db, base, patch):
@@ -125,7 +145,7 @@ def apply(db, base, patch):
     return text(db, "write-tree")
 
 
-def patches(db, commit, directory):
+def patches(db, commit, directory, pin):
     result = {}
     for name, base in (("nano-engine.patch", BASE), ("nano-r3.patch", EARLIER)):
         patch = git(db, "diff", "--full-index", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames",
@@ -137,6 +157,23 @@ def patches(db, commit, directory):
             require(sha(path) == "25ed0808192f9ccb97eeed3e94d83184640fe7faf22e4ff832f6bc5afedae783",
                     "release build patch differs from the R3 record")
         result[name] = dict(base_commit=base, result_tree=TREE)
+    if pin:
+        for info in result.values():
+            info["result_commit"] = R3
+        credits = [f"{', '.join([row['author'], *row.get('coauthors', [])])} — {row['scope']}\n  {row['pull']} at {row['source_commit']}"
+                   for row in pin["contributions"]]
+        for name, target in (("nano-r4.patch", R4), ("nano-r4-source.patch", commit)):
+            patch = git(db, "diff", "--full-index", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames",
+                        R3_RELEASE, target)
+            tree = text(db, "rev-parse", target + "^{tree}")
+            header = [f"Basalt Nano on Zen 5 and RTX 5090 · {name}", f"Base {REPO}/commit/{R3_RELEASE}",
+                      f"Target {REPO}/commit/{target}", f"Target tree {tree}", "", *credits, "", ""]
+            patch = "\n".join(header).encode() + patch
+            require(apply(db, R3_RELEASE, patch) == tree, f"incorrect tree for {name}")
+            require(not re.search(rb"^\+.*(?:/(?:home|Users)/[^/\s]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----)", patch, re.M),
+                    f"review machine-specific additions in {name}")
+            (directory / name).write_bytes(patch)
+            result[name] = dict(base_commit=R3_RELEASE, result_commit=target, result_tree=tree)
     bf16 = git(db, "show", f"{commit}:{GUIDE}/{DIAGNOSTIC}")
     require(apply(db, R3, bf16) == "a8fa2ecb886e2b1d19c768ef640e6614b68928b7", "unexpected BF16 patch")
     diagnostic_tree = apply(db, commit, bf16)
@@ -179,20 +216,22 @@ def package(args):
     require(out.parent.is_dir() and not os.path.lexists(out), "use a new destination in an existing directory")
     with tempfile.TemporaryDirectory(prefix=".nano-", dir=out.parent) as staging:
         tmp = Path(staging)
-        db, commit = private_index(args.repo, args.commit, tmp)
+        db, commit, pin = private_index(args.repo, args.commit, tmp)
         files = listing(db, commit)
         dist = tmp / "dist"
         dist.mkdir()
-        ids = patches(db, commit, dist)
+        ids = patches(db, commit, dist, pin)
         assets(db, commit, files, dist, args.asset)
         comparisons = json.loads((dist / "upstream-results.json").read_bytes())
         a, b = (comparisons["binaries"][k] for k in ("upstream", "preview"))
         require(a["commit"] == MAIN and b["commit"] == R3 and b["tree"] == TREE and
                 a["cmake"] == b["cmake"] and a["build"] == b["build"], "native comparison mismatch")
-        tar = dist / (STEM + ".tar.gz")
-        archive(db, commit, files, tar)
+        edition = 4 if pin else 3
+        stem = f"basalt-zen5-5090-nano-0.11.0.{edition}"
+        tar = dist / (stem + ".tar.gz")
+        archive(db, commit, files, tar, stem, pin)
         manifest = {
-            "name": "Mistral 5 Nano on Basalt for Zen 5 and RTX 5090", "tag": TAG, "version": "0.11.0",
+            "name": "Mistral 5 Nano on Basalt for Zen 5 and RTX 5090", "tag": f"v0.11.0-zen5-5090-nano.{edition}", "version": "0.11.0",
             "date": "2026-12-25", "repository": REPO, "branch": args.branch, "release_commit": commit,
             "release_tree": text(db, "rev-parse", commit + "^{tree}"), "archive": tar.name,
             "upstream": dict(repository=UPSTREAM, release="v0.11.0", commit=BASE),
@@ -209,6 +248,13 @@ def package(args):
                              driver="620.85.02", cuda="13.5.79", gcc="16.2.1", cmake="3.31.6"),
             "artifacts_sha256": {p.name: sha(p) for p in sorted(dist.iterdir())},
         }
+        if pin:
+            historical = ("comparison_upstream", "tested_commit", "tested_tree", "native_build",
+                          "profiled_build", "platform")
+            manifest["r3_reference"] = {key: manifest.pop(key) for key in historical}
+            manifest.update(date=text(db, "show", "-s", "--format=%cs", commit),
+                            engine_commit=R4, engine_tree=TREE4,
+                            engine_inputs_sha256=pin["inputs_sha256"], contributions=pin["contributions"])
         (dist / "source.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         sums = "".join(f"{sha(p)}  {p.name}\n" for p in sorted(dist.iterdir()))
         (dist / "SHA256SUMS").write_text(sums)

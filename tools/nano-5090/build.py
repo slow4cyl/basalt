@@ -112,6 +112,17 @@ def configure(opts, suite, build, phase="plain"):
                   "-DBASALT_NVTX=OFF", "-DBASALT_PYTHON_ENV=OFF", "-DBASALT_CUDA_RUNPATH=ON"]
 
 
+def source_stamp(build):
+    header = (ROOT / build / "stamp/basalt_git.h").read_text()
+    stamp = re.fullmatch(r'#define BASALT_BENCH_GIT "([0-9a-f]{10,40}|unknown)"\n'
+                         r'#define BASALT_BENCH_DIRTY ([01])\n', header)
+    require(stamp, "invalid engine stamp")
+    if not (ROOT / ".git").exists():
+        pin = json.loads((TOOLS / "revision.json").read_text())
+        require(stamp[1] == pin["commit"][:10], "archive has an unexpected engine stamp")
+    return stamp[1] + ("-dirty" if stamp[2] == "1" else "")
+
+
 def build_cmd(opts, build, *targets):
     return ["cmake", "--build", str(build), "--parallel", str(opts.jobs), "--target", *targets]
 
@@ -168,7 +179,7 @@ def main(args):
             run(opts, config)
             run(opts, build_cmd(opts, build, "basalt", "basalt-bench", "basalt-device"))
             if not opts.plan:
-                print("Built bin/basalt and bin/basalt-bench for", opts.mode)
+                print("Built bin/basalt and bin/basalt-bench for", opts.mode, source_stamp(build))
 
 
 if __name__ == "__main__":

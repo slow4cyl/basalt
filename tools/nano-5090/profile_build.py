@@ -6,12 +6,12 @@ from pathlib import Path
 import re
 import subprocess
 
-from build import ROOT, build_cmd, configure, require, run, tool, workspace
+from build import ROOT, build_cmd, configure, require, run, source_stamp, tool, workspace
 from train import train
 
 # Changed C++ units plus the worker and decode path. Dead code in other models may
 # legitimately produce a missing-profile warning with GCC partial training.
-UNITS = ("elastic_array", "expert_tier_lookup", "expert_tier_plan", "experts", "pool", "pooled_kv", "prompt",
+UNITS = ("elastic_array", "expert_tier_lookup", "expert_tier_plan", "experts", "model", "pool", "pooled_kv", "prompt",
          "protocol", "request_parse", "session", "session_decode", "session_forward", "session_mtp", "session_prompt",
          "session_request_read", "session_state", "slot_window")
 
@@ -158,6 +158,7 @@ def profile(opts, suite, build):
         run(opts, build_cmd(opts, build, "basalt"))
         if not opts.plan:
             engine.rename(generator)
+            record["revision"] = source_stamp(build)
             record["generator_sha256"] = digest(generator)
             record["cuda_sha256"] = cuda_section(generator)
         record["training"] = training(opts, generator, folder, "gcc")
@@ -166,6 +167,7 @@ def profile(opts, suite, build):
         run(opts, use)
         run(opts, build_cmd(opts, build, "basalt", "basalt-device", "basalt-vision", "basalt-bench"))
         if not opts.plan:
+            require(source_stamp(build) == record["revision"], "source revision changed during PGO")
             require(record["counters"] == {p.name: digest(p) for p in gcc.glob("*.gcda")},
                     "GCC counters changed during profile use")
             require(cuda_section(engine) == record["cuda_sha256"], "CUDA image changed between compiler passes")
@@ -173,5 +175,7 @@ def profile(opts, suite, build):
         if llvm:
             bolt_pass(opts, llvm, folder, engine, record)
         if not opts.plan:
+            for session in record["training"] + record.get("bolt", {}).get("sessions", []):
+                require(session["commit"] == record["revision"], "training engine revision changed")
             (folder / "profiles.json").write_text(json.dumps(record, indent=2) + "\n")
             print("PGO engine in bin/basalt" + (" and optimized copy in bin/basalt-bolt" if llvm else ""))

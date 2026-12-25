@@ -1,13 +1,42 @@
 # Writes OUT with the checkout's short commit as BASALT_BENCH_GIT and whether tracked files differ from it as
 # BASALT_BENCH_DIRTY.  The file is only rewritten when the commit
 # changed, so an unchanged build recompiles nothing.
-execute_process(COMMAND git -C ${SRC} rev-parse --short=10 HEAD
-                OUTPUT_VARIABLE _git OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT _git)
-  set(_git unknown)
+# An extracted release can sit inside another checkout. Only ask Git about this source root.
+set(_git unknown)
+set(_dirty 0)
+if(EXISTS "${SRC}/.git")
+  execute_process(COMMAND git -C ${SRC} rev-parse --short=10 HEAD
+                  OUTPUT_VARIABLE _git OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(NOT _git)
+    set(_git unknown)
+  endif()
+  execute_process(COMMAND git -C ${SRC} status --porcelain --untracked-files=no
+                  OUTPUT_VARIABLE _dirty OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+elseif(EXISTS "${SRC}/tools/nano-5090/revision.json")
+  # The source archive names the released engine. Mark a local edit, including an optional diagnostic patch.
+  file(READ "${SRC}/tools/nano-5090/revision.json" _pin)
+  string(JSON _commit GET "${_pin}" commit)
+  string(JSON _expected GET "${_pin}" inputs_sha256)
+  string(LENGTH "${_commit}" _size)
+  if(NOT _size EQUAL 40 OR NOT _commit MATCHES "^[a-f0-9]+$")
+    message(FATAL_ERROR "Invalid Nano engine revision")
+  endif()
+  string(SUBSTRING "${_commit}" 0 10 _git)
+  file(GLOB_RECURSE _inputs LIST_DIRECTORIES false RELATIVE "${SRC}"
+       "${SRC}/cmake/*" "${SRC}/src/*" "${SRC}/include/*" "${SRC}/data/*" "${SRC}/serve/*")
+  list(FILTER _inputs EXCLUDE REGEX "/__pycache__/|[.]pyc$")
+  list(APPEND _inputs CMakeLists.txt CMakePresets.json)
+  list(SORT _inputs)
+  set(_inventory "")
+  foreach(_path IN LISTS _inputs)
+    file(SHA256 "${SRC}/${_path}" _digest)
+    string(APPEND _inventory "${_digest}  ${_path}\n")
+  endforeach()
+  string(SHA256 _actual "${_inventory}")
+  if(NOT _actual STREQUAL _expected)
+    set(_dirty 1)
+  endif()
 endif()
-execute_process(COMMAND git -C ${SRC} status --porcelain --untracked-files=no
-                OUTPUT_VARIABLE _dirty OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 if(_dirty)
   set(_dirty 1)
 else()

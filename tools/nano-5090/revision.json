@@ -1,0 +1,55 @@
+{
+  "commit": "aa0ba983f59fe6fe0f8f855934a03d5228559f32",
+  "tree": "8898e8803993dde5972c3c1897ede59e44f17bf7",
+  "inputs_sha256": "9bc1156f3e7b16a00c01490d1a061c1ba3ae2ab0f4cffd1df5ad8edecea59738",
+  "contributions": [
+    {
+      "author": "danielc852",
+      "pull": "https://github.com/jesdga95/basalt/pull/4571",
+      "integrated": "46cbd0dd90de1e47e92575edd6af7218307ab188",
+      "scope": "UTF-8 tool markers",
+      "source_commit": "119c4e8965cf9108e4a12424c80ae3a8064bd8ac",
+      "coauthors": [
+        "redrumrider"
+      ]
+    },
+    {
+      "author": "Noir-Lime",
+      "pull": "https://github.com/jesdga95/basalt/pull/4470",
+      "integrated": "fe5daf129eddac07c9c3b8acaa1e335a5145b124",
+      "scope": "Streaming burst handling",
+      "source_commit": "29550836f0ca9edefb9f797805ef57405de1c4e6"
+    },
+    {
+      "author": "Noir-Lime",
+      "pull": "https://github.com/jesdga95/basalt/pull/4561",
+      "integrated": "7082cf238b0337245900f9ce2bf2a54268b1be32",
+      "scope": "FP8 scoring pipeline for full 256K bucket panels",
+      "source_commit": "17776a6f8ced955b11ee28f4b34b7915eb372533"
+    },
+    {
+      "author": "danielc852",
+      "pull": "https://github.com/jesdga95/basalt/pull/4576",
+      "integrated": "66e0997619196e5f0e8e0add0f189ca15ef604bb",
+      "scope": "Rejected tool text recovery",
+      "source_commit": "ec616b435cb8f9f1a9df8e8b868ae68bee5310b7",
+      "coauthors": [
+        "redrumrider"
+      ]
+    },
+    {
+      "author": "itsmikeybee",
+      "pull": "https://github.com/jesdga95/basalt/pull/4581",
+      "integrated": "e265e9ed55af5d9a73c3c208eb5e769704004f06",
+      "scope": "Restore FP8 expert copies under VRAM pressure",
+      "source_commit": "8928adfcda59a8bca64dae77798b43305196265b"
+    },
+    {
+      "author": "hvboq",
+      "pull": "https://github.com/jesdga95/basalt/pull/4290",
+      "integrated": "e265e9ed55af5d9a73c3c208eb5e769704004f06",
+      "scope": "Live free-memory check only",
+      "source_commit": "29c2bc03f36d927b29a644beccef7eb0011a53c3"
+    }
+  ]
+}
