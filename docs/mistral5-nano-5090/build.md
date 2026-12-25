@@ -29,7 +29,7 @@ Choose one variant per fresh checkout or extraction. To see the commands without
 bin/basalt --version
 ```
 
-The helper builds `bin/basalt`, `bin/basalt-bench` and `bin/basalt-device`. It keeps CMake state and `compile_commands.json` under `build-nano-zen5/`, `build-nano-portable/` or `build-nano-tune-only/`. A Git checkout prints the checkout revision. An archive without Git metadata normally prints just `v0.11.0`. The release archive includes documentation and build tooling added after the measured engine commit.
+The helper builds `bin/basalt`, `bin/basalt-bench` and `bin/basalt-device`. It keeps CMake state and `compile_commands.json` under `build-nano-zen5/`, `build-nano-portable/` or `build-nano-tune-only/`. A Git checkout prints the checkout revision. The R4 archive reports `v0.11.0 (aa0ba983f5)` from its source manifest. A change to the listed engine, build, data or server inputs marks that build dirty. The [R4 notes](r4.md) explain how to read the archive and Git revisions.
 
 Builds default to eight parallel jobs. Native builds also allow six GCC link workers. For a smaller memory budget, limit both.
 
@@ -70,15 +70,17 @@ python3 docs/mistral5-nano-5090/upstream_chart.py --out figures
 
 ## Source archives and patches
 
-Download the [Christmas edition assets](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.3). The recommended archive is `basalt-zen5-5090-nano-0.11.0.3.tar.gz`. It includes the helper, templates and documentation. The separate `source.json` identifies the release tree and measured engine tree.
+Download the [Christmas edition assets](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.4). The recommended archive is `basalt-zen5-5090-nano-0.11.0.4.tar.gz`. It includes the helper, templates and documentation. The separate `source.json` identifies the release tree, R4 engine and earlier R3 comparison builds.
 
 | Optional asset | Starting point | Result |
 | --- | --- | --- |
 | `nano-engine.patch` | Official v0.11.0 at `14a54d7236` | Measured R3 source |
 | `nano-r3.patch` | Preview 2 **engine** at `21ad71dc9f` | The same R3 source |
+| `nano-r4.patch` | Christmas R3 **release tag** at `f28030cbf5` | R4 engine and server at `aa0ba983f5` |
+| `nano-r4-source.patch` | Same Christmas R3 release tag | Full R4 release tree including packaging and guides |
 | [`nano-bf16-attention.patch`](nano-bf16-attention.patch) | R3 source or this release | Diagnostic BF16 attention products with FP8 KV storage. This changes arithmetic and was excluded from the measured binaries. |
 
-The first two are alternatives. Neither uses the current upstream comparison revision as its base. To verify one in a clean, disposable checkout of its starting commit, download the corresponding patch beside the checkout and run
+Choose one of the two R4 patches to update the R3 release tag. Apply it directly to that tag. For historical R3 builds, the first two patches in the table are alternatives. Neither uses the current upstream comparison revision as its base. To verify one in a clean, disposable checkout of its starting commit, download the corresponding patch beside the checkout and run
 
 ```bash
 git apply --check ../nano-engine.patch &&

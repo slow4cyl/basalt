@@ -27,7 +27,7 @@ MAIN = "d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2"
 DIAGNOSTIC = "nano-bf16-attention.patch"
 CONFIGS = ("nano-64k.json", "nano-1m.json")
 DEFAULTS = ("upstream-results.json", "upstream-runs.csv", "measurements.json", "benchmarks.json", "context.csv",
-            "serve-results.json", "candidate-checks.json", "checks.json")
+            "serve-results.json", "candidate-checks.json", "checks.json", "r4-checks.json")
 
 
 def require(ok, msg):

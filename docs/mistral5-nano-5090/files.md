@@ -2,6 +2,8 @@
 
 [Guide](../mistral5-nano-5090.md) · [Implementation notes](changes.md) · [Credits](credits.md)
 
+See [R4 changes and verification](r4.md) for this release. The table below records R3.
+
 The tested [engine](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/104b9ae2584fc3d3db9509ff756c1358cc4d2b1c) differs from [Basalt v0.11.0](https://github.com/jesdga95/basalt/commit/14a54d72362ff3c92d15acc19fd3054cf20bc3b6) in 148 files. The right column marks the 23 paths touched since [Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/21ad71dc9f66421bc39b750d02fb64e816d226e8). Counts cover the full change from v0.11.0. A dash indicates binary data. The release adds build tools, documentation and measurements after this comparison.
 
 [Full source patch](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/nano-engine.patch) · [Patch from Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/nano-r3.patch) · [Build manifest](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/source.json)

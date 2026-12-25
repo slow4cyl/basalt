@@ -2,6 +2,10 @@
 
 [Release guide](../mistral5-nano-5090.md) · [Reproduce the checks](reproduce.md) · [Machine-readable results](candidate-checks.json)
 
+## R4 checks
+
+The [Christmas update](r4.md) records the final engine comparison, device-memory tests and scripted server checks. [Downloadable counts](r4-checks.json) cover the five changes.
+
 ## Fresh R3 checks
 
 We built the portable and native Zen 5 recipes from [R3 `104b9ae258`](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/104b9ae2584fc3d3db9509ff756c1358cc4d2b1c) in two separate clean checkouts. Both builds targeted SM 120 and omitted PGO and BOLT. Each ran on one RTX 5090. These checks compare two builds of R3. The [upstream study](upstream.md) and [server study](serving.md) answer different questions.
@@ -30,7 +34,7 @@ The table shows tokens/s. The two builds started with 7,395 expert slots each. T
 
 ## Repository style check
 
-`python3 tools/check_file_lines.py` flags four files in the measured engine because they exceed upstream’s 1,000-line limit.
+`python3 tools/check_file_lines.py` flagged four files in R3 because they exceed upstream’s 1,000-line limit.
 
 | File | Lines |
 | --- | ---: |
@@ -39,7 +43,7 @@ The table shows tokens/s. The two builds started with 7,395 expert slots each. T
 | [ops.cu](../../src/models/mistral5/kernels/ops.cu) | 1,011 |
 | [expert_tier_lookup.cpp](../../src/core/expert_tier_lookup.cpp) | 1,005 |
 
-This release keeps the measured engine source and the 1,000-line limit unchanged. The checker recognizes the build launcher, CSV data and patch files that ship in the release.
+R4 keeps the 1,000-line limit. It moves related functions into [growth](../../src/core/expert_tier_growth.inc), [fetch](../../src/core/expert_tier_fetch.inc), [prompt products](../../src/models/mistral5/prompt_products.inc) and [GDP launch](../../src/models/mistral5/kernels/gdp_launch.cuh) files included from the original translation units. The check passes on R4.
 
 ## Earlier work within the fork
 

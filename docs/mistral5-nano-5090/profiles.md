@@ -2,7 +2,7 @@
 
 [Build choices](build.md) · [Training inputs and reference digests](profile-inputs.json) · [Native measurements](upstream-results.json)
 
-Use `./build-nano` for the standard native build. The comparison against upstream main used that compiler recipe. A separate R3 service binary used GCC profile-guided optimization (PGO) followed by LLVM BOLT. The difference between those binaries was never isolated in the upstream comparison.
+Use `./build-nano` for the standard native build. The comparison against upstream main used that compiler recipe. The R3 service and the [R4 engine](r4.md) used GCC profile-guided optimization (PGO) followed by LLVM BOLT. The difference between those binaries was never isolated in the upstream comparison.
 
 PGO teaches GCC which C and C++ paths are common. BOLT then uses a second set of execution counts to rearrange the linked x86-64 machine code. Both training passes run inference on synthetic text. They leave the model weights unchanged.
 

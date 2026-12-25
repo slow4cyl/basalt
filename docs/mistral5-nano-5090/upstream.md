@@ -1,6 +1,8 @@
-# Nano on RTX 5090 · Current upstream vs Christmas Edition
+# Nano on RTX 5090 · Upstream vs Christmas Edition R3
 
 [Release guide](../mistral5-nano-5090.md) · [Detailed results](upstream-results.json) · [CSV](upstream-runs.csv) · [Plot source](upstream_chart.py)
+
+**R3 reference.** These results predate [the R4 update](r4.md). The comparison builds and numbers are unchanged.
 
 On one **600 W RTX 5090**, the fork achieved **17.4% higher generation throughput in conversation, 17.2% in prose and 17.5% in structured output** than the upstream build with automatic expert placement. With the same experts fixed on both builds, the differences were +9.0%, +6.1% and +3.6%.
 

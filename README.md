@@ -4,7 +4,9 @@
 
 An independent fork of [Basalt](https://github.com/jesdga95/basalt) for **Mistral 5 Nano on AMD Zen 5 and one NVIDIA GeForce RTX 5090**. Run the OpenAI-compatible API or web UI locally with 64K or 1M context. Merry Christmas!
 
-[**Get the release**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.3) · [Setup and results](docs/mistral5-nano-5090.md) · [Changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
+[**Get the release**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.4) · [Setup and results](docs/mistral5-nano-5090.md) · [Changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
+
+**[Christmas update · R4](docs/mistral5-nano-5090/r4.md)** brings smoother handling of queued text, fixes two cases where tool calls could corrupt or lose a reply, and protects the GPU memory reserve. One step of large document reads took **2.39% less time** on the RTX 5090. The charts below cover the earlier R3 release.
 
 ## Why Nano?
 
@@ -15,7 +17,7 @@ I think Nano is the best model to run on an RTX 5090 right now. That’s why I b
 This is a **source release** for Linux x86-64. We used 32 GiB of VRAM and 48 GiB of system RAM. The 55.15 GiB [Nano Heretic pack](docs/mistral5-nano-5090/weights.md) is a separate download and conversion. Start with the [build requirements](docs/mistral5-nano-5090/build.md).
 
 ~~~bash
-git clone --depth 1 --branch v0.11.0-zen5-5090-nano.3 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
+git clone --depth 1 --branch v0.11.0-zen5-5090-nano.4 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
 cd basalt-zen5-5090-nano
 ./build-nano
 uv sync --locked
@@ -31,7 +33,7 @@ The default build now targets Zen 5 instructions. For another supported x86-64 C
 - The prompt reader shares work across groups of queries. On eligible long documents, it can save a checkpoint for later questions or edits.
 - Short-context INT8 sessions can keep experts resident as the KV cache grows. Both supplied profiles use FP8 KV. [Implementation details](docs/mistral5-nano-5090/changes.md).
 
-## Against upstream
+## R3 against upstream
 
 One RTX 5090 at **600 W**, EPYC 4585PX, FP8 KV and a 1M context limit. The [upstream build](https://github.com/jesdga95/basalt/commit/d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2) and [fork](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/104b9ae2584fc3d3db9509ff756c1358cc4d2b1c) used identical compiler settings without profile training.
 

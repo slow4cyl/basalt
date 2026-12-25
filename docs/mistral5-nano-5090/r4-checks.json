@@ -1,0 +1,247 @@
+{
+  "edition": "R4",
+  "date": "2026-12-25",
+  "engine_commit": "aa0ba983f59fe6fe0f8f855934a03d5228559f32",
+  "engine_tree": "8898e8803993dde5972c3c1897ede59e44f17bf7",
+  "reference": "104b9ae2584fc3d3db9509ff756c1358cc4d2b1c",
+  "platform": {
+    "cpu": "AMD EPYC 4585PX",
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "gpus": 1
+  },
+  "cuda_panel": {
+    "scope": "Isolated FP8 scoring and top-k selection before the full build. One pass per implementation. No end-to-end timing.",
+    "rows_per_span": 1024,
+    "live_keys": [
+      229377,
+      262144
+    ],
+    "top_k": 2048,
+    "scored_spans": 32,
+    "wins": 32,
+    "base_ms": 41.5150721,
+    "new_ms": 40.5235197,
+    "saved_pct": 2.38841545935794,
+    "exact": 8,
+    "cells": 121880152,
+    "masked": 12337576,
+    "ids": 1032192,
+    "cpu_reference": {
+      "cpu_checks": 17408,
+      "cpu_max_abs": 3.12924385071e-07,
+      "cpu_max_rel_nonzero": 1.3710631806e-07,
+      "exact_zeros": 1106,
+      "r3_equal": 16702624,
+      "width_equal": 16702624,
+      "permuted_equal": 16702624
+    }
+  },
+  "queued_text": {
+    "scope": "Synthetic CPU comparison of the burst change before the two tool handling fixes.",
+    "python": "3.14.10",
+    "warm_calls": 1,
+    "measured_calls": 7,
+    "method": "Median thread CPU microseconds per call for 1024 ASCII body tokens with synthetic window availability and real Nano parser. The reasoning case also sends two tags. No transport or generation timing.",
+    "samples": [
+      {
+        "width": 1,
+        "kind": "content",
+        "base_us_per_call": 2940.337,
+        "port_us_per_call": 2822.726,
+        "delta_percent": -4.0,
+        "events": [
+          1024,
+          1024
+        ]
+      },
+      {
+        "width": 1,
+        "kind": "reasoning",
+        "base_us_per_call": 3018.676,
+        "port_us_per_call": 2900.496,
+        "delta_percent": -3.915,
+        "events": [
+          1024,
+          1024
+        ]
+      },
+      {
+        "width": 2,
+        "kind": "content",
+        "base_us_per_call": 2958.846,
+        "port_us_per_call": 2296.515,
+        "delta_percent": -22.385,
+        "events": [
+          1024,
+          512
+        ]
+      },
+      {
+        "width": 2,
+        "kind": "reasoning",
+        "base_us_per_call": 3033.226,
+        "port_us_per_call": 2428.915,
+        "delta_percent": -19.923,
+        "events": [
+          1024,
+          513
+        ]
+      },
+      {
+        "width": 4,
+        "kind": "content",
+        "base_us_per_call": 2956.196,
+        "port_us_per_call": 1759.384,
+        "delta_percent": -40.485,
+        "events": [
+          1024,
+          256
+        ]
+      },
+      {
+        "width": 4,
+        "kind": "reasoning",
+        "base_us_per_call": 3036.746,
+        "port_us_per_call": 1878.634,
+        "delta_percent": -38.137,
+        "events": [
+          1024,
+          257
+        ]
+      },
+      {
+        "width": 16,
+        "kind": "content",
+        "base_us_per_call": 2942.607,
+        "port_us_per_call": 1327.373,
+        "delta_percent": -54.891,
+        "events": [
+          1024,
+          64
+        ]
+      },
+      {
+        "width": 16,
+        "kind": "reasoning",
+        "base_us_per_call": 3027.166,
+        "port_us_per_call": 1437.553,
+        "delta_percent": -52.512,
+        "events": [
+          1024,
+          65
+        ]
+      }
+    ]
+  },
+  "server": {
+    "scripted_retry_failures_before": 48,
+    "scripted_retry_failures_after": 0,
+    "focused": {
+      "tests": 104,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "handler_responses": 117
+    },
+    "scripted": {
+      "requests": 96,
+      "failed": 0,
+      "active_requests": 96,
+      "merged_text_feeds": 76,
+      "cases": {
+        "under": 0,
+        "at": 0,
+        "eos": 0,
+        "repeat": 0,
+        "answer": 0,
+        "api_call": 0,
+        "second_rejection": 0,
+        "utf8": 0
+      }
+    },
+    "live_stream_finished": true,
+    "verified_runtime_files": 9
+  },
+  "memory": {
+    "scope": "Real single-GPU allocator under an artificial reserve. Final two cases use one eighth of the usual bytes per slot.",
+    "simulated": {
+      "mock_transitions_passed": 24,
+      "mock_exclusions_passed": 14,
+      "mock_faults_passed": 6
+    },
+    "device_cases": [
+      {
+        "case": "no_room",
+        "layers": 29,
+        "expert_bytes": 3342336,
+        "plan": 23,
+        "selected": 0,
+        "retained": 0,
+        "competitor": 0,
+        "verified_slots": 0
+      },
+      {
+        "case": "partial",
+        "layers": 29,
+        "expert_bytes": 3342336,
+        "plan": 23,
+        "selected": 2,
+        "retained": 2,
+        "competitor": 0,
+        "verified_slots": 58
+      },
+      {
+        "case": "floor_crossed",
+        "layers": 29,
+        "expert_bytes": 3342336,
+        "plan": 23,
+        "selected": 1,
+        "retained": 0,
+        "competitor": 50331648,
+        "verified_slots": 0
+      },
+      {
+        "case": "reopen_3_full",
+        "layers": 29,
+        "expert_bytes": 3342336,
+        "plan": 3,
+        "selected": 3,
+        "retained": 3,
+        "competitor": 0,
+        "verified_slots": 87
+      },
+      {
+        "case": "reopen_23_partial_scaled",
+        "layers": 29,
+        "expert_bytes": 417792,
+        "plan": 23,
+        "selected": 8,
+        "retained": 8,
+        "competitor": 0,
+        "verified_slots": 232
+      },
+      {
+        "case": "reopen_23_full_scaled",
+        "layers": 29,
+        "expert_bytes": 417792,
+        "plan": 23,
+        "selected": 23,
+        "retained": 23,
+        "competitor": 0,
+        "verified_slots": 667
+      }
+    ]
+  },
+  "final_engine": {
+    "scope": "Eight teacher-forced positions on each profiled engine. Compares equal prefixes and placement. This is a narrow correctness check.",
+    "context": 1048576,
+    "kv": "fp8",
+    "placement": "frozen",
+    "expert_slots": 4292,
+    "prompt_tokens": 262145,
+    "staged_tokens": 262144,
+    "exact_rows": 8,
+    "scores_per_row": 262144,
+    "fp32_stream_sha256": "8463aee3ba42fc06c2780b811878002518b7991e063c45d9c1819071d23c3461"
+  }
+}

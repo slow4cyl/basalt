@@ -2,13 +2,14 @@
 
 [RTX 5090 guide](../mistral5-nano-5090.md) · [Benchmarks](upstream.md) · [Validation](validation.md) · [Credits](credits.md)
 
-The fork starts at [Basalt v0.11.0, `14a54d7236`](https://github.com/jesdga95/basalt/commit/14a54d72362ff3c92d15acc19fd3054cf20bc3b6). The benchmark uses a newer upstream revision, [`d7f166a2bb`](https://github.com/jesdga95/basalt/commit/d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2). The Christmas engine includes three revisions on top of [Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/21ad71dc9f66421bc39b750d02fb64e816d226e8).
+The fork starts at [Basalt v0.11.0, `14a54d7236`](https://github.com/jesdga95/basalt/commit/14a54d72362ff3c92d15acc19fd3054cf20bc3b6). The benchmark uses a newer upstream revision, [`d7f166a2bb`](https://github.com/jesdga95/basalt/commit/d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2). The Christmas engine includes four revisions on top of [Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/21ad71dc9f66421bc39b750d02fb64e816d226e8).
 
 | Revision | When it matters | What the engine does |
 | --- | --- | --- |
 | [R1](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/6f2d1f781e260c20c9c0bd2cb41fc9f32ef361d7) | INT8 cache, up to 65,536 positions | Keeps eligible experts in GPU memory as the cache grows. Fits a third prompt chunk into some two-chunk passes. |
 | [R2](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/10389b896bf910bd668ba000ca21605244c4986e) | Long prompt reads | Scores four groups of 32 queries together and shortens the time intermediate results occupy GPU registers. |
 | [R3](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/104b9ae2584fc3d3db9509ff756c1358cc4d2b1c) | FP8 cache, 1,048,576 positions | Uses complete groups inside a partial chunk. Saves an extra checkpoint for some plain-text documents. |
+| [R4](r4.md) | Streaming, tool calls and long reads on one GPU | Drains queued tokens, preserves tool text and retries, pipelines dense FP8 scoring on the 5090 and checks free memory on reopen. |
 
 ## R1 · Keep resident experts during cache growth
 

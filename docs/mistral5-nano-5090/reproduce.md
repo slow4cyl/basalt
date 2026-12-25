@@ -2,6 +2,8 @@
 
 [Throughput data](benchmarks.json) · [Candidate checks](candidate-checks.json) · [Upstream comparison](upstream.md) · [Weights](weights.md)
 
+**R3 reference.** These results predate [the R4 update](r4.md). The comparison builds and numbers are unchanged.
+
 This test compares two build recipes for the same source on one AMD EPYC 4585PX and one RTX 5090 at a 600 W limit. Both use Mistral 5 Nano Heretic MXFP4, FP8 KV, a 65,536-token limit, speculative depth 4 and 15 CPU workers. The native build targets Zen 5 and adds GCC link-time optimization. That combination makes this a comparison of complete builds. It cannot assign a change to one specific instruction or compiler flag. Both omit training profiles and BOLT.
 
 ## Prepare two clean builds

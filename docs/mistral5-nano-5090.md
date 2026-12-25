@@ -4,9 +4,11 @@
 
 Merry Christmas! This is my single-card [Basalt](https://github.com/jesdga95/basalt) fork for **Mistral 5 Nano, AMD Zen 5 and the RTX 5090**. It includes a Linux build helper, two local server profiles, and the results of running the same workloads on both engines.
 
-[**Source archive**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/basalt-zen5-5090-nano-0.11.0.3.tar.gz) · [**Model weights**](mistral5-nano-5090/weights.md) · [64K config](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/nano-64k.json) · [1M config](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/nano-1m.json) · [Checksums](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/SHA256SUMS)
+[**Source archive**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/basalt-zen5-5090-nano-0.11.0.4.tar.gz) · [**Model weights**](mistral5-nano-5090/weights.md) · [64K config](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/nano-64k.json) · [1M config](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/nano-1m.json) · [Checksums](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/SHA256SUMS)
 
 [Setup](mistral5-nano-5090/setup.md) · [Engine changes](mistral5-nano-5090/changes.md) · [Benchmarks](mistral5-nano-5090/upstream.md) · [Server tests](mistral5-nano-5090/serving.md) · [Credits and licenses](mistral5-nano-5090/credits.md)
+
+**[Christmas update · R4](mistral5-nano-5090/r4.md)** covers streaming, tool calls, FP8 scoring and GPU memory pressure. The comparisons against upstream on this page used R3.
 
 With identical compiler settings, [upstream](https://github.com/jesdga95/basalt/commit/d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2) reached 388.9 tokens/s in conversation and [this fork](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/104b9ae2584fc3d3db9509ff756c1358cc4d2b1c) reached **456.6 tokens/s (+17.4%)**. In a separate server test, the profiled build answered 20 chat and prose requests in **132.90 seconds** of total request time, down from **165.85 seconds**. Both tests used one overclocked RTX 5090 at 600 W.
 
@@ -25,7 +27,7 @@ I’ve only tested this release with **one RTX 5090**. I haven’t tested multip
 Use Linux x86-64. The test machine had a 32 GiB RTX 5090 and 48 GiB of RAM. This source release includes neither model weights nor a prebuilt executable. Start with the [compiler and CUDA dependencies](mistral5-nano-5090/build.md#dependencies).
 
 ~~~bash
-git clone --depth 1 --branch v0.11.0-zen5-5090-nano.3 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
+git clone --depth 1 --branch v0.11.0-zen5-5090-nano.4 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
 cd basalt-zen5-5090-nano
 ./build-nano
 uv sync --locked
@@ -160,16 +162,17 @@ Both builds use [the same R3 source](https://github.com/slow4cyl/basalt-zen5-509
 - **R1** keeps eligible expert weights on the GPU when short-context INT8 sessions grow their KV cache. The supplied profiles use FP8, so this path was inactive in the main comparisons.
 - **R2** processes four groups of queries together during long prompt reads. Upstream now has related work. The earlier gains against Preview 2 are listed separately in the [validation history](mistral5-nano-5090/validation.md).
 - **R3** uses full groups inside a partially filled prompt chunk and adds the 1M plain-text checkpoint.
+- **[R4](mistral5-nano-5090/r4.md)** groups ready tokens, preserves literal text and empty retries, pipelines one long-read scoring step and checks available VRAM before restoring expert copies.
 
-[Engine changes and conditions](mistral5-nano-5090/changes.md) · [File-by-file changes](mistral5-nano-5090/files.md) · [Full patch from v0.11.0](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/nano-engine.patch) · [Incremental patch from Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/nano-r3.patch)
+[Engine changes and conditions](mistral5-nano-5090/changes.md) · [File-by-file changes](mistral5-nano-5090/files.md) · [R4 patch from the Christmas R3 tag](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/nano-r4.patch) · [R3 patch from v0.11.0](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/nano-engine.patch) · [R3 patch from Preview 2](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/nano-r3.patch)
 
-The [optional BF16 attention patch](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.3/nano-bf16-attention.patch) is a diagnostic. The measured builds leave it out.
+The [optional BF16 attention patch](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.4/nano-bf16-attention.patch) is a diagnostic. The measured builds leave it out.
 
 ## Correctness checks and limits
 
 Each fresh R3 build passed all 23 CPU and 14 GPU tests. The Python suite passed 271 tests and 764 subtests. On a fixed placement, portable and Zen 5 produced the same 768 greedy tokens across three prompts.
 
-The fork and upstream generated different text in the context sweep. These results cover speed and specific checks. They do not establish an accuracy ranking or multi-GPU support. Four engine files exceed the upstream 1,000-line style limit. The [validation notes](mistral5-nano-5090/validation.md) identify them and explain the earlier staging assertion.
+The fork and upstream generated different text in the context sweep. These results cover speed and specific checks. They do not establish an accuracy ranking or multi-GPU support. R4 split the four files that exceeded the upstream 1,000-line style limit in R3. The [validation notes](mistral5-nano-5090/validation.md) identify them and explain the earlier staging assertion.
 
 [Test results](mistral5-nano-5090/candidate-checks.json) · [Earlier precision checks](mistral5-nano-5090/checks.json) · [Reproduce the checks](mistral5-nano-5090/reproduce.md)
 
@@ -185,4 +188,4 @@ Thank you to [Jesús Gulfo (jesdga95)](https://github.com/jesdga95) and the [Bas
 
 [slow4cyl](https://github.com/slow4cyl/basalt-zen5-5090-nano) maintains this fork. The implementation builds on contributions from 7catdev, archafton and many other Basalt developers, with code and ideas from the ggml and llama.cpp authors, NInfer and BasaltTP. Several changes also reached upstream. The [full attribution record](mistral5-nano-5090/credits.md) links the original work, adaptations, model sources, tools, fonts and artwork.
 
-[MIT license](https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.3/LICENSE) · [Third-party notices](https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.3/THIRD_PARTY_LICENSES) · [Model terms](mistral5-nano-5090/weights.md#licenses) · [Support upstream](https://github.com/sponsors/jesdga95)
+[MIT license](https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.4/LICENSE) · [Third-party notices](https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.4/THIRD_PARTY_LICENSES) · [Model terms](mistral5-nano-5090/weights.md#licenses) · [Support upstream](https://github.com/sponsors/jesdga95)

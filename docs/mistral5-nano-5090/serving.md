@@ -2,6 +2,8 @@
 
 [Release guide](../mistral5-nano-5090.md) · [Hardware](hardware.md) · [Matching compiler flags](upstream.md) · [All serving data](serve-results.json) · [Context CSV](context.csv)
 
+**R3 reference.** These results predate [the R4 update](r4.md). The comparison builds and numbers are unchanged.
+
 **435.3 → 543.2 tokens/s across 20 unseeded replies** (+24.8%). Each build answered ten chat prompts and ten prose prompts at a 1M context limit. Those prompts were short. Decode speed includes reasoning. Median time to the first visible answer went from **7.91 s to 7.06 s**.
 
 Both builds targeted Zen 5 on the same [EPYC 4585PX and 600 W RTX 5090](hardware.md). Both used the same [Heretic MXFP4 pack](weights.md), FP8 KV, one slot, 15 CPU workers and `--spec 4`. Automatic expert placement, the expert ranking file, server code and compilation profiles all contribute to these numbers.
