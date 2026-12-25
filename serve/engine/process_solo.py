@@ -24,35 +24,43 @@ class EngineSolo:
         return getattr(self._tl, "more", False)
 
     def generate(self, ids, max_new, sampling, cancel, embeddings=None, session=None, stop_soon=None,
-                 pin_session=False, stamps=None):
+                 pin_session=False, stamps=None, on_resume=None):
         """Yield token ids, and None as a 10 s heartbeat while the engine is quiet. An early-leaving consumer or
         `cancel` makes the engine STOP. `stop_soon` (an Event), once set, makes it STOP too, but the tokens of the
         windows already under way still come and the generator ends at the DONE: the engine holds exactly the prompt
         and every token yielded but the last, so a next request that extends them reads only its new tokens.
         `stamps` (a dict): the request's `admitted` time (time.time()) is set in it when the engine first starts reading
         its prompt, and taken back should the KV pool send it back to wait; a later pass keeps the first one."""
-        self.net_read = None
-        if isinstance(embeddings, MediaFile):
-            yield from self._generate_media(ids, max_new, sampling, cancel, embeddings, session, stop_soon, pin_session,
-                                            stamps)
-            return
-        fallback = getattr(embeddings, "legacy_path", None)
-        if fallback is None:
-            yield from self._generate_once(ids, max_new, sampling, cancel, embeddings, session, stop_soon, pin_session,
-                                           stamps)
-            return
-        emitted = False
+        # The read can complete without PP/PL on a fast card. Notify only the admitted
+        # request on this thread, without another token, heartbeat or scheduler decision.
+        tl = self._tl
+        previous = getattr(tl, "on_resume", None)
+        tl.on_resume = on_resume
         try:
-            for token in self._generate_once(ids, max_new, sampling, cancel, embeddings, session, stop_soon,
-                                             pin_session, stamps):
-                emitted |= token is not None
-                yield token
-        except EngineError as e:
-            if emitted or str(e) != "media cache miss":
-                raise
-            if not cancel.is_set():
-                yield from self._generate_once(ids, max_new, sampling, cancel, fallback(), session, stop_soon,
-                                               pin_session, stamps)
+            self.net_read = None
+            if isinstance(embeddings, MediaFile):
+                yield from self._generate_media(ids, max_new, sampling, cancel, embeddings, session, stop_soon, pin_session,
+                                                stamps)
+                return
+            fallback = getattr(embeddings, "legacy_path", None)
+            if fallback is None:
+                yield from self._generate_once(ids, max_new, sampling, cancel, embeddings, session, stop_soon, pin_session,
+                                               stamps)
+                return
+            emitted = False
+            try:
+                for token in self._generate_once(ids, max_new, sampling, cancel, embeddings, session, stop_soon,
+                                                 pin_session, stamps):
+                    emitted |= token is not None
+                    yield token
+            except EngineError as e:
+                if emitted or str(e) != "media cache miss":
+                    raise
+                if not cancel.is_set():
+                    yield from self._generate_once(ids, max_new, sampling, cancel, fallback(), session, stop_soon,
+                                                   pin_session, stamps)
+        finally:
+            tl.on_resume = previous
 
     def _generate_media(self, ids, max_new, sampling, cancel, media: MediaFile, session, stop_soon, pin_session, stamps):
         """A request with pictures or videos. Those the engine has read before go by name; when it has to read one again

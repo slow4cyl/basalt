@@ -154,7 +154,8 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
         arrived = getattr(self.request_ctx, "arrived", None) or time.time()
         # when the engine starts reading the prompt; an engine that does not say has no queue of its own, so the
         # request is admitted when the server hands it over
-        stamps, takes_stamps = {}, "stamps" in inspect.signature(self.engine.generate).parameters
+        generate_params = inspect.signature(self.engine.generate).parameters
+        stamps, takes_stamps = {}, "stamps" in generate_params
         kv_refused = None                               # "admit" or "grow": the KV pool had no room for it
         with self.status_lock:
             self.status["queued"] += 1
@@ -242,6 +243,8 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
                             more = {**more, "pin_session": True}
                         if takes_stamps:
                             more = {**more, "stamps": stamps}
+                        if "on_resume" in generate_params:
+                            more = {**more, "on_resume": lambda: self._note_read_reused(st)}
                         pass_sampling, phase_thinking = phase_sampling(sampling, thinking, may_think)
                         phase_stopped = False
                         if isinstance(ids, PromptText) and ids.clip and not isinstance(prompt, PromptText):

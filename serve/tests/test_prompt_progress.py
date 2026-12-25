@@ -185,6 +185,32 @@ class EngineLines(unittest.TestCase):
         eng._parse_done = lambda line: None
         return eng
 
+    def test_fast_resume_without_pp_or_heartbeat(self):
+        eng = self.engine(["RESUME 30 100 16", "DONE 0"])
+        eng.batch = 1
+        seen = []
+        eng._generate_once = lambda *args: eng._control(threading.Event(), lambda t: None)
+        out = list(eng.generate([1], 1, {}, threading.Event(),
+                                on_resume=lambda: seen.append(eng.prompt_progress()["cache"])))
+        self.assertEqual((out, seen), ([], [30]))
+        eng._note_resume("RESUME 10")
+        self.assertEqual(seen, [30])
+
+    def test_resume_listener_clears_on_close(self):
+        eng = self.engine(["RESUME 25", "PP 40 100 12 50.0", "DONE 0"])
+        eng.batch = 1
+        seen = []
+        def fake(*args):
+            eng._note_resume("RESUME 25")
+            yield 4
+        eng._generate_once = fake
+        gen = eng.generate([1], 1, {}, threading.Event(),
+                           on_resume=lambda: seen.append(eng.prompt_progress()["cache"]))
+        self.assertEqual(next(gen), 4)
+        gen.close()
+        eng._note_resume("RESUME 26")
+        self.assertEqual(seen, [25])
+
     def test_resume_and_pp_lines(self):
         eng = self.engine(["RESUME 30", "PP 40 100 12 50.0", "PL 70 100 30 50.0", "PP 100 100 40 50.0", "DONE 0"])
         seen = []

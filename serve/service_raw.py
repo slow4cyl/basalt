@@ -110,6 +110,8 @@ class ServiceRaw:
                     if not takes_stamps:
                         stamps["admitted"] = st["started"]
                     more = {"stamps": stamps} if takes_stamps else {}
+                    if "on_resume" in params:
+                        more["on_resume"] = lambda: self._note_read_reused(st)
                     if pin_session and "pin_session" in params:
                         more["pin_session"] = True
                     before = getattr(self.engine, "last", None)

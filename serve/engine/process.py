@@ -274,6 +274,9 @@ class ProcessEngine(EngineControl, EngineSlots, EngineBatch, EngineSolo):
                 pass
         tl = self._tl
         tl.state = {**(getattr(tl, "state", None) or {}), **update}
+        notify = getattr(tl, "on_resume", None)
+        if notify is not None and n >= 0:
+            notify()
 
     def _set_resume_effective(self, eff_prompt: int | None, eff_cap: int | None) -> None:
         """Update this thread's live prompt/cap in logical pass coordinates after a batch sub-run commits."""
