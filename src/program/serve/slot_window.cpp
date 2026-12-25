@@ -311,38 +311,52 @@ void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
     const int copy_cap = (int) std::min<int64_t>({remaining, s.max_lookup_window(), WideVerify::kRows});
     const bool greedy = sp.greedy || sp.temperature <= 0.0f;
     const bool guarded = sl.guard && sl.guard->on();
-    const int lookup = basalt::spec::SuffixDrafter::lookup_rows(most, s.max_lookup_window(), remaining,
-                                                               greedy, guarded);
+    const bool sampled = sampled_copies(b);
+    const int widest = s.max_lookup_window();
+    const auto rows_for = [&](int cap) {
+        return basalt::spec::SuffixDrafter::lookup_rows(most, widest, remaining, greedy, guarded, cap);
+    };
+    const int lookup = rows_for(0);
     const bool solo_copy = o.gpus.cards.size() == 1 && lone_round && bs.size() == 1 && !o.reproducible && !w.confident &&
                            plain_copy(sl, s) && verify_plain_ids(sl, sp);
     const bool forecast = solo_copy && !sl.n_dr && sl.produced >= 24 && copy_cap >= 8;
+    bool forecast_copy = false;
     if (sl.sfx && most >= 2) {
+        const bool adaptive = (sampled || guarded) && widest > most && remaining > most;
+        // With no drafter, keep the slot's full record forecast, including its grammar pruning.
+        const int series_rows = adaptive && !forecast ? rows_for(sl.wide_copy.series_cap(s.max_window(), widest)) : lookup;
         const int extra = lone_round && greedy && !guarded
             ? s.solo_series_rows({sl.windows, sl.solo_windows, sl.drafts_offered, sl.drafts_accepted}) : 0;
-        const int rows = extra > lookup && extra <= remaining ? extra : lookup;
-        if ((size_t) rows > sl.sbuf.size()) sl.sbuf.resize((size_t) rows);
-        int series = rows > most ? series_window(*sl.sfx, (size_t) sl.produced, rows, sl.sbuf.data(), sl.dr, sl.n_dr, forecast) : 0;
+        const int rows = extra > series_rows && extra <= remaining ? extra : series_rows;
+        const int probe = adaptive ? rows_for(widest) : lookup;
+        const size_t need = (size_t) std::max(rows, probe);
+        if (need > sl.sbuf.size()) sl.sbuf.resize(need);
+        const bool fields = lone_round && !w.confident && sl.imgs.empty() && sl.lp_top < 0 && !sl.script_guard.on && sl.bias.empty();
+        int series = rows > most ? series_window(*sl.sfx, (size_t) sl.produced, rows, sl.sbuf.data(), sl.dr, sl.n_dr,
+                                                 forecast || (adaptive && fields)) : 0;
         // Only the full borrowed shape is worth capturing. A partial match leaves the ordinary lookup policy intact.
-        if (rows > lookup && series + 1 != rows) series = 0;
+        if (rows > series_rows && series + 1 != rows) series = 0;
         if (series > 0) {
             w.T = series + 1;
             w.from_sfx = true;
         } else {
-            // Greedy copies already use the policy's full lookup width. For a sampled copy,
-            // price only the ordinary rows first and extend just a trusted full match.
-            const bool sampled = solo_copy && !guarded && !sl.n_dr && lookup == most && copy_cap >= 16;
-            const int got = sl.sfx->propose((sampled ? copy_cap : lookup) - 1, sl.sbuf.data());
-            const int k = std::min(got, lookup - 1);
+            const int got = sl.sfx->propose(probe - 1, sl.sbuf.data());
             w.match = sl.sfx->last_match();
+            // Price the original four rows for an already trusted full copy. Other matches use the request's earned width.
+            const bool trusted = solo_copy && sampled && !guarded && !sl.n_dr && lookup == most && copy_cap >= 16 &&
+                                 w.match >= 24 && got >= 15 && bpolicy->lookup_rate(w.match, sampled) >= 0.90;
+            const int offered = adaptive && !trusted ? rows_for(sl.wide_copy.cap(s.max_window(), widest, w.match)) : lookup;
+            const int k = std::min(got, offered - 1);
             const bool allow_override = lone_round && w.match >= basalt::spec::SuffixDrafter::LONG_ORDER &&
                                         (is_tree || sl.n_dr == 0 || sl.dprob[0] < 0.85f);
             if (k > 0 && (sl.n_dr == 0 || sl.sbuf[0] == sl.dr[0] || allow_override)) {
-                const auto pk = own > 0 || is_tree ? bpolicy->choose(w.T, k, w.match)
-                    : bpolicy->choose_window(sl.dprob, std::min(sl.n_dr, most - 1), k, w.match);
+                const auto pk = own > 0 || is_tree ? bpolicy->choose(w.T, k, w.match, sampled)
+                    : bpolicy->choose_window(sl.dprob, std::min(sl.n_dr, most - 1), k, w.match, sampled);
                 if (pk.lookup && (!(w.cost_planned && own > 0) || pk.t >= w.T)) {
-                    w.T = std::min(pk.t, lookup);
+                    w.T = std::min(pk.t, offered);
                     w.from_sfx = true;
-                    if (sampled && w.T == 4 && w.match >= 24 && got >= 15 && bpolicy->lookup_rate(w.match) >= 0.90)
+                    forecast_copy = adaptive && !trusted && w.T > lookup;
+                    if (trusted && w.T == 4)
                         w.T = w.match >= 32 && got >= WideVerify::kRows - 1 ? WideVerify::kRows : 16;
                 }
             }
@@ -357,13 +371,15 @@ void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
     w.n_neural = w.from_sfx ? 0 : (T - 1);
     if (sl.guard != nullptr && sl.guard->on() && most >= 2 && !(is_tree && !w.from_sfx)) {
         const int n_in = T - 1;
-        const int cap = (int) std::min<int64_t>((int64_t) (most - 1), std::max<int64_t>(0, sl.max_new - sl.produced - 1));
+        // The grammar may prune or refill an existing wide proposal, never extend it past the reserved rows.
+        const int width = w.from_sfx && T > most ? std::min(T, widest) : most;
+        const int cap = (int) std::min<int64_t>(width - 1, std::max<int64_t>(0, remaining - 1));
         const bool allow_extend = w.from_sfx || sp.greedy || sp.temperature <= 0.0f;
         int max_extend_kept = 0;
         if (allow_extend) {
             double joint = 1.0;
             for (; max_extend_kept < n_in; ++max_extend_kept) {
-                joint *= w.from_sfx ? bpolicy->lookup_rate(w.match) : bpolicy->chance_rate(w.chance[max_extend_kept]);
+                joint *= w.from_sfx ? bpolicy->lookup_rate(w.match, sampled) : bpolicy->chance_rate(w.chance[max_extend_kept]);
                 if (joint < 0.60) break;
             }
         }
@@ -423,9 +439,9 @@ void Runtime::slot_window_begin(int b, SlotWin& w, int limit) {
             appended = true;
         }
     }
-    if (forecast && T < 8) {
+    if (forecast && (T < 8 || (forecast_copy && T < copy_cap))) {
         const int n = row_forecast(*this, sl, copy_cap, sl.sbuf.data(), lookup > most);
-        if (n) {
+        if (n >= T) {
             w.win.resize(1);
             w.win.insert(w.win.end(), sl.sbuf.begin(), sl.sbuf.begin() + n);
             w.T = T = 1 + n;
@@ -667,12 +683,24 @@ bool Runtime::slot_window_accept(int b, SlotWin& w) {
     // (the token test is the window's own room up to the drafter's fill cap: a lookup proposal never holds more than
     // max_window() - 1 tokens, so a window of 8 skips on the 7 it can carry; above that the cap decides)
     if (w.want > 0 && sl.sfx && lone_round) {
-        const int k = sl.sfx->propose(s.max_window() - 1, sl.sbuf.data());
-        const int m = sl.sfx->last_match();
-        // a request whose grammar is on never skips: refine_drafts may prune every lookup proposal, and the launch is
-        // what leaves the neural drafts behind them
         const bool grammar_window = sl.guard != nullptr && sl.guard->on();
-        if (sl.sfx->replaces_launch(m, k, s.max_window(), bpolicy->lookup_rate(m) >= 0.90, grammar_window)) {
+        const int64_t available = std::min<int64_t>(ctx - sl.p, sl.max_new - sl.produced);
+        const bool probe = grammar_window && available >= 16 && bs.size() == 1 && o.gpus.cards.size() == 1 &&
+                           !o.reproducible && plain_copy(sl, s) && s.window_limit(sl.p) == 0;
+        const int probe_rows = probe ? (int) std::min<int64_t>(available, WideVerify::kRows) : s.max_window();
+        if ((size_t) probe_rows > sl.sbuf.size()) sl.sbuf.resize((size_t) probe_rows);
+        const int k = sl.sfx->propose(probe_rows - 1, sl.sbuf.data());
+        const int m = sl.sfx->last_match();
+        const bool trusted = bpolicy->lookup_rate(m, sampled_copies(b)) >= 0.90;
+        // Turbo's grammar preflight, limited to a proven single-slot copy on Nano. This only saves a draft launch.
+        // Begin still prices, checks and validates the next proposal against its actual row and memory budget.
+        bool legal_copy = false;
+        if (probe && k >= 15 && sl.sfx->replaces_launch(m, k, s.max_window(), trusted, false)) {
+            const int earned = sl.wide_copy.cap(s.max_window(), s.max_lookup_window(), m);
+            const int n = std::min(k, earned - 1);
+            legal_copy = n >= 15 && sl.guard->refine_drafts(sl.sbuf.data(), n, n, false, false, false).kept == n;
+        }
+        if (legal_copy || sl.sfx->replaces_launch(m, k, s.max_window(), trusted, grammar_window)) {
             w.want = 0;
             w.sfx_skip = m;
             w.sfx_skip_k = k;
@@ -801,7 +829,7 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
                 int tail_match = 0;
                 const int ext = sl.sfx->propose_after(sl.dr, (size_t) sl.n_dr, max_n - sl.n_dr, sl.dr + sl.n_dr, &tail_match);
                 if (ext > 0 && tail_match >= 6) {
-                    const float q = (float) bpolicy->lookup_rate(tail_match);
+                    const float q = (float) bpolicy->lookup_rate(tail_match, sampled_copies(b));
                     for (int j = 0; j < ext; ++j) sl.dprob[sl.n_dr + j] = q;
                     sl.n_dr += ext;
                 }
@@ -814,14 +842,17 @@ bool Runtime::slot_window_end(int b, SlotWin& w) {
     // skipped is a lookup window too and must reach the rate, or the rate freezes at the value that started the skipping
     // and a bad decision can never be unlearned. (w.sfx_skip is the NEXT window's match, never this one's.)
     if (fin == nullptr) {
+        const bool sampled = sampled_copies(b);
+        if (sampled || (sl.guard && sl.guard->on()))
+            sl.wide_copy.observe(s.max_window(), s.max_lookup_window(), w.from_sfx, w.match, T, a);
         const bool mixed = w.from_grammar || (!w.from_sfx && w.n_neural < T - 1);
         if (w.solo || !w.drafting) {
             const double ms = s.window_cold() ? 0.0 : std::chrono::duration<double, std::milli>(Clock::now() - w.round0).count() - s.window_capture_ms();
             if (!mixed) {
-                if (w.from_sfx) bpolicy->observe(true, T, a, w.match, ms);
+                if (w.from_sfx) bpolicy->observe(true, T, a, w.match, ms, sampled);
                 else bpolicy->observe_window(w.chance, T, a, ms);
             } else {
-                bpolicy->observe_cost(T, ms);
+                if (T <= basalt::spec::DraftPolicy::kMaxT) bpolicy->observe_cost(T, ms);
                 if (!w.from_sfx && w.n_neural > 0) bpolicy->observe_chances(w.chance, w.n_neural + 1, std::min(a, w.n_neural));
             }
         } else if (!w.from_sfx) {

@@ -567,7 +567,8 @@ void Tokenizer::merge_scan(int32_t* sym, size_t count, std::vector<int32_t>& out
             rank[best - 1] = merged[best - 1] >= 0 ? r : kNone;
         }
     }
-    out.insert(out.end(), sym, sym + count);
+    if (count == 1) out.push_back(sym[0]);
+    else out.insert(out.end(), sym, sym + count);
 }
 
 // Short, plain pieces for a candidate continuation. The reader thread owns
@@ -577,11 +578,19 @@ bool Tokenizer::encode_proposal(std::string_view text, std::vector<int32_t>& out
     if (spm_ || !ignore_merges_ || !pretokenize_ || !loaded() || text.empty() || text.size() > 512) return false;
     std::vector<size_t> ends;
     pretokenize_(text.data(), text.size(), ends);
+    if (ends.size() > out.capacity()) out.reserve(ends.size());
     size_t start = 0;
     for (size_t end : ends) {
         if (end <= start || end > text.size()) return false;
         const std::string_view piece = text.substr(start, end - start);
         start = end;
+        // A single byte cannot merge. Byte BPE builds both tables from the same canonical entry.
+        if (piece.size() == 1) {
+            const int32_t id = byte_id_[(uint8_t) piece[0]];
+            if (id < 0) return false;
+            out.push_back(id);
+            continue;
+        }
         if (const int32_t id = whole_id(piece); id >= 0) {
             out.push_back(id);
             continue;

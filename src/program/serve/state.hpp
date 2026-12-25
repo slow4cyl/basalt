@@ -571,6 +571,7 @@ public:
         int pen_n = 0;                 ///< the request's penalty window (penalty_last_n; 0: no penalties)
         int64_t windows = 0;   ///< the request's windows in this slot, for BDONE
         WideVerify wide_verify;
+        basalt::spec::WideCopy wide_copy;   // the request's sampled and constrained copy widths
         int64_t solo_windows = 0;   ///< consecutive windows with no other active slot
         int64_t drafts_accepted = 0, drafts_offered = 0;   ///< the request's draft tokens, for BDONE
         // the request's part before the slot, for the summary line its end prints (as a solo request's): the prompt clause,
@@ -630,6 +631,10 @@ public:
     int64_t dc_rounds_ = 0;
     DraftCost dcost{};       ///< a round's draft rows priced from the windows' calibrated cost model
     std::vector<basalt::kernels::SamplerParams> slot_sampling{};
+    bool sampled_copies(int b) const {
+        const auto& sp = slot_sampling[(size_t) b];
+        return !sp.greedy && sp.temperature > 0.0f;
+    }
     void slot_window_begin(int b, SlotWin& w, int limit);
     bool slot_window_finish(int b, SlotWin& w);
     bool slot_window_accept(int b, SlotWin& w);

@@ -135,8 +135,9 @@ apart. A user turn of text and then one picture is rendered with the picture fir
 - Tool calls: one `[TOOL_CALLS]name[ARGS]{json}` per call, several in one reply; the reply's thinking comes back as
   `reasoning_content` and the calls as `tool_calls`, whole or streamed. `tool_choice` `required` or a named function opens the
   call for the model; `none` leaves the tools out of the prompt. In a stream, each call is sent when the next call
-  starts or the reply ends. At a normal stop, missing or malformed arguments, including non-finite numbers, fall back
-  to answer text. If all calls were rejected and one swallowed a second `[TOOL_CALLS]` and `[ARGS]` control-token
+  starts or the reply ends. When the request offers no tools, call markers stay in the text. At a normal stop, a call
+  to an unlisted tool stays in the answer as text. So do calls with missing or malformed arguments, non-finite numbers,
+  or duplicate keys in the same JSON object. If all calls were rejected and one swallowed a second `[TOOL_CALLS]` and `[ARGS]` control-token
   header, the server keeps any preceding prose and asks the model to try again once in place of the rejected
   calls. Neither fragment runs. A valid call anywhere in the reply prevents the retry. The retry needs room
   for the note and at least 64 more tokens, with no forced call or stop strings.

@@ -252,7 +252,7 @@ model::Result Session::draft_pass(int first, int n, int64_t keys) {
         auto it = ds_.graphs.find(key);
         if (it != ds_.graphs.end()) {
             if (!it->second.launch(stream_, err)) return {model::Status::Error, "mistral5: the drafter: " + err};
-        } else if (ds_.direct.insert(key).second) {
+        } else if (ds_.direct.insert(key).second || ds_nocapture_.count(key) != 0) {
             draft_chain(n, keys, first);
         } else {
             bool stale_bucket = false;
@@ -262,8 +262,22 @@ model::Result Session::draft_pass(int first, int n, int64_t keys) {
             core::CapturedGraph gr;
             if (!gr.begin(stream_, err)) return {model::Status::Error, "mistral5: the drafter: " + err};
             draft_chain(n, keys, first);
-            if (!gr.end(stream_, err) || !gr.launch(stream_, err)) return {model::Status::Error, "mistral5: the drafter: " + err};
-            ds_.graphs.emplace(key, std::move(gr));
+            if (gr.end(stream_, err)) {
+                if (!gr.launch(stream_, err)) return {model::Status::Error, "mistral5: the drafter: " + err};
+                ds_.graphs.emplace(key, std::move(gr));
+            } else if (gr.status() == cudaErrorMemoryAllocation) {
+                // The graph was never launched. Keep the original step range for a split draft.
+                const cudaError_t last = cudaGetLastError();
+                if (last != cudaSuccess && last != cudaErrorMemoryAllocation)
+                    return {model::Status::Error, std::string("mistral5: the drafter: ") + cudaGetErrorString(last)};
+                const cudaError_t sync = cudaStreamSynchronize(stream_);
+                if (sync != cudaSuccess)
+                    return {model::Status::Error, std::string("mistral5: the drafter: ") + cudaGetErrorString(sync)};
+                ds_nocapture_.insert(key);
+                draft_chain(n, keys, first);
+            } else {
+                return {model::Status::Error, "mistral5: the drafter: " + err};
+            }
         }
     } catch (const std::exception& e) {
         return {model::Status::Error, std::string("mistral5: the drafter: ") + e.what()};

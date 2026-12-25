@@ -58,6 +58,9 @@ class EngineBatch:
         turns = set()                 # a match of the latest turn belongs to this prompt and epoch only
         handle = held["handle"]
 
+        def owns(index, generation):    # caller holds slot_cv through the slot update
+            return index is not None and self.gen == generation and not getattr(self, "starting", False)
+
         def attach(match: bool = True) -> None:       # the control lines are held: the prompt on this engine, and what its slots cover of it
             nonlocal handle, meet, epoch, turns
             if held["gen"] != self.gen:             # the engine restarted while this request waited: hold it again
@@ -208,12 +211,12 @@ class EngineBatch:
                     if self._yielded is not None and reserved is not None and self._yielded[0] == reserved:
                         slot, slot_gen, reserved, reserved_gen = reserved, reserved_gen, None, None
                     elif reserved is not None:              # did not give way: release the slot
-                        if self.gen == reserved_gen:
-                            self._solo_kept(solo_slot, run_size, out[run0:], cancelled=cancel.is_set())
-                            if solo_slot is not None:
-                                note(solo_slot)
-                                self.stamp_slot(stamps, solo_slot)
-                            with self.slot_cv:
+                        with self.slot_cv:
+                            if owns(reserved, reserved_gen):
+                                self._solo_kept(solo_slot, run_size, out[run0:], cancelled=cancel.is_set())
+                                if solo_slot is not None:
+                                    note(solo_slot)
+                                    self.stamp_slot(stamps, solo_slot)
                                 self.slot_busy[reserved] = False
                                 self.slot_cv.notify_all()
                         reserved, reserved_gen = None, None
@@ -424,22 +427,28 @@ class EngineBatch:
                     return
                 going_solo = False
                 slot_lp: list = []                       # BP lines waiting for their BT line
-                proc, q = self.proc, self.slot_q[slot]
+                # Slot numbers are reused after a restart. Keep the queue and every BSTOP on the same child.
+                run = self._run
+                if self.gen != slot_gen or getattr(self, "starting", False):
+                    raise EngineDied("the engine restarted during the request")
+                target = run.proc, run.wlock
                 clock = ProgressDeadline(self.silence_s)
-                pump = ProgressPump(q, clock, lambda: getattr(self, "batch_progress", 0.0))
+                pump = ProgressPump(run.slot_q[slot], clock, lambda: run.batch_progress)
                 beat = time.monotonic()
                 while True:
                     if not stop_sent and not going_solo and stop_soon is not None and stop_soon.is_set():
-                        self._send(f"BSTOP {slot}")             # the windows under way still come, then BDONE
+                        self._send(f"BSTOP {slot}", target=target)             # the windows under way still come, then BDONE
                         stop_sent = True
                     try:
                         line = pump.next()
                     except DeadlinePassed:
                         phase = "none"
-                        raise self._batch_timeout(proc, f"the engine stopped answering batch slot {slot}")
+                        raise self._batch_timeout(target[0], f"the engine stopped answering batch slot {slot}")
+                    if self._run is not run:
+                        raise EngineDied("the engine restarted during the request")
                     if line is _NO_LINE:               # no line within the wait: heartbeat/cancel only
                         if cancel.is_set() and not stop_sent:
-                            self._send(f"BSTOP {slot}")
+                            self._send(f"BSTOP {slot}", target=target)
                             stop_sent = True
                         if time.monotonic() - beat >= 10.0:
                             beat = time.monotonic()
@@ -468,27 +477,32 @@ class EngineBatch:
                                 out.append(t)
                                 if cancel.is_set():
                                     if not stop_sent:
-                                        self._send(f"BSTOP {slot}")
+                                        self._send(f"BSTOP {slot}", target=target)
                                         stop_sent = True
                                     continue
                                 burst_state.more = k + 1 < n_tok
                                 yield t
+                                if self._run is not run:      # a client may pause partway through a window
+                                    raise EngineDied("the engine restarted during the request")
                         finally:
                             burst_state.more = False
                         if not going_solo and not stop_sent and not cancel.is_set() and \
                                 self._may_go_solo(cap_limit - len(out), solo_again, embeddings):
-                            self._send(f"BSTOP {slot}")         # alone now: continue solo
+                            self._send(f"BSTOP {slot}", target=target)         # alone now: continue solo
                             going_solo = True
                     elif line.startswith("BDONE "):
                         phase = "none"
                         f = line.split()
-                        self._note_bdone(slot, f)
-                        self._bdone_last(f)
-                        self._check_bdone(slot, f, received, cancel.is_set(), stop_sent or going_solo)
-                        # the slot holds the prompt and every token fed (all but the last)
-                        self._hold(slot, size() + received - 1 if received else 0, cancelled=cancel.is_set())
-                        note(slot)
-                        self.stamp_slot(stamps, slot)       # this request's next pass looks for its conversation here
+                        with self.slot_cv:
+                            if not owns(slot, slot_gen):
+                                raise EngineDied("the engine restarted during the request")
+                            self._note_bdone(slot, f)
+                            self._bdone_last(f)
+                            self._check_bdone(slot, f, received, cancel.is_set(), stop_sent or going_solo)
+                            # the slot holds the prompt and every token fed (all but the last)
+                            self._hold(slot, size() + received - 1 if received else 0, cancelled=cancel.is_set())
+                            note(slot)
+                            self.stamp_slot(stamps, slot)       # this request's next pass looks for its conversation here
                         again = (going_solo and f[3] == "cancel" and not cancel.is_set() and len(out) < cap_limit
                                  and not (out and out[-1] in self.eos_ids())
                                  and not (stop_soon is not None and stop_soon.is_set()))
@@ -497,9 +511,9 @@ class EngineBatch:
                             stamp_eff()
                         if again:
                             # continue on the solo path
-                            if self.gen == slot_gen:
-                                self.slot_used[slot] = time.time()
-                                with self.slot_cv:
+                            with self.slot_cv:
+                                if owns(slot, slot_gen):
+                                    self.slot_used[slot] = time.time()
                                     self.slot_busy[slot] = False
                                     self.slot_cv.notify_all()
                             slot, slot_gen = None, None
@@ -539,28 +553,30 @@ class EngineBatch:
                 pass
             if holding:
                 self._release_control()
-            if reserved is not None and self.gen == reserved_gen:
-                if reserved == solo_slot:
-                    self._solo_kept(solo_slot, run_size, out[run0:], cancelled=cancel.is_set())
-                with self.slot_cv:
+            with self.slot_cv:
+                if owns(reserved, reserved_gen):
+                    if reserved == solo_slot:
+                        self._solo_kept(solo_slot, run_size, out[run0:], cancelled=cancel.is_set())
                     self.slot_busy[reserved] = False
                     self.slot_cv.notify_all()
-            if slot is not None and self.gen == slot_gen:
-                self.slot_used[slot] = time.time()
-                if phase == "slot":
-                    self._hold(slot, 0)
-                    f = self._release_slot_when_done(slot, size(), wait_s=self.BDONE_WAIT_S, cancel=cancel,
-                                                     born=slot_gen, received=received)
-                    if f is not None:
-                        self._bdone_last(f)
-                        self._carry_run(carry, first, last0, True)
-                        stamp_eff()
-                    elif isinstance(self.last, dict):
-                        # the BDONE is still to come: the counts of the DONE before it are not this request's
-                        for k in ("drafts_accepted", "drafts_offered", "windows"):
-                            self.last.pop(k, None)
-                        carry[:] = [0, 0, 0]
-                else:
-                    with self.slot_cv:
+                drain_slot = False
+                if owns(slot, slot_gen):
+                    self.slot_used[slot] = time.time()
+                    if phase == "slot":
+                        self._hold(slot, 0)
+                        drain_slot = True
+                    else:
                         self.slot_busy[slot] = False
                         self.slot_cv.notify_all()
+            if drain_slot:                         # wait outside slot_cv, the reader needs it too
+                f = self._release_slot_when_done(slot, size(), wait_s=self.BDONE_WAIT_S, cancel=cancel,
+                                                 born=slot_gen, received=received)
+                if f is not None:
+                    self._bdone_last(f)
+                    self._carry_run(carry, first, last0, True)
+                    stamp_eff()
+                elif isinstance(self.last, dict):
+                    # the BDONE is still to come: the counts of the DONE before it are not this request's
+                    for k in ("drafts_accepted", "drafts_offered", "windows"):
+                        self.last.pop(k, None)
+                    carry[:] = [0, 0, 0]
