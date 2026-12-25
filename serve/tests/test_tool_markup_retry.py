@@ -141,6 +141,14 @@ class Retry(unittest.TestCase):
                 if not tail:
                     self.assertEqual(text.strip(), "answer text.")
 
+    def test_empty_retry_restores_dead_markup_as_text_once(self):
+        for stream, prefix, closer in itertools.product((False, True), ("", "Checking.\n"), ("", "</tool_call>")):
+            with self.subTest(stream=stream, prefix=prefix, closer=closer):
+                reply = prefix + "<tool_call>\nnot-a-call\n" + closer
+                engine, text, calls, done, _ = self.run_reply([reply, ""], stream_tools=stream)
+                self.assertEqual(len(engine.prompts), 2)
+                self.assertEqual((text, calls, done["finish"]), (reply, [], "stop"))
+
     def test_the_report_names_what_the_retry_could_not_fix(self):
         # no room for the note: the reply goes out as it is, and the done line says what it ends in
         engine, text, calls, done, _ = self.run_reply([STRAY], max_tokens=300)
