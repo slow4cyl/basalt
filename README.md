@@ -6,6 +6,8 @@ An independent fork of [Basalt](https://github.com/jesdga95/basalt) for **Mistra
 
 [**Get the release**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.4) · [Setup and results](docs/mistral5-nano-5090.md) · [Changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
 
+**[After R4 · contributors and source commits](docs/mistral5-nano-5090/credits.md#combined-nano-changes-after-r4)** — This branch adapts five Basalt pull requests and two changes from Basalt Turbo. It updates copying, tool calls, cancellation, cache reporting and recovery from a CUDA allocation failure. To build these changes, use `--branch nano/r4-combined` in the quick start below. The command as printed selects the R4 release.
+
 **[Christmas update · R4](docs/mistral5-nano-5090/r4.md)** brings smoother handling of queued text, fixes two cases where tool calls could corrupt or lose a reply, and protects the GPU memory reserve. One step of large document reads took **2.39% less time** on the RTX 5090. The charts below cover the earlier R3 release.
 
 ## Why Nano?

@@ -129,3 +129,34 @@ The [R4 changes](r4.md) adapt these contributions to the single-card Nano code. 
 | [#4290](https://github.com/jesdga95/basalt/pull/4290) | [hvboq](https://github.com/hvboq) | [`29c2bc03f3`](https://github.com/jesdga95/basalt/commit/29c2bc03f36d927b29a644beccef7eb0011a53c3) | [Live free-memory check only](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/e265e9ed55af5d9a73c3c208eb5e769704004f06) |
 
 [slow4cyl](https://github.com/slow4cyl) integrated the changes with assistance from OpenAI Codex. The source archive includes a [machine-readable credit list](../../tools/nano-5090/revision.json), the [Basalt MIT license](../../LICENSE) and the [third-party notices](../../THIRD_PARTY_LICENSES). Both R4 update patches include these contributor and source references.
+
+## Combined Nano changes after R4
+
+This work builds on [Christmas R4](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/32453104275d7f3660663404d1484ce74e970423) and the Basalt engine by [Jesús Gulfo](https://github.com/jesdga95) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors). The links below identify the revisions used here, even if a pull request changes later.
+
+### Basalt pull requests
+
+| Contributor | Original work and revisions | What Nano uses |
+|---|---|---|
+| [JacobME-oss](https://github.com/JacobME-oss) | [#4590](https://github.com/jesdga95/basalt/pull/4590) · [a4bf204387](https://github.com/jesdga95/basalt/commit/a4bf20438753dab57a07d6b1b4e749d618044b25) | Adjust how many tokens to copy at once for sampled and grammar-constrained replies. Track sampled and greedy results separately. Nano keeps R4’s trusted 16- and 32-row copies, forecasts and memory limits. |
+| [Jay Rodge (jayrodge)](https://github.com/jayrodge) | [#4598](https://github.com/jesdga95/basalt/pull/4598) · [f17a9f4108](https://github.com/jesdga95/basalt/commit/f17a9f410892a797d25c480375319c639a466a86) · [265d5b4f39](https://github.com/jesdga95/basalt/commit/265d5b4f39be379df5eb5044d411e42ebc947624) | Check who owns a batch slot under the same lock used to release it. A delayed cancellation can no longer stop a request in a replacement worker. |
+| [tabipsami](https://github.com/tabipsami) | [#4614](https://github.com/jesdga95/basalt/pull/4614) · [c9a44428fd](https://github.com/jesdga95/basalt/commit/c9a44428fddeb4bf595ba32bef80852fac62baf9) | Report the reused prefix in `/slots` during prompt processing as soon as the engine sends `RESUME`. The follow-up below covers fast reads. |
+| [jamessmhong-droid](https://github.com/jamessmhong-droid), [redrumrider](https://github.com/redrumrider) and Claude Opus 5.6 | [#4616](https://github.com/jesdga95/basalt/pull/4616) · [185b79e70b](https://github.com/jesdga95/basalt/commit/185b79e70bf7dedf81dd49232fd29d3b56f89d77) | Check tool names against the tools offered for the request and reject repeated JSON argument keys, including nested keys. |
+| [Antti Puurula (anttttti)](https://github.com/anttttti) | [#4622](https://github.com/jesdga95/basalt/pull/4622) · [5022ff144b](https://github.com/jesdga95/basalt/commit/5022ff144b890a003c4df301238d75a9524f1c5f) | If CUDA runs out of memory while instantiating the draft graph, release the failed graph, synchronize and run the draft directly. This fallback applies before launch. |
+
+### Tool parser and regression tests
+
+[redrumrider’s report and proposed patch in #4522](https://github.com/jesdga95/basalt/issues/4522) supplied the parser change, fixtures and initial regression cases for #4616. [jamessmhong-droid](https://github.com/jamessmhong-droid) extended those tests to nested and escaped duplicate keys and retry ordering, and updated the documentation.
+
+[Dy_Xer (TheDyXer)](https://github.com/TheDyXer) established the rule that tool-shaped text stays text when the client offers no tools in [#4234](https://github.com/jesdga95/basalt/pull/4234). The [first patch](https://github.com/jesdga95/basalt/commit/88d892f57f31df38f98d06c71a6087e7acad3b00) covered other models. The [second patch](https://github.com/jesdga95/basalt/commit/256db135ed71acf5c3b49a673bc26eb3fe1d0cde) added the Mistral 5 behavior used here. Both the [upstream merge](https://github.com/jesdga95/basalt/commit/b134da3f143e53241d908f79bc790245f2bfe591) and #4616 credit Claude Opus 5.6 as co-author.
+
+### Basalt Turbo and the tokenizer
+
+- [iostream-dev](https://github.com/iostream-dev) published the [Basalt Turbo v0.11 implementation](https://github.com/iostream-dev/basalt-turbo-v0.11/commit/27d722d635f941cf09fa55e1a402cdcbd533ec52). Nano adapts its check before neural drafting. When the grammar accepts an entire eligible copy, the engine can skip a redundant draft. Nano keeps its 32-row limit.
+- [huimengya’s basalt-5060ti-turbo](https://github.com/huimengya/basalt-5060ti-turbo) introduced the [single-byte tokenizer shortcut](https://github.com/huimengya/basalt-5060ti-turbo/commit/96aa668d6331ce0d61b275930b723e367c7636a4). That commit lists Codex as author. The [Turbo credits](https://github.com/iostream-dev/basalt-turbo-v0.11/blob/6cf8317b3d6c3410c28a5758ba8787e66fadfca1/CREDITS.md) trace the port to this source. Nano reserves output space for short proposals, looks up single bytes directly and appends a lone token without a range copy.
+
+### Fork integration
+
+[slow4cyl](https://github.com/slow4cyl) integrated and checked the changes for Mistral 5 Nano on one RTX 5090 with assistance from OpenAI Codex. The [combined commit](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/d0a61204ee1e85c17a0bf85e3394d01db6153887) records the source revisions and co-authors. A [follow-up to #4614](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/4b813b7854021d10264069b00a462543cc4e0af9) reports cached tokens immediately even when a fast read finishes without a progress update.
+
+Basalt, [Basalt Turbo v0.11](https://github.com/iostream-dev/basalt-turbo-v0.11/blob/27d722d635f941cf09fa55e1a402cdcbd533ec52/LICENSE) and [basalt-5060ti-turbo](https://github.com/huimengya/basalt-5060ti-turbo/blob/96aa668d6331ce0d61b275930b723e367c7636a4/LICENSE) share the [MIT license](../../LICENSE), copyright © 2026 Jesús Gulfo. The [third-party notices](../../THIRD_PARTY_LICENSES) and the model and conversion credits above still apply.
