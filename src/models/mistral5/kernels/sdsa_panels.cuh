@@ -179,6 +179,86 @@ __global__ void __launch_bounds__(256) idx_panel_scores_kernel(
     }
 }
 
+// Full scoring only. Adapted from Noir-Lime's Basalt #4561 (17776a6f8).
+// Each query group keeps its operands live while the next panel is in flight.
+// Both halves are aligned, including the scales at the end of each panel.
+__device__ __forceinline__ void dense_panel_issue(uint32_t* dst, const uint32_t* src) {
+#pragma unroll
+    for (int j = 0; j < 4; ++j) {
+        const int offset = 4 * (j * 256 + threadIdx.x);
+        cp_async16(dst + offset, src + offset, 16);
+    }
+    if (threadIdx.x < kKeyPanel) {
+        const int offset = 4096 + threadIdx.x;
+        cp_async4(dst + offset, src + offset, 4);
+    }
+    cp_async_commit();
+}
+
+__global__ void __launch_bounds__(256, 2) idx_dense_pipeline_kernel(
+    const uint4* __restrict__ query, const float* __restrict__ qw, const int32_t* __restrict__ pos, int top_k,
+    const uint32_t* __restrict__ panel, float* __restrict__ scores, int64_t ld, int tiles) {
+    bk::pdl_wait();
+    const int lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
+    const int g = lane >> 2, t = lane & 3;
+    const int q = (int) blockIdx.y, r0 = 32 * q;
+    const int last = __reduce_max_sync(0xffffffffu, pos[r0 + lane]) + 1;
+    const int count = min(tiles, (last + kKeyPanel - 1) / kKeyPanel);
+    const int first_tile = (int) blockIdx.x, stride = (int) gridDim.x;
+    if (first_tile >= count || last <= top_k) return;
+
+    __shared__ __align__(16) uint32_t key[2][kPanelWords];
+    dense_panel_issue(key[0], panel + (size_t) first_tile * kPanelWords);
+    uint4 packed[4];
+#pragma unroll
+    for (int step = 0; step < 4; ++step)
+        packed[step] = query[(((size_t) q * 8 + warp) * 4 + step) * 32 + lane];
+    const int h = (g & 1) * 2, r = r0 + 4 * warp + (g >> 1);
+    const int n = pos[r] + 1;
+    const float w0 = qw[(size_t) r * 4 + h], w1 = qw[(size_t) r * 4 + h + 1];
+    int b = 0;
+#pragma unroll 1
+    for (int tile = first_tile; tile < count; tile += stride, b ^= 1) {
+        const int next_tile = tile + stride;
+        cp_async_wait_all();
+        // This barrier also retires the other buffer's previous readers.
+        __syncthreads();
+        if (next_tile < count) dense_panel_issue(key[b ^ 1], panel + (size_t) next_tile * kPanelWords);
+        float acc[16][4] = {};
+#pragma unroll
+        for (int step = 0; step < 4; ++step) {
+            uint32_t a[4] = {packed[step].x, packed[step].y, packed[step].z, packed[step].w};
+#pragma unroll
+            for (int j = 0; j < 16; ++j) {
+                const int i = step * 1024 + j * 32 + lane;
+                mma_e4m3(acc[j], a, key[b][i], key[b][i + 512]);
+            }
+        }
+#pragma unroll
+        for (int j = 0; j < 16; j += 2) {
+            const int kk = j * 8 + (g & 1) * 8 + 2 * t;
+            float v[2];
+#pragma unroll
+            for (int e = 0; e < 2; ++e) {
+                const float first = __fadd_rn(__fmul_rn(w0, fmaxf(acc[j][e], 0.f)),
+                                              __fmul_rn(w1, fmaxf(acc[j][2 + e], 0.f)));
+                const float next = __fadd_rn(__fmul_rn(w0, fmaxf(acc[j + 1][e], 0.f)),
+                                             __fmul_rn(w1, fmaxf(acc[j + 1][2 + e], 0.f)));
+                // Adjacent groups of four lanes exchange one partial each.
+                // The group writing the even key stripe takes the left result.
+                const float other = __shfl_xor_sync(0xffffffffu, h ? first : next, 4);
+                v[e] = __fmul_rn(__fadd_rn(h ? next : first, other), __uint_as_float(key[b][4096 + kk + e]));
+            }
+            const int k = tile * kKeyPanel + kk;
+            if (n > top_k && k < n) {
+                float* dst = scores + (size_t) r * ld + k;
+                if (k + 1 < n) *reinterpret_cast<float2*>(dst) = make_float2(v[0], v[1]);
+                else *dst = v[0];
+            }
+        }
+    }
+}
+
 // Select the high bits first. If a bin fills the remaining places exactly,
 // lower bits cannot change membership. Only the final tie needs a position.
 template <int N>

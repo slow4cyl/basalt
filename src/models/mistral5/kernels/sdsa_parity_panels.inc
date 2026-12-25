@@ -57,7 +57,8 @@ void fill_sentinel_f32(float* dst, size_t n, float val, cudaStream_t st) {
 void test_idx_panels_parity(cudaStream_t st) {
     constexpr int kH = 4;
     constexpr int kMaxRows = 1024;
-    constexpr int64_t kMaxKeys = 65536;
+    constexpr int64_t kStridedKeys = 65536;
+    constexpr int64_t kMaxKeys = 262144;
     constexpr float kSent = -12345.0f;
 
     auto q_raw = rnd((size_t) kMaxRows * kH * kIdxDim, -2.f, 2.f, 701);
@@ -72,7 +73,7 @@ void test_idx_panels_parity(cudaStream_t st) {
     packed.cs = 0;
     packed.idx = zeros<uint8_t>((size_t) kMaxKeys * kIdxRowBytes);
     strided.cs = 720;
-    strided.idx = zeros<uint8_t>((size_t) kMaxKeys * (size_t) strided.cs);
+    strided.idx = zeros<uint8_t>((size_t) kStridedKeys * (size_t) strided.cs);
 
     float* d_kw = dev(kw_raw);
     float* d_kn = dev(kn);
@@ -83,12 +84,13 @@ void test_idx_panels_parity(cudaStream_t st) {
     float* d_qw = zeros<float>((size_t) kMaxRows * kH);
     idx_prepare(nullptr, d_kw, kIdxDim + kH, d_kn, d_kb, 1e-6f, d_kpos, (int) kMaxKeys, 0, 0.04419417f, packed,
                 nullptr, nullptr, st);
-    idx_prepare(nullptr, d_kw, kIdxDim + kH, d_kn, d_kb, 1e-6f, d_kpos, (int) kMaxKeys, 0, 0.04419417f, strided,
+    idx_prepare(nullptr, d_kw, kIdxDim + kH, d_kn, d_kb, 1e-6f, d_kpos, (int) kStridedKeys, 0, 0.04419417f, strided,
                 nullptr, nullptr, st);
     idx_prepare(d_q, d_kw, kIdxDim + kH, d_kn, d_kb, 1e-6f, d_kpos, kMaxRows, kH, 0.04419417f, packed, d_qf, d_qw, st);
     ck(cudaStreamSynchronize(st), "panels prepare");
 
-    const size_t max_sc = (size_t) kMaxRows * (size_t) kMaxKeys;
+    // Long panels have only 64 rows. Keep the original score scratch bound.
+    const size_t max_sc = (size_t) kMaxRows * (size_t) kStridedKeys;
     float* d_ref = zeros<float>(max_sc);
     float* d_got = zeros<float>(max_sc);
     uint32_t* d_kpan = zeros<uint32_t>(idx_panel_key_bytes((int) kMaxKeys) / sizeof(uint32_t));
@@ -101,6 +103,7 @@ void test_idx_panels_parity(cudaStream_t st) {
         int top_k;
         int pos0;
         int cs_mode;
+        int64_t pitch = 0;
     };
     const std::vector<Case> cases = {
         {32, 2048, 512, 0, 0},
@@ -115,11 +118,20 @@ void test_idx_panels_parity(cudaStream_t st) {
         {1024, 16384, 2048, 15000, 0},   // > 32 MiB (.cs)
         {1024, 65536, 2048, 64512, 0},   // > 32 MiB (.cs)
         {1024, 65536, 2048, 64512, 1},   // > 32 MiB (.cs), strided pooled cache
+        // Check both sides of the pipeline cutoff with a padded score buffer.
+        {64, 229376, 2048, 229312, 0, 262144},
+        {64, 229377, 2048, 229313, 0, 262144},
+        {64, 262144, 2048, 262080, 0, 262144},
     };
 
     for (const Case& cs : cases) {
         const SdsaCache& c = cs.cs_mode == 0 ? packed : strided;
-        const int64_t ld = (cs.keys + 1) & ~(int64_t) 1;   // even ld
+        const int64_t ld = cs.pitch ? cs.pitch : ((cs.keys + 1) & ~(int64_t) 1);
+        if (cs.rows > kMaxRows || ld < cs.keys || (size_t) cs.rows * ld > max_sc ||
+            cs.keys > (cs.cs_mode ? kStridedKeys : kMaxKeys)) {
+            expect(false, "panel fixture bounds");
+            continue;
+        }
         std::vector<int32_t> pos_h((size_t) cs.rows);
         for (int r = 0; r < cs.rows; ++r) {
             const int64_t p = (int64_t) cs.pos0 + r;
@@ -143,11 +155,10 @@ void test_idx_panels_parity(cudaStream_t st) {
         const auto h_ref = host(d_ref, sc_n);
         const auto h_got = host(d_got, sc_n);
         const PanelCmp cmp = compare_scores_bits(h_ref, h_got, pos_h, cs.rows, ld, cs.top_k, kSent);
-        const bool is_cs = (uint64_t) cs.rows * (uint64_t) ld * sizeof(float) > (32ull << 20);
         char msg[220];
         std::snprintf(msg, sizeof(msg),
-                      "idx_panels R=%d keys=%lld ld=%lld top_k=%d pos0=%d strided=%d cs=%d (diffs=%zu/%zu oob=%zu max_abs=%.3e max_ulp=%u)",
-                      cs.rows, (long long) cs.keys, (long long) ld, cs.top_k, cs.pos0, cs.cs_mode, (int) is_cs,
+                      "idx_panels R=%d keys=%lld ld=%lld top_k=%d pos0=%d strided=%d (diffs=%zu/%zu oob=%zu max_abs=%.3e max_ulp=%u)",
+                      cs.rows, (long long) cs.keys, (long long) ld, cs.top_k, cs.pos0, cs.cs_mode,
                       cmp.diffs, cmp.checked, cmp.oob_diffs, cmp.max_abs, cmp.max_ulp);
         std::printf("%s\n", msg);
         expect(cmp.diffs == 0 && cmp.oob_diffs == 0, msg);

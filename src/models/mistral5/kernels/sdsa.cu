@@ -438,8 +438,7 @@ int attn_chunks(int top_k, int64_t max_keys) {
     return (int) ((nk + kAttnChunk - 1) / kAttnChunk);
 }
 
-int multiprocessors(cudaStream_t stream) {
-    static std::atomic<int> known[64];
+int stream_device(cudaStream_t stream) {
     int dev = -1;
 #if CUDART_VERSION >= 12080
     if (stream != nullptr && stream != cudaStreamLegacy && stream != cudaStreamPerThread) {
@@ -459,9 +458,15 @@ int multiprocessors(cudaStream_t stream) {
 #endif
     if (dev < 0 && cudaGetDevice(&dev) != cudaSuccess) {
         (void) cudaGetLastError();
-        return 1;
+        return -1;
     }
-    if (dev < 0 || dev >= 64) return 1;
+    return dev >= 0 && dev < 64 ? dev : -1;
+}
+
+int multiprocessors(cudaStream_t stream) {
+    static std::atomic<int> known[64];
+    const int dev = stream_device(stream);
+    if (dev < 0) return 1;
     int v = known[dev].load(std::memory_order_acquire);
     if (v == 0) {
         int sms = 0;
@@ -474,6 +479,28 @@ int multiprocessors(cudaStream_t stream) {
         known[dev].store(v, std::memory_order_release);
     }
     return v;
+}
+
+// Only the final full 64 MiB slices can use the cached-store pipeline. Screened
+// groups and partial rows keep their existing allocation and launch policy.
+bool dense_pipeline_device(cudaStream_t stream) {
+    static std::atomic<int> ready[64];
+    const int dev = stream_device(stream);
+    if (dev < 0) return false;
+    int decision = ready[dev].load(std::memory_order_acquire);
+    if (!decision) {
+        int major = 0, minor = 0, sm = 0, l2 = 0;
+        if (cudaDeviceGetAttribute(&major, cudaDevAttrComputeCapabilityMajor, dev) != cudaSuccess ||
+            cudaDeviceGetAttribute(&minor, cudaDevAttrComputeCapabilityMinor, dev) != cudaSuccess ||
+            cudaDeviceGetAttribute(&sm, cudaDevAttrMultiProcessorCount, dev) != cudaSuccess ||
+            cudaDeviceGetAttribute(&l2, cudaDevAttrL2CacheSize, dev) != cudaSuccess) {
+            (void) cudaGetLastError();
+            return false;
+        }
+        decision = major == 12 && minor == 0 && sm == 170 && l2 >= (96 << 20) ? 1 : -1;
+        ready[dev].store(decision, std::memory_order_release);
+    }
+    return decision > 0;
 }
 
 int top_chunks(int rows, int top_k, int64_t max_keys, cudaStream_t stream) {
@@ -594,6 +621,18 @@ void idx_panel_scores(const float* queries, const float* qw, const int32_t* pos,
                       const uint32_t* keys, int live, float* scores, int64_t ld, void* stream) {
     if (rows <= 0 || live <= top_k) return;
     if (rows % 32 != 0) throw std::runtime_error("mistral5 idx_panel_scores: rows must be a multiple of 32");
+    const bool dense = rows == 64 && ld == 262144;
+    if (dense && top_k == kPanelTop && live <= ld && live > 229376 &&
+        !(((uintptr_t) keys | (uintptr_t) queries | (uintptr_t) scores) & 15u) &&
+        dense_pipeline_device((cudaStream_t) stream)) {
+        const int tiles = (live + kKeyPanel - 1) / kKeyPanel;
+        const int groups = rows / 32;
+        const dim3 grid((unsigned) std::min(tiles, 2 * 170 / groups), (unsigned) groups);
+        bk::launch_pdl(idx_dense_pipeline_kernel, grid, dim3(256), 0, (cudaStream_t) stream,
+                       reinterpret_cast<const uint4*>(queries), qw, pos, top_k, keys, scores, ld, tiles);
+        check("idx_panel_scores");
+        return;
+    }
     const dim3 grid((unsigned) ((live + kKeyPanel - 1) / kKeyPanel), (unsigned) (rows / 32));
     const bool cs = (uint64_t) rows * (uint64_t) ld * sizeof(float) > (32ull << 20);
     bk::launch_pdl(cs ? idx_panel_scores_kernel<true> : idx_panel_scores_kernel<false>, grid, dim3(256), 0,
