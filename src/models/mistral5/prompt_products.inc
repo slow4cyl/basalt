@@ -105,10 +105,24 @@ void PromptPath::route(const float* x, int rows, const uint16_t* router, const f
     bk::router_select(rlog, bias, rows, ra, ids, rw, st);
 }
 
+bool PromptPath::batched_scan(int rows, bool parallel) {
+    if (!scan_batch_ || rows < 2048 || rows > rows_) return false;
+    if (!scan_reported_) {
+        basalt::log::info("basalt mistral5", "gdp scan fp32: %d rows (%d heads, %s)",
+                          rows, m_.geo().gdp.heads, parallel ? "parallel" : "serial");
+        scan_reported_ = true;
+    }
+    return true;
+}
+
 float* PromptPath::scan_destination(int rows) const {
     // After the routing and GDP projections, the router plane can hold the gate. The scan
     // still owns conv, so a joined chunk cannot send the expert outputs to ex_rows there.
-    if (rows < 2048 || rows > rows_ || selective_rows_ || !staging_ || m_.slots() != 1 ||
+    // A single, two-bank FP8 read may run its ready group beside GDP.
+    // Leave CPU assistance, joined chunks and late rows on their normal paths.
+    if (selective_rows_ && (!scan_batch_ || rows != selective_rows_ || rows <= PromptHost::kLimit || assisted_ ||
+        w_->combine_early || m_.context() != (1 << 20) || m_.kv_fmt() != KvFmt::Fp8)) return nullptr;
+    if (rows < 2048 || rows > rows_ || !staging_ || m_.slots() != 1 ||
         !m_.tier()->peers().empty() || m_.tier()->spill().experts) return nullptr;
     const Geometry& g = m_.geo();
     if (g.n_embd != 3072 || g.n_used != 10 || g.n_latent != 768 || g.n_ff_exp != 4096 ||
@@ -122,19 +136,25 @@ float* PromptPath::scan_destination(int rows) const {
     return offset + bytes <= room ? w_->proj + offset / sizeof(float) : nullptr;
 }
 
-void PromptPath::latent(const float* lat, int rows, cudaStream_t st) {
+void PromptPath::latent(int l, const float* lat, const int32_t* ids, int rows, cudaStream_t st) {
     const int LT = m_.geo().n_latent;
     mx::quantize_tokens(lat, rows, LT, LT, xq_lat_, st);
+    // Start transfers before the mixer as usual. Its fork event publishes
+    // the sorted indices, split plan and ready prefix to the side stream.
+    if (selective_rows_) {
+        if (pending_ != -1) throw std::runtime_error("an expert group is still pending");
+        const auto& g = m_.geo();
+        bk::moe_sort(ids, rows, g.n_used, g.n_expert, eb_.sort_scr, eb_.bounds, eb_.tok, eb_.dst, nullptr, st);
+        ready_blocks_ = stage_active(l, rows, st);
+    }
 }
 
 void PromptPath::experts(int l, const int32_t* ids, int rows, float* out, cudaStream_t st) {
     const Geometry& g = m_.geo();
     const int NE = g.n_expert;
     if (selective_rows_) {
-        if (pending_ != -1) throw std::runtime_error("an expert group is still pending");
-        bk::moe_sort(ids, rows, g.n_used, NE, eb_.sort_scr, eb_.bounds, eb_.tok, eb_.dst, nullptr, st);
-        const int ready = stage_active(l, rows, st);
-        run_group(l, rows, out, eb_.split_plan, ready, st);
+        if (l != pending_ || rows != selective_rows_) throw std::runtime_error("wrong ready expert group");
+        run_group(l, rows, out, eb_.split_plan, ready_blocks_, st);
         return;
     } else if (staging_) {
         require_stage(cudaStreamWaitEvent(st, copied_[l & 1], 0));

@@ -282,7 +282,13 @@ void Session::gdp(Work& w, const BlockWeights& b, int rows, bool window, bool xq
                 cudaStreamWaitEvent(side_, fork_ev_, 0) != cudaSuccess)
                 throw std::runtime_error("mistral5: preparing the prompt scan");
         }
-        if (in_place) {
+        // This kernel stages 16 rows per barrier. Each head is independent.
+        // A full Nano block uses the same eight-lane FP32 reduction as the
+        // row-at-a-time scan. No peer operations or additional global buffers.
+        if (!split && !in_place && prompt_ && &w == &prompt_->work() &&
+            prompt_->batched_scan(rows, parallel != nullptr)) {
+            gdp_scan_prompt_tp2(w.conv, ab, lab, st, st, rows, s, w.go, stream_);
+        } else if (in_place) {
             gdp_scan_prompt(w.proj, P, ab, lab, st, st, rows, s, w.go, stream_);
         } else {
             int done = 0;
@@ -523,7 +529,7 @@ void Session::moe_start(Work& w, const MoeWeights& mw, const float* x, int rows,
     ra.n_expert = g_.n_expert, ra.n_embd = E, ra.k = k, ra.weight_scale = g_.routed_scale, ra.gate = bk::RouterGate::Sigmoid;
     if (w.prompt_rows(rows)) {   // a prompt chunk: the products on the tensor cores, every expert on the card or staged
         prompt_->route(x, rows, mw.router.w, mw.bias, ra, mw.lat_down.w, w.rlog, w.ids, w.rw, w.lat, stream_, packed);
-        prompt_->latent(w.lat, rows, stream_);
+        prompt_->latent(mw.layer, w.lat, w.ids, rows, stream_);
         if (!defer) prompt_products(w, mw, rows, w.ex_rows, stream_);
     } else {
         const int32_t* ids = moe_route(w, mw, x, rows, ring);

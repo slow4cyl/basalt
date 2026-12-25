@@ -205,6 +205,7 @@ void PromptPath::free_all() {
     shared_stage_ = false;
     stale_tables_ = false;
     selective_rows_ = 0;
+    scan_reported_ = false;
     *w_ = Work{};
     eb_ = ExpertBufs{};
     pass_streams_.clear();
@@ -232,6 +233,18 @@ void PromptPath::use(int s) {
 }
 
 bool PromptPath::begin(cudaStream_t st, int rows, bool& windows, std::string& err, bool text, bool small) {
+    // The 24-head launch uses 96 blocks. One block holds two batches of 16
+    // prepared rows (73,760 bytes, including the four shared barriers).
+    const auto& shape = m_.geo().gdp;
+    scan_batch_ = false;
+    if (text && rows >= 2048 && shape.heads == 24 && shape.n == 3 && shape.conv == 4 &&
+        m_.slots() == 1 && m_.tier()->peers().empty() && !m_.tier()->spill().experts) {
+        int card = 0;
+        cudaDeviceProp prop{};
+        scan_batch_ = cudaGetDevice(&card) == cudaSuccess && cudaGetDeviceProperties(&prop, card) == cudaSuccess &&
+                      prop.major == 12 && prop.minor == 0 && prop.multiProcessorCount >= 96 &&
+                      prop.sharedMemPerBlockOptin >= 73760;
+    }
     // the buffers' rows: the read's, in steps of kMinChunk, at most kMaxChunk
     if (!began_) fit_ = kMaxChunk;   // a fresh read tries the widest buffers again
     const int piece = std::clamp(rows, 1, kMaxChunk);

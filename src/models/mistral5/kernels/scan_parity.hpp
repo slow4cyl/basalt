@@ -6,6 +6,59 @@
 
 namespace basalt::models::mistral5::kernel_test {
 
+// Compare all 24 heads with a nonzero initial state. Include tails, both
+// state layouts and the two extremes of normal full-size chunks.
+inline bool test_full_head_batches() {
+    int device = 0;
+    cudaDeviceProp prop{};
+    if (cudaGetDevice(&device) != cudaSuccess || cudaGetDeviceProperties(&prop, device) != cudaSuccess) return false;
+    if (prop.major != 12 || prop.minor != 0 || prop.multiProcessorCount < 96 || prop.sharedMemPerBlockOptin < 73760)
+        return true;
+    const GdpShape g{};
+    const int R = 16384, C = g.conv_cols(), L = g.heads * (1 + g.n + g.rec_n()), O = g.out_cols();
+    const size_t S = (size_t) O * kGdpK;
+    if (g.heads != 24 || g.n != 3 || C != 16896 || L != 480) return false;
+    float* conv = dev(seeded_uniform((size_t) R * C, -0.0625f, 0.0625f, 435));
+    float* ab = dev(seeded_uniform((size_t) R * L, 0.10f, 0.95f, 143));
+    float* initial = dev(seeded_uniform(S, -0.25f, 0.25f, 731));
+    float* state = zeros<float>(S);
+    float* out = zeros<float>((size_t) R * O);
+    ck("single-card scan allocation");
+    gdp_gram(conv, C, ab, L, R, g, nullptr);
+    bool ok = true;
+    for (int rows : {2048, 2049, 4095, 8192, 10240, R}) {
+        const size_t y = (size_t) rows * O;
+        auto scan = [&](bool batch, bool alias) {
+            const float* src = alias ? state : initial;
+            if (batch) gdp_scan_prompt_tp2(conv, ab, L, src, state, rows, g, out, nullptr);
+            else gdp_scan_prompt(conv, C, ab, L, src, state, rows, g, out, nullptr);
+        };
+        scan(false, false);
+        const auto a = host(out, y), b = host(state, S);
+        for (bool alias : {false, true}) {
+            cudaMemset(out, 0xff, y * sizeof(float));
+            cudaMemset(state, 0xff, S * sizeof(float));
+            if (alias) cudaMemcpy(state, initial, S * sizeof(float), cudaMemcpyDeviceToDevice);
+            scan(true, alias);
+            const auto c = host(out, y), d = host(state, S);
+            ok &= !std::memcmp(a.data(), c.data(), y * sizeof(float)) &&
+                  !std::memcmp(b.data(), d.data(), S * sizeof(float));
+            ok &= std::all_of(c.begin(), c.end(), [](float x) { return std::isfinite(x); }) &&
+                  std::all_of(d.begin(), d.end(), [](float x) { return std::isfinite(x); });
+            ck("full-head scan parity");
+        }
+        if (rows == R || rows == 2048) {
+            const double one = time_us([&] { scan(false, false); }, 12);
+            const double many = time_us([&] { scan(true, false); }, 12);
+            const double bytes = (double) (rows * (C + 24 * 16 + O) + 2 * S) * sizeof(float);
+            std::printf("bench gdp fp32 H=24 R=%d row=%.2f us batch=%.2f us logical=%.1f/%.1f GB/s\n",
+                        rows, one, many, bytes / (1000 * one), bytes / (1000 * many));
+        }
+    }
+    cudaFree(conv), cudaFree(ab), cudaFree(initial), cudaFree(state), cudaFree(out);
+    return ok;
+}
+
 inline bool test_scan_bits() {
     constexpr int R = 129;
     Rng rng(87);
@@ -44,7 +97,7 @@ inline bool test_scan_bits() {
         cudaFree(split);
         cudaFree(conv), cudaFree(ab), cudaFree(state), cudaFree(out);
     }
-    return ok;
+    return ok && test_full_head_batches();
 }
 
 }  // namespace basalt::models::mistral5::kernel_test

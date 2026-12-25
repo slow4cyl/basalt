@@ -140,8 +140,10 @@ public:
                const uint16_t* lat_down, float* rlog, int32_t* ids, float* rw, float* lat, cudaStream_t st, bool packed);
     /// A disjoint destination for routed products during a prompt scan, or null for the serial path.
     float* scan_destination(int rows) const;
+    /// Batch 16 rows of a full-head FP32 prompt scan on a single SM 120 card.
+    bool batched_scan(int rows, bool parallel);
     /// A MoE layer's latent rows `lat` [rows][n_latent] rounded to its experts' MXFP8 input planes (lat_planes()).
-    void latent(const float* lat, int rows, cudaStream_t st);
+    void latent(int l, const float* lat, const int32_t* ids, int rows, cudaStream_t st);
     void* input_planes() const { return xq_; }
     const void* lat_planes() const { return xq_lat_; }
     /// The routed experts of MoE layer `l` on the planes latent() wrote: choices `ids` [rows][k] (expert_products) into
@@ -178,6 +180,8 @@ private:
     std::vector<void*> bufs_;
     bool began_ = false;
     bool stale_tables_ = false;
+    bool scan_batch_ = false;
+    bool scan_reported_ = false;
     int rows_ = 0;                      // the open buffers' rows
     int fit_ = kMaxChunk;               // the widest buffers the card had room for in this read
     // the buffers of the products
@@ -205,7 +209,7 @@ private:
     void refill_draft();
     bool first_pending_ = false;
     int selective_rows_ = 0;   // zero for the ordinary two-layer pipeline
-    int pending_ = -1, late_blocks_ = 0;
+    int pending_ = -1, ready_blocks_ = 0, late_blocks_ = 0;
     struct Staged {
         int k, expert;
         const uint8_t* host;      // null: homed on a second card (gpu-mode peer), copied in through bounce_
