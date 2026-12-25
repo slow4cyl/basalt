@@ -70,7 +70,7 @@ python3 docs/mistral5-nano-5090/upstream_chart.py --out figures
 
 ## Source archives and patches
 
-Download the [Christmas edition assets](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.4). The recommended archive is `basalt-zen5-5090-nano-0.11.0.4.tar.gz`. It includes the helper, templates and documentation. The separate `source.json` identifies the release tree, R4 engine and earlier R3 comparison builds.
+Download the [Christmas edition assets](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.5). The recommended archive is `basalt-zen5-5090-nano-0.11.0.5.tar.gz`. It includes the helper, templates and documentation. The separate `source.json` identifies the release tree, the R5 engine and server, the contributor records and the earlier R3 comparison builds.
 
 | Optional asset | Starting point | Result |
 | --- | --- | --- |
@@ -78,9 +78,11 @@ Download the [Christmas edition assets](https://github.com/slow4cyl/basalt-zen5-
 | `nano-r3.patch` | Preview 2 **engine** at `21ad71dc9f` | The same R3 source |
 | `nano-r4.patch` | Christmas R3 **release tag** at `f28030cbf5` | R4 engine and server at `aa0ba983f5` |
 | `nano-r4-source.patch` | Same Christmas R3 release tag | Full R4 release tree including packaging and guides |
+| `nano-r5.patch` | Christmas R4 **release tag** at `3245310427` | R5 engine and server at `4b813b7854` |
+| `nano-r5-source.patch` | Same Christmas R4 release tag | Full R5 release tree including packaging, results and guides |
 | [`nano-bf16-attention.patch`](nano-bf16-attention.patch) | R3 source or this release | Diagnostic BF16 attention products with FP8 KV storage. This changes arithmetic and was excluded from the measured binaries. |
 
-Choose one of the two R4 patches to update the R3 release tag. Apply it directly to that tag. For historical R3 builds, the first two patches in the table are alternatives. Neither uses the current upstream comparison revision as its base. To verify one in a clean, disposable checkout of its starting commit, download the corresponding patch beside the checkout and run
+To upgrade from R4, apply **one** R5 patch to the clean R4 release tag. Use `nano-r5-source.patch` to include the build metadata, results and documentation. The two R4 patches remain available to update the R3 release tag. For historical R3 builds, the first two patches in the table are alternatives. Neither uses the current upstream comparison revision as its base. To verify one in a clean, disposable checkout of its starting commit, download the corresponding patch beside the checkout and run
 
 ```bash
 git apply --check ../nano-engine.patch &&

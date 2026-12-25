@@ -10,6 +10,7 @@ The fork starts at [Basalt v0.11.0, `14a54d7236`](https://github.com/jesdga95/ba
 | [R2](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/10389b896bf910bd668ba000ca21605244c4986e) | Long prompt reads | Scores four groups of 32 queries together and shortens the time intermediate results occupy GPU registers. |
 | [R3](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/104b9ae2584fc3d3db9509ff756c1358cc4d2b1c) | FP8 cache, 1,048,576 positions | Uses complete groups inside a partial chunk. Saves an extra checkpoint for some plain-text documents. |
 | [R4](r4.md) | Streaming, tool calls and long reads on one GPU | Drains queued tokens, preserves tool text and retries, pipelines dense FP8 scoring on the 5090 and checks free memory on reopen. |
+| [R5](r5.md) | Copying, tool use and serving | Adapts the number of tokens copied at once, checks tool arguments, isolates cancellations, reports cache hits earlier and recovers from draft graph allocation failures. |
 
 ## R1 · Keep resident experts during cache growth
 

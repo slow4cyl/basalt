@@ -15,6 +15,10 @@ import tempfile
 R3_RELEASE = "f28030cbf5658a9da552e3c6a11888d605406dd1"
 R4 = "aa0ba983f59fe6fe0f8f855934a03d5228559f32"
 TREE4 = "8898e8803993dde5972c3c1897ede59e44f17bf7"
+R4_RELEASE = "32453104275d7f3660663404d1484ce74e970423"
+R5 = "4b813b7854021d10264069b00a462543cc4e0af9"
+TREE5 = "3e757dfa6c33721515ba56291fe56e0500d1f249"
+R5_NATIVE = "d0a61204ee1e85c17a0bf85e3394d01db6153887"
 PIN = "tools/nano-5090/revision.json"
 GUIDE = "docs/mistral5-nano-5090"
 REPO = "https://github.com/slow4cyl/basalt-zen5-5090-nano"
@@ -27,7 +31,8 @@ MAIN = "d7f166a2bbbbb36b6ff986a314fc6ddaad6be1f2"
 DIAGNOSTIC = "nano-bf16-attention.patch"
 CONFIGS = ("nano-64k.json", "nano-1m.json")
 DEFAULTS = ("upstream-results.json", "upstream-runs.csv", "measurements.json", "benchmarks.json", "context.csv",
-            "serve-results.json", "candidate-checks.json", "checks.json", "r4-checks.json")
+            "serve-results.json", "candidate-checks.json", "checks.json", "r4-checks.json",
+            "r5-checks.json", "r5-comparison.json", "r5-requests.csv")
 
 
 def require(ok, msg):
@@ -71,9 +76,18 @@ def private_index(repo, rev, tmp):
         git(db, "merge-base", "--is-ancestor", R3_RELEASE, R4)
         git(db, "merge-base", "--is-ancestor", R4, commit)
         pin = json.loads(git(db, "show", f"{commit}:{PIN}"))
-        require(pin["commit"] == R4 and pin["tree"] == TREE4 and
-                text(db, "rev-parse", R4 + "^{tree}") == TREE4, "unexpected R4 source tree")
-        anchor = R4
+        require(text(db, "rev-parse", R4 + "^{tree}") == TREE4, "unexpected R4 source tree")
+        if pin["commit"] == R5:
+            git(db, "merge-base", "--is-ancestor", R4_RELEASE, R5_NATIVE)
+            git(db, "merge-base", "--is-ancestor", R5, commit)
+            require(text(db, "rev-parse", R5 + "^") == R5_NATIVE and pin["native_commit"] == R5_NATIVE
+                    and text(db, "rev-parse", R5_NATIVE + "^{tree}") == pin["native_tree"]
+                    and text(db, "rev-parse", R5 + "^{tree}") == pin["tree"] == TREE5,
+                    "unexpected R5 source tree")
+            anchor = R5
+        else:
+            require(pin["commit"] == R4 and pin["tree"] == TREE4, "unexpected R4 revision")
+            anchor = R4
     changed = git(db, "diff", "--no-renames", "--name-only", "-z", anchor, commit).decode().split("\0")
     for name in filter(None, changed):
         require(name.startswith(("docs/", "assets/", "tools/nano-5090/", ".github/")) or
@@ -145,6 +159,23 @@ def apply(db, base, patch):
     return text(db, "write-tree")
 
 
+def update_patches(db, directory, result, number, base, full, revision):
+    credits = [f"{', '.join([row['author'], *row.get('coauthors', [])])} — {row['scope']}\n  {row['pull']} at {row['source_commit']}"
+               for row in revision["contributions"]]
+    for name, target in ((f"nano-r{number}.patch", revision["commit"]), (f"nano-r{number}-source.patch", full)):
+        patch = git(db, "diff", "--full-index", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames",
+                    base, target)
+        tree = text(db, "rev-parse", target + "^{tree}")
+        header = [f"Basalt Nano on Zen 5 and RTX 5090 · {name}", f"Base {REPO}/commit/{base}",
+                  f"Target {REPO}/commit/{target}", f"Target tree {tree}", "", *credits, "", ""]
+        patch = "\n".join(header).encode() + patch
+        require(apply(db, base, patch) == tree, f"incorrect tree for {name}")
+        require(not re.search(rb"^\+.*(?:/(?:home|Users)/[^/\s]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----)", patch, re.M),
+                f"review machine-specific additions in {name}")
+        (directory / name).write_bytes(patch)
+        result[name] = dict(base_commit=base, result_commit=target, result_tree=tree)
+
+
 def patches(db, commit, directory, pin):
     result = {}
     for name, base in (("nano-engine.patch", BASE), ("nano-r3.patch", EARLIER)):
@@ -160,20 +191,12 @@ def patches(db, commit, directory, pin):
     if pin:
         for info in result.values():
             info["result_commit"] = R3
-        credits = [f"{', '.join([row['author'], *row.get('coauthors', [])])} — {row['scope']}\n  {row['pull']} at {row['source_commit']}"
-                   for row in pin["contributions"]]
-        for name, target in (("nano-r4.patch", R4), ("nano-r4-source.patch", commit)):
-            patch = git(db, "diff", "--full-index", "--binary", "--no-ext-diff", "--no-textconv", "--no-renames",
-                        R3_RELEASE, target)
-            tree = text(db, "rev-parse", target + "^{tree}")
-            header = [f"Basalt Nano on Zen 5 and RTX 5090 · {name}", f"Base {REPO}/commit/{R3_RELEASE}",
-                      f"Target {REPO}/commit/{target}", f"Target tree {tree}", "", *credits, "", ""]
-            patch = "\n".join(header).encode() + patch
-            require(apply(db, R3_RELEASE, patch) == tree, f"incorrect tree for {name}")
-            require(not re.search(rb"^\+.*(?:/(?:home|Users)/[^/\s]+/|-----BEGIN [A-Z ]*PRIVATE KEY-----)", patch, re.M),
-                    f"review machine-specific additions in {name}")
-            (directory / name).write_bytes(patch)
-            result[name] = dict(base_commit=R3_RELEASE, result_commit=target, result_tree=tree)
+        if pin["commit"] == R5:
+            r4 = json.loads(git(db, "show", f"{R4_RELEASE}:{PIN}"))
+            update_patches(db, directory, result, 4, R3_RELEASE, R4_RELEASE, r4)
+            update_patches(db, directory, result, 5, R4_RELEASE, commit, pin)
+        else:
+            update_patches(db, directory, result, 4, R3_RELEASE, commit, pin)
     bf16 = git(db, "show", f"{commit}:{GUIDE}/{DIAGNOSTIC}")
     require(apply(db, R3, bf16) == "a8fa2ecb886e2b1d19c768ef640e6614b68928b7", "unexpected BF16 patch")
     diagnostic_tree = apply(db, commit, bf16)
@@ -226,7 +249,7 @@ def package(args):
         a, b = (comparisons["binaries"][k] for k in ("upstream", "preview"))
         require(a["commit"] == MAIN and b["commit"] == R3 and b["tree"] == TREE and
                 a["cmake"] == b["cmake"] and a["build"] == b["build"], "native comparison mismatch")
-        edition = 4 if pin else 3
+        edition = 5 if pin and pin["commit"] == R5 else 4 if pin else 3
         stem = f"basalt-zen5-5090-nano-0.11.0.{edition}"
         tar = dist / (stem + ".tar.gz")
         archive(db, commit, files, tar, stem, pin)
@@ -253,8 +276,17 @@ def package(args):
                           "profiled_build", "platform")
             manifest["r3_reference"] = {key: manifest.pop(key) for key in historical}
             manifest.update(date=text(db, "show", "-s", "--format=%cs", commit),
-                            engine_commit=R4, engine_tree=TREE4,
+                            engine_commit=pin["commit"], engine_tree=pin["tree"],
                             engine_inputs_sha256=pin["inputs_sha256"], contributions=pin["contributions"])
+        if edition == 5:
+            manifest.update(native_commit=pin["native_commit"], native_tree=pin["native_tree"],
+                            upgrade_from=R4_RELEASE, previous_contributions=json.loads(
+                                git(db, "show", f"{R4_RELEASE}:{PIN}"))["contributions"])
+            for name in ("r5-checks.json", "r5-comparison.json", "r5-requests.csv"):
+                require((dist / name).is_file(), f"missing R5 evidence {name}")
+            checks = json.loads((dist / "r5-checks.json").read_bytes())
+            require((checks["baseline"], checks["native"], checks["server"]) == (R4, R5_NATIVE, R5),
+                    "unexpected R5 measurement revisions")
         (dist / "source.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
         sums = "".join(f"{sha(p)}  {p.name}\n" for p in sorted(dist.iterdir()))
         (dist / "SHA256SUMS").write_text(sums)

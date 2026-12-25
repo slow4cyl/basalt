@@ -128,11 +128,11 @@ The [R4 changes](r4.md) adapt these contributions to the single-card Nano code. 
 | [#4581](https://github.com/jesdga95/basalt/pull/4581) | [itsmikeybee](https://github.com/itsmikeybee) | [`8928adfcda`](https://github.com/jesdga95/basalt/commit/8928adfcda59a8bca64dae77798b43305196265b) | [Restore FP8 expert copies under VRAM pressure](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/e265e9ed55af5d9a73c3c208eb5e769704004f06) |
 | [#4290](https://github.com/jesdga95/basalt/pull/4290) | [hvboq](https://github.com/hvboq) | [`29c2bc03f3`](https://github.com/jesdga95/basalt/commit/29c2bc03f36d927b29a644beccef7eb0011a53c3) | [Live free-memory check only](https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/e265e9ed55af5d9a73c3c208eb5e769704004f06) |
 
-[slow4cyl](https://github.com/slow4cyl) integrated the changes with assistance from OpenAI Codex. The source archive includes a [machine-readable credit list](../../tools/nano-5090/revision.json), the [Basalt MIT license](../../LICENSE) and the [third-party notices](../../THIRD_PARTY_LICENSES). Both R4 update patches include these contributor and source references.
+[slow4cyl](https://github.com/slow4cyl) integrated the changes with assistance from OpenAI Codex. The R4 source archive includes a [machine-readable credit list](https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.4/tools/nano-5090/revision.json), the [Basalt MIT license](../../LICENSE) and the [third-party notices](../../THIRD_PARTY_LICENSES). Both R4 update patches include these contributor and source references.
 
 ## Combined Nano changes after R4
 
-This work builds on [Christmas R4](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/32453104275d7f3660663404d1484ce74e970423) and the Basalt engine by [Jesús Gulfo](https://github.com/jesdga95) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors). The links below identify the revisions used here, even if a pull request changes later.
+The [R5 release](r5.md) includes a [machine-readable credit list](../../tools/nano-5090/revision.json). Both R5 upgrade patches carry contributor and source references. This work builds on [Christmas R4](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/32453104275d7f3660663404d1484ce74e970423) and the Basalt engine by [Jesús Gulfo](https://github.com/jesdga95) and [contributors](https://github.com/jesdga95/basalt/graphs/contributors). The links below identify the revisions used here, even if a pull request changes later.
 
 ### Basalt pull requests
 

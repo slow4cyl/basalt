@@ -4,11 +4,11 @@
 
 An independent fork of [Basalt](https://github.com/jesdga95/basalt) for **Mistral 5 Nano on AMD Zen 5 and one NVIDIA GeForce RTX 5090**. Run the OpenAI-compatible API or web UI locally with 64K or 1M context. Merry Christmas!
 
-[**Get the release**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.4) · [Setup and results](docs/mistral5-nano-5090.md) · [Changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
+[**Get R5**](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.5) · [Setup and results](docs/mistral5-nano-5090.md) · [Changes](docs/mistral5-nano-5090/changes.md) · [Credits](docs/mistral5-nano-5090/credits.md)
 
-**[After R4 · contributors and source commits](docs/mistral5-nano-5090/credits.md#combined-nano-changes-after-r4)** — This branch adapts five Basalt pull requests and two changes from Basalt Turbo. It updates copying, tool calls, cancellation, cache reporting and recovery from a CUDA allocation failure. To build these changes, use `--branch nano/r4-combined` in the quick start below. The command as printed selects the R4 release.
+**[Christmas update · R5](docs/mistral5-nano-5090/r5.md)** speeds up copying, checks tool calls, shows cached tokens earlier and keeps old cancellation requests from stopping a new worker. On one RTX 5090, the combined changes raised decode throughput **4.09%** across a mixed test of 38 requests per build. Copying improved most. The 48K document sequence ran slower in that mix. [Results and limits](docs/mistral5-nano-5090/r5.md#results) · [Contributors and original patches](docs/mistral5-nano-5090/credits.md#combined-nano-changes-after-r4)
 
-**[Christmas update · R4](docs/mistral5-nano-5090/r4.md)** brings smoother handling of queued text, fixes two cases where tool calls could corrupt or lose a reply, and protects the GPU memory reserve. One step of large document reads took **2.39% less time** on the RTX 5090. The charts below cover the earlier R3 release.
+[Christmas R4](docs/mistral5-nano-5090/r4.md) introduced the streaming, long-read and GPU memory changes. The upstream charts below cover the earlier R3 release.
 
 ## Why Nano?
 
@@ -19,7 +19,7 @@ I think Nano is the best model to run on an RTX 5090 right now. That’s why I b
 This is a **source release** for Linux x86-64. We used 32 GiB of VRAM and 48 GiB of system RAM. The 55.15 GiB [Nano Heretic pack](docs/mistral5-nano-5090/weights.md) is a separate download and conversion. Start with the [build requirements](docs/mistral5-nano-5090/build.md).
 
 ~~~bash
-git clone --depth 1 --branch v0.11.0-zen5-5090-nano.4 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
+git clone --depth 1 --branch v0.11.0-zen5-5090-nano.5 https://github.com/slow4cyl/basalt-zen5-5090-nano.git
 cd basalt-zen5-5090-nano
 ./build-nano
 uv sync --locked

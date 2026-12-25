@@ -1,55 +1,86 @@
 {
-  "commit": "aa0ba983f59fe6fe0f8f855934a03d5228559f32",
-  "tree": "8898e8803993dde5972c3c1897ede59e44f17bf7",
-  "inputs_sha256": "9bc1156f3e7b16a00c01490d1a061c1ba3ae2ab0f4cffd1df5ad8edecea59738",
+  "commit": "4b813b7854021d10264069b00a462543cc4e0af9",
+  "tree": "3e757dfa6c33721515ba56291fe56e0500d1f249",
+  "native_commit": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+  "native_tree": "9a469c043814007090fe683e113b32d721582d6c",
+  "inputs_sha256": "8049f26766709c26ab53e5a598c4d90291ab482b6a8f9185ea844503e1c5e0f7",
   "contributions": [
     {
-      "author": "danielc852",
-      "pull": "https://github.com/jesdga95/basalt/pull/4571",
-      "integrated": "46cbd0dd90de1e47e92575edd6af7218307ab188",
-      "scope": "UTF-8 tool markers",
-      "source_commit": "119c4e8965cf9108e4a12424c80ae3a8064bd8ac",
+      "author": "JacobME-oss",
+      "pull": "https://github.com/jesdga95/basalt/pull/4590",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Adaptive copying for sampled and grammar-constrained replies",
+      "source_commit": "a4bf20438753dab57a07d6b1b4e749d618044b25"
+    },
+    {
+      "author": "Jay Rodge (jayrodge)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4598",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Keep batch cancellations with the worker that owns the slot",
+      "source_commit": "f17a9f410892a797d25c480375319c639a466a86"
+    },
+    {
+      "author": "Jay Rodge (jayrodge)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4598",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Check slot ownership while holding the release lock",
+      "source_commit": "265d5b4f39be379df5eb5044d411e42ebc947624"
+    },
+    {
+      "author": "tabipsami",
+      "pull": "https://github.com/jesdga95/basalt/pull/4614",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Publish the reused prefix on /slots during prefill",
+      "source_commit": "c9a44428fddeb4bf595ba32bef80852fac62baf9"
+    },
+    {
+      "author": "Dy_Xer (TheDyXer)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4234",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Keep tool syntax as text when no tools are offered",
+      "source_commit": "256db135ed71acf5c3b49a673bc26eb3fe1d0cde",
       "coauthors": [
-        "redrumrider"
+        "Claude Opus 5.6"
       ]
     },
     {
-      "author": "Noir-Lime",
-      "pull": "https://github.com/jesdga95/basalt/pull/4470",
-      "integrated": "fe5daf129eddac07c9c3b8acaa1e335a5145b124",
-      "scope": "Streaming burst handling",
-      "source_commit": "29550836f0ca9edefb9f797805ef57405de1c4e6"
-    },
-    {
-      "author": "Noir-Lime",
-      "pull": "https://github.com/jesdga95/basalt/pull/4561",
-      "integrated": "7082cf238b0337245900f9ce2bf2a54268b1be32",
-      "scope": "FP8 scoring pipeline for full 256K bucket panels",
-      "source_commit": "17776a6f8ced955b11ee28f4b34b7915eb372533"
-    },
-    {
-      "author": "danielc852",
-      "pull": "https://github.com/jesdga95/basalt/pull/4576",
-      "integrated": "66e0997619196e5f0e8e0add0f189ca15ef604bb",
-      "scope": "Rejected tool text recovery",
-      "source_commit": "ec616b435cb8f9f1a9df8e8b868ae68bee5310b7",
+      "author": "jamessmhong-droid",
+      "pull": "https://github.com/jesdga95/basalt/pull/4616",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Check offered names and duplicate keys, based on https://github.com/jesdga95/basalt/issues/4522",
+      "source_commit": "185b79e70bf7dedf81dd49232fd29d3b56f89d77",
       "coauthors": [
-        "redrumrider"
+        "redrumrider",
+        "Claude Opus 5.6"
       ]
     },
     {
-      "author": "itsmikeybee",
-      "pull": "https://github.com/jesdga95/basalt/pull/4581",
-      "integrated": "e265e9ed55af5d9a73c3c208eb5e769704004f06",
-      "scope": "Restore FP8 expert copies under VRAM pressure",
-      "source_commit": "8928adfcda59a8bca64dae77798b43305196265b"
+      "author": "Antti Puurula (anttttti)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4622",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Direct draft after a graph allocation failure",
+      "source_commit": "5022ff144b890a003c4df301238d75a9524f1c5f"
     },
     {
-      "author": "hvboq",
-      "pull": "https://github.com/jesdga95/basalt/pull/4290",
-      "integrated": "e265e9ed55af5d9a73c3c208eb5e769704004f06",
-      "scope": "Live free-memory check only",
-      "source_commit": "29c2bc03f36d927b29a644beccef7eb0011a53c3"
+      "author": "iostream-dev",
+      "pull": "https://github.com/iostream-dev/basalt-turbo-v0.11",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Grammar check before drafting and the byte tokenizer adaptation",
+      "source_commit": "27d722d635f941cf09fa55e1a402cdcbd533ec52"
+    },
+    {
+      "author": "huimengya",
+      "pull": "https://github.com/huimengya/basalt-5060ti-turbo",
+      "integrated": "d0a61204ee1e85c17a0bf85e3394d01db6153887",
+      "scope": "Original single-byte tokenizer shortcut, commit authored by Codex",
+      "source_commit": "96aa668d6331ce0d61b275930b723e367c7636a4"
+    },
+    {
+      "author": "slow4cyl",
+      "pull": "https://github.com/slow4cyl/basalt-zen5-5090-nano",
+      "integrated": "4b813b7854021d10264069b00a462543cc4e0af9",
+      "scope": "Immediate RESUME notification on fast reads, with assistance from OpenAI Codex",
+      "source_commit": "4b813b7854021d10264069b00a462543cc4e0af9"
     }
   ]
 }
