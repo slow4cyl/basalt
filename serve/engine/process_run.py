@@ -32,7 +32,8 @@ class EngineRun:
         self.console = ConsoleLines()
         self.preempts = PreemptClock()
         self.slot_q = []
-        self.lines: queue.Queue = queue.Queue()
+        # Unbounded FIFO used for solo replies and controls. No task tracking or producer backpressure.
+        self.lines = queue.SimpleQueue()
         self.prompt_q: queue.Queue = queue.Queue()      # the engine's answers to held prompts
         self.trace_q: queue.Queue = queue.Queue()       # the flight recorder's TRACE answers, never a reply line
         self.cache_q: queue.Queue = queue.Queue()       # the CACHE CLEAR answers, never a reply line
