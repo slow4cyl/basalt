@@ -582,7 +582,7 @@ bool PromptPath::restore_tier(cudaStream_t st, std::string& err) {
         basalt::log::warn("basalt mistral5", "the caches kept part of the expert copies: %s", err.c_str());
         err.clear();
     }
-    tier->grow();
+    if (!m_.grow_expert_copies(err)) return false;
     if (!m_.experts()->prompt_begin(st, err, true)) return false;
     if (cudaStreamSynchronize(st) == cudaSuccess) return true;
     err = "cannot restore the expert tables after the prompt";

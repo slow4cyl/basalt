@@ -166,6 +166,15 @@ Mistral5Model::~Mistral5Model() {
 
 model::PeerHooks* Mistral5Model::peer() const { return tp2_ ? nullptr : tier_.get(); }
 
+bool Mistral5Model::grow_expert_copies(std::string& err) const {
+    // Automatic solo copies only. The INT8 remap retains the original full-extension contract.
+    if (kv_ == KvFmt::Fp8 && slots_ == 1 && automatic_copies(flags_) && !flags_.reproducible &&
+        !flags_.vision && !flags_.vision_stream && experts_->supports_growth_reuse())
+        return tier_->grow_above_floor(err);
+    tier_->grow();
+    return true;
+}
+
 bool Mistral5Model::experts_off() const {
     return tp2_ ? (tp_experts_ && tp_experts_->off_card()) : (experts_ && experts_->off_card());
 }

@@ -240,6 +240,23 @@ int main() {
         }
     }
 
+    // Live FP8 reopen. Repeated partial fits leave the startup plan intact for a later return of memory.
+    {
+        constexpr uint64_t floor = 712ull << 20, pad = 4096, stripe = 29ull * 3342336;
+        constexpr int64_t plan = 23;
+        for (int64_t i = 1; i <= plan; ++i) {
+            const uint64_t threshold = floor + pad + stripe * (uint64_t) i;
+            CHECK(reopen_slots(threshold - 1, floor, pad, stripe, plan) == i - 1);
+            CHECK(reopen_slots(threshold, floor, pad, stripe, plan) == i);
+        }
+        CHECK(reopen_slots(floor - 1, floor, pad, stripe, plan) == 0);
+        CHECK(reopen_slots(floor, floor, pad, stripe, plan) == 0);
+        CHECK(reopen_slots(UINT64_MAX, UINT64_MAX - 1, pad, stripe, plan) == 0);
+        CHECK(reopen_slots(UINT64_MAX, floor, pad, 0, plan) == 0);
+        CHECK(reopen_slots(UINT64_MAX, floor, pad, stripe, 0) == 0);
+        CHECK(reopen_slots(UINT64_MAX, floor, pad, stripe, plan) == plan);
+    }
+
     // the slot cap and the reserve hold when the tier grows and when it opens again
     {
         constexpr uint64_t one = 100, room = 1000;

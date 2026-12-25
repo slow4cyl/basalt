@@ -251,8 +251,7 @@ public:
     /// True when every expert's MXFP4 down matrix is stored in the unified column-major sparse layout.
     bool sparse_down() const { return sparse_down_; }
 
-    /// The tier's size is planned once, at the start (`attach`); nothing reads the free VRAM afterwards. A prompt
-    /// borrows slots inside that total and gives the same number back.
+    /// A prompt borrows slots inside the plan made at `attach`. The plan stays intact across shrinks.
     ///
     /// Gives the VRAM slots that the prompt path's workspaces occupy back to the driver (call before they are
     /// allocated); `grow` opens the planned slots beside the base arena again once they are free, with the experts a
@@ -262,6 +261,9 @@ public:
     bool prepare_extension_remap();
     bool commit_extension_remap(const std::function<bool()>& while_closed);
     void grow();
+    /// After the model restores its workspaces, reopen as many uniform automatic copies as fit above the live floor.
+    /// Keep a nonempty extension until the next shrink. An exact placement always requests its full plan.
+    bool grow_above_floor(std::string& err);
     /// Splits `grow` into async open/enqueue and final stream sync so multi-card callers can overlap cards.
     void grow_start();
     bool grow_finish();
@@ -295,7 +297,7 @@ public:
     /// (`mib` < 0: back to the start's). The arena is not resized here.
     void set_free_floor(int64_t mib);
     /// The bytes beyond `free_bytes` (the card's free memory) that the slots a shrink, a lend or a cache's grow closed
-    /// need to open again (reclaim, then grow) above the floor; 0 when every planned slot is open.
+    /// need to open again above the floor. A partially reopened extension counts as open until the next shrink.
     uint64_t closed_wanted(uint64_t free_bytes) const;
     uint64_t free_floor() const { return free_floor_; }
     /// --diag-tier-frozen: the start's placement holds, so a cache that grows never takes the tier's slots.
@@ -487,6 +489,7 @@ public:
 
 private:
     bool plan_ext(std::string& err);
+    bool start_extension(std::string* fit_error);
     bool reopen_base(int64_t n, std::string& err);
     /// A slot's copy on its way. `out` >= 0: the home it replaces is on its way to RAM place `place`.
     struct Pending {

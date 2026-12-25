@@ -989,9 +989,28 @@ bool ExpertTier::replan(int64_t mib, std::string& err) {
     return true;
 }
 
-void ExpertTier::grow_start() {
-    if (ext_per_layer_ > 0 || ext_n_ < 1 || per_layer_ >= n_expert_ || !cache_.valid() || !base_ready()) return;
-    const int64_t n = ext_n_;
+void ExpertTier::grow_start() { start_extension(nullptr); }
+
+bool ExpertTier::grow_above_floor(std::string& err) {
+    if (!start_extension(&err)) return false;
+    if (grow_finish()) return true;
+    err = s_.name + ": failed to restore the VRAM expert tier";
+    return false;
+}
+
+bool ExpertTier::start_extension(std::string* fit_error) {
+    if (ext_per_layer_ > 0 || ext_n_ < 1 || per_layer_ >= n_expert_ || !cache_.valid() || !base_ready()) return true;
+    int64_t n = ext_n_;
+    const bool fit = fit_error && !exact_per_layer_ && !frozen() && homes_.main > 0 && !any_per_expert();
+    if (fit) {
+        uint64_t free_b = 0, total_b = 0;
+        if (!core::device_memory(-1, free_b, total_b, *fit_error)) return false;
+        n = policy::reopen_slots(free_b, free_floor_, ExpertCache::kReadPast, one_each_, ext_n_);
+        if (n < ext_n_)
+            basalt::log::info(s_.area.c_str(), "VRAM reserve leaves room for %lld of %lld extra slots per layer",
+                              (long long) n, (long long) ext_n_);
+        if (!n) return true;
+    }
     std::vector<int64_t> slot_bytes;
     std::vector<uint64_t> caps;
     bool any_tiered = false;
@@ -1015,7 +1034,22 @@ void ExpertTier::grow_start() {
     if (!ext_.open_sized(slot_bytes, n_layers_, n_expert_, err, copy_stream_)) {
         basalt::log::warn(s_.area.c_str(), "VRAM expert tier cannot take back its %lld slots per layer beside the prompt workspaces: %s",
                           (long long) n, err.c_str());
-        return;
+        return true;
+    }
+    if (fit) {
+        // Check actual allocation granularity and competing users before publishing owners or consuming recall entries.
+        uint64_t free_b = 0, total_b = 0;
+        const bool known = core::device_memory(-1, free_b, total_b, *fit_error);
+        if (!known || free_b < free_floor_) {
+            const cudaError_t ce = cudaStreamSynchronize(copy_stream_);
+            ext_.close();
+            if (ce != cudaSuccess) {
+                tier_failed_ = true;
+                *fit_error = s_.name + ": failed to drain the VRAM expert extension";
+                return false;
+            }
+            return known;
+        }
     }
     ext_zero_pending_ = true;
     ext_phys_.clear();
@@ -1028,6 +1062,7 @@ void ExpertTier::grow_start() {
     if (direct_vram_ssd_) seed_direct_ext();
     else if (recalled()) restore_enqueue(true);   // what a shrink or lend took off the card goes back first
     else seed_copies_enqueue(n, /*base_shares=*/false);
+    return true;
 }
 
 bool ExpertTier::grow_finish() { return finish_bulk(); }

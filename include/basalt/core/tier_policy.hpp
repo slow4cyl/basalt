@@ -521,6 +521,11 @@ inline int64_t slots_beside(uint64_t free_bytes, uint64_t keep, uint64_t one_eac
     return n < (uint64_t) most ? (int64_t) n : most;
 }
 
+/// The live free count already accounts for backed caches and modules. One read pad covers the entire arena.
+inline int64_t reopen_slots(uint64_t free_bytes, uint64_t floor, uint64_t pad, uint64_t one_each, int64_t planned) {
+    return free_bytes > floor ? slots_beside(free_bytes - floor, pad, one_each, planned) : 0;
+}
+
 /// Homes per layer that fit in `free_bytes` with `keep` left free and `per_off` more for each of the `most` experts a layer
 /// leaves off the card (a prompt's staging of it): h one_each + (most - h) per_off + keep <= free_bytes. A home that
 /// takes no more than the staging it spares fits none, as with no room.

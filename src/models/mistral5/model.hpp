@@ -139,6 +139,7 @@ public:
     const model::LoadRequest& flags() const { return flags_; }
     int drafts() const { return drafts_; }   ///< the MTP's drafts after an anchor (0: no drafting)
     core::ExpertTier* tier() const { return tier_.get(); }
+    bool grow_expert_copies(std::string& err) const;
     TierExperts* experts() const { return experts_.get(); }
     /// --gpu-mode tensor: the experts split between the pair's cards and RAM (null otherwise).
     TpExpertStore* tp_experts() const { return tp_experts_.get(); }

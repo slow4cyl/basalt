@@ -323,7 +323,7 @@ model::Result Session::set_low_memory(bool low, int64_t& expert_slots) {
         t->lend_all();
     } else {
         if (!t->reclaim(e, true)) return {model::Status::Error, "mistral5: " + e};
-        t->grow();
+        if (!m_.grow_expert_copies(e)) return {model::Status::Error, "mistral5: " + e};
     }
     if (!m_.experts()->prompt_begin(stream_, e) || cudaStreamSynchronize(stream_) != cudaSuccess)
         return {model::Status::Error, "mistral5: " + e};
