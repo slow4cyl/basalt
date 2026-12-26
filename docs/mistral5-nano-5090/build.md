@@ -29,7 +29,7 @@ Choose one variant per fresh checkout or extraction. To see the commands without
 bin/basalt --version
 ```
 
-The helper builds `bin/basalt`, `bin/basalt-bench` and `bin/basalt-device`. It keeps CMake state and `compile_commands.json` under `build-nano-zen5/`, `build-nano-portable/` or `build-nano-tune-only/`. A Git checkout prints the checkout revision. The R6 archive reports `v0.11.0 (22a6ff8925)` from its source manifest. A change to the listed engine, build, data or server inputs marks that build dirty. The [R6 notes](r6.md#reproduction) explain how to read the archive and Git revisions.
+The helper builds `bin/basalt`, `bin/basalt-bench` and `bin/basalt-device`. It keeps CMake state and `compile_commands.json` under `build-nano-zen5/`, `build-nano-portable/` or `build-nano-tune-only/`. A Git checkout prints the checkout revision. The R9 archive reports `v0.11.0 (b8fded2db0)` from its source manifest. A change to the listed engine, build, data or server inputs marks that build dirty. The [R9 notes](r9.md#reproduction) explain how to read the archive and Git revisions.
 
 Builds default to eight parallel jobs. Native builds also allow six GCC link workers. For a smaller memory budget, limit both.
 
@@ -70,19 +70,23 @@ python3 docs/mistral5-nano-5090/upstream_chart.py --out figures
 
 ## Source archives and patches
 
-Download the [Christmas edition assets](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.6). The recommended archive is `basalt-zen5-5090-nano-0.11.0.6.tar.gz`. It includes the helper, templates and documentation. The separate `source.json` identifies the release tree, the R6 engine and server, the contributor records and the earlier R3 comparison builds.
+Download the [R9 assets](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/tag/v0.11.0-zen5-5090-nano.9). The recommended archive is `basalt-zen5-5090-nano-0.11.0.9.tar.gz`. It includes the helper, templates and documentation. The separate `source.json` identifies the release tree, the R9 engine and server, the contributor records and the earlier R3 comparison builds.
 
 | Optional asset | Starting point | Result |
 | --- | --- | --- |
 | `nano-engine.patch` | Official v0.11.0 at `14a54d7236` | Measured R3 source |
 | `nano-r3.patch` | Preview 2 **engine** at `21ad71dc9f` | The same R3 source |
-| `nano-r4.patch` | Christmas R3 **release tag** at `f28030cbf5` | R4 engine and server at `aa0ba983f5` |
-| `nano-r4-source.patch` | Same Christmas R3 release tag | Full R4 release tree including packaging and guides |
-| `nano-r5.patch` | Christmas R4 **release tag** at `3245310427` | R5 engine and server at `4b813b7854` |
-| `nano-r5-source.patch` | Same Christmas R4 release tag | Full R5 release tree including packaging, results and guides |
-| `nano-r6.patch` | Christmas R5 **release tag** at `8a493d54f1` | R6 engine at `22a6ff8925` |
-| `nano-r6-source.patch` | Same Christmas R5 release tag | Full R6 release tree including the measurement files and guides |
+| `nano-r4.patch` | R3 **release tag** at `f28030cbf5` | R4 engine and server at `aa0ba983f5` |
+| `nano-r4-source.patch` | Same R3 release tag | Full R4 release tree including packaging and guides |
+| `nano-r5.patch` | R4 **release tag** at `3245310427` | R5 engine and server at `4b813b7854` |
+| `nano-r5-source.patch` | Same R4 release tag | Full R5 release tree including packaging, results and guides |
+| `nano-r6.patch` | R5 **release tag** at `8a493d54f1` | R6 engine at `22a6ff8925` |
+| `nano-r6-source.patch` | Same R5 release tag | Full R6 release tree including the measurement files and guides |
+| `nano-r9.patch` | R6 **release tag** at `24fce2df61` | R9 engine and server at `b8fded2db0` |
+| `nano-r9-source.patch` | Same R6 release tag | Full R9 release tree including credits, templates and evidence |
 | [`nano-bf16-attention.patch`](nano-bf16-attention.patch) | R3 source or this release | Diagnostic BF16 attention products with FP8 KV storage. This changes arithmetic and was excluded from the measured binaries. |
+
+For R9, use the complete archive or apply **one** R9 patch to a clean checkout of `v0.11.0-zen5-5090-nano.6`. The full source patch contains the updated profiles and archive stamp. [Upgrade instructions](r9.md#upgrade-from-r6) cover existing local configurations. The other patches below are for historical builds.
 
 To upgrade from R5, start with a clean checkout of `v0.11.0-zen5-5090-nano.5`. Apply **one** R6 patch. Choose `nano-r6-source.patch` if you also want the build metadata, release notes and results. The complete R6 archive needs no patches.
 

@@ -1,6 +1,8 @@
-# Reproduce the 64K build comparison
+# Reproduce the R3 64K build comparison
 
 [Throughput data](benchmarks.json) · [Candidate checks](candidate-checks.json) · [Upstream comparison](upstream.md) · [Weights](weights.md)
+
+For the R9 release, see [R9 reproduction](r9.md#reproduction).
 
 **R3 reference.** These results predate [the R4 update](r4.md). The comparison builds and numbers are unchanged.
 
@@ -8,7 +10,7 @@ This test compares two build recipes for the same source on one AMD EPYC 4585PX 
 
 ## Prepare two clean builds
 
-Start in a full Git checkout of the Christmas release with the [build prerequisites](build.md). Point `PACK` to an absolute path. Run these commands in one Bash session. They use two detached worktrees so both binaries carry the tested engine commit. The public checkout supplies the build helper.
+Start in a full Git checkout of the R3 release (`v0.11.0-zen5-5090-nano.3`) with the [build prerequisites](build.md). Point `PACK` to an absolute path. Run these commands in one Bash session. They use two detached worktrees so both binaries carry the tested engine commit. The public checkout supplies the build helper.
 
 ```bash
 set -euo pipefail

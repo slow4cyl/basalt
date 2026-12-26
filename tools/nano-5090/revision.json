@@ -1,66 +1,133 @@
 {
-  "commit": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
-  "tree": "d9b7e3b6c01a0ad92fce949c97e74174be1fd423",
-  "native_commit": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
-  "native_tree": "d9b7e3b6c01a0ad92fce949c97e74174be1fd423",
-  "inputs_sha256": "8c9305397c9a8e188683aabe59d8176b41435fdb9e69591fd590b09f3f110f03",
+  "commit": "b8fded2db0a836b86cde653cc2a679d930519d9f",
+  "tree": "5da8285732af4a365c840f697f86617ae61b9b64",
+  "native_commit": "c5be6658e4ca60c8338bc390ebd81b58ae6b05a9",
+  "native_tree": "e6462c85a3e2f501b87fe3daa3c03d9a2b8c8f88",
+  "inputs_sha256": "dbc645729560e8167dd2b8bc82d7bea6ad25095009d68436427cc35e64a3c17e",
   "contributions": [
     {
-      "author": "7catdev",
-      "pull": "https://github.com/jesdga95/basalt",
-      "integrated": "ef7e3307a407a29d22cd1e3f653662764305a16e",
-      "scope": "Inherited from Basalt v0.11.0 — 16-row FP32 DeltaProduct scan for two-GPU prefill",
-      "source_commit": "ef7e3307a407a29d22cd1e3f653662764305a16e",
-      "inherited": true
-    },
-    {
-      "author": "7catdev",
-      "pull": "https://github.com/jesdga95/basalt",
-      "integrated": "0c2f72b06caead9d18dd9e651fc098c1e2a8542a",
-      "scope": "Inherited output alignment check for the original two-GPU Tensor Core path",
-      "source_commit": "0c2f72b06caead9d18dd9e651fc098c1e2a8542a",
-      "inherited": true,
-      "role": "experimental reference"
-    },
-    {
-      "author": "Giveen",
-      "pull": "https://github.com/jesdga95/basalt/pull/4093",
-      "integrated": "dae133edc29ac8cc25c45cbfe15d6b6f3b25f02b",
-      "scope": "Inherited from Basalt v0.11.0 — Support in-place updates of the recurrent state",
-      "source_commit": "dae133edc29ac8cc25c45cbfe15d6b6f3b25f02b",
-      "inherited": true
-    },
-    {
-      "author": "7catdev",
-      "pull": "https://github.com/jesdga95/basalt",
-      "integrated": "e34cb6e80c006657e34489f17eb3e4ef4c19e798",
-      "source_commit": "e34cb6e80c006657e34489f17eb3e4ef4c19e798",
-      "inherited": true,
-      "scope": "Key the FP32 scan’s shared-memory configuration cache by warps per block"
+      "author": "James Zhao (Noir-Lime)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4681",
+      "integrated": "236b3de321fbc587437c43d258621acb1d69f6fd",
+      "scope": "Build the suffix index during eligible single-request prompt reads. Nano joins the worker before decoding and keeps a synchronous fallback.",
+      "source_commit": "651374b5922c068bc9567a47e5f4826804a83341"
     },
     {
       "author": "James Zhao (Noir-Lime)",
-      "pull": "https://github.com/jesdga95/basalt/pull/4626",
-      "integrated": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
-      "scope": "Design reference for batching the single-GPU DeltaProduct scan on packed inputs. The fork excluded the experimental Tensor Core arithmetic after precision tests.",
-      "source_commit": "9016845d1036ead1aafaecaf7940751804a74f79",
-      "source_head": "ef3b8251a656eb4d88da3c6d0c4e46044b10e37d",
-      "role": "design reference"
+      "pull": "https://github.com/jesdga95/basalt/pull/4463",
+      "integrated": "e15d8c0ed3ed56ecd205ac9683fda47f0ec31ec0",
+      "scope": "Cache image conversation prefixes and serialized token IDs. Nano bounds this cache to two entries and retains its own video and slot handling.",
+      "source_commit": "47b59d17f7855adf762b2724f4c57ac7a187d0f7",
+      "source_head": "09f2e7b9577ba133fa0e299cb02492718a8006f0"
     },
     {
-      "author": "James Zhao (Noir-Lime)",
-      "pull": "https://github.com/jesdga95/basalt/pull/4624",
-      "integrated": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
-      "scope": "Design reference for overlapping ready routed experts with the DeltaProduct scan",
-      "source_commit": "d487a3bedabc75138edfac011063ee21a177e970",
-      "role": "design reference"
+      "author": "NektoDron",
+      "pull": "https://github.com/jesdga95/basalt/pull/4483",
+      "integrated": "37d3bca1291856a3fed3361de79fb36e2a4c8ce7",
+      "scope": "Reuse an uploaded image by ID within the caller’s session. Includes API documentation and tests.",
+      "source_commit": "5ef90936846e3a7f891f63d0d4944df8171ad46b"
+    },
+    {
+      "author": "jemo19",
+      "pull": "https://github.com/jesdga95/basalt/pull/4689",
+      "integrated": "37d3bca1291856a3fed3361de79fb36e2a4c8ce7",
+      "scope": "Extend image references to Responses and Messages token counting.",
+      "source_commit": "4c0b12dfbd337c85fe13b44de9e319d0bdf76f7b"
+    },
+    {
+      "author": "jemo19",
+      "pull": "https://github.com/jesdga95/basalt/pull/4695",
+      "integrated": "37d3bca1291856a3fed3361de79fb36e2a4c8ce7",
+      "scope": "Crop retained images in upright pixel coordinates. Nano applies its own request limits.",
+      "source_commit": "c27a38128283bd2c3780d2c1b6c0da8ddaa88be8"
+    },
+    {
+      "author": "Hamid Maadani (21stcaveman)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4693",
+      "integrated": "e612004bc3a94aa36ac97c45194de28754dae95f",
+      "scope": "Report optional per-token timing in streaming Chat Completions. Nano waits for two tokens before reporting a rate.",
+      "source_commit": "031c5ed10b3ee7913830f61db57fab09a0b37324"
+    },
+    {
+      "author": "shear99",
+      "pull": "https://github.com/jesdga95/basalt/pull/4727",
+      "integrated": "3ff85178a7ca181b5069fc0f0c9dc70e352a0a24",
+      "scope": "Keep the same image history when returned text has identical bytes but different token boundaries. Nano adapted the first revision of the proposal.",
+      "source_commit": "c860fc3ed17176e919bfb23ebd945620ef7c4d98",
+      "notes": "The subsequent upstream test changes are outside the pinned revision."
+    },
+    {
+      "author": "hagudelom",
+      "pull": "https://github.com/jesdga95/basalt/pull/4793",
+      "integrated": "350e3a6ce9d7b4243d603777b2450150346d0ddf",
+      "scope": "Match eligible parked RAM checkpoints, including their images. Nano adds checks for the local adapter and device state.",
+      "source_commit": "c942a060c4e6c1c672db4075368177101a42d20f",
+      "source_head": "c901c868231147e289bec2578757ee801721bf74",
+      "notes": "The PR also includes a Windows test allocation change by bhanuprasad14. Nano retains its original test harness."
+    },
+    {
+      "author": "benjamingothlund-star",
+      "pull": "https://github.com/jesdga95/basalt/pull/4818",
+      "integrated": "38e7320bed2d86166884e0c4bc4521712fc24346",
+      "scope": "Keep the GIL during regex scans in the Python tokenizer. The source commit also credits Claude Opus 5.6.",
+      "source_commit": "15456a5733047b535ca67877c1643a469eb77c92",
+      "coauthors": [
+        "Claude Opus 5.6"
+      ]
+    },
+    {
+      "author": "Federico Marras (MarrasFederico)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4820",
+      "integrated": "eee1bac815d40c151de69c181b4878a058bcf7ec",
+      "scope": "Include request timings in the final Responses API object for both streaming and ordinary requests.",
+      "source_commit": "81dbe6548b4a194de5ea5e22ead9313282df7efe"
+    },
+    {
+      "author": "jemo19",
+      "pull": "https://github.com/jesdga95/basalt/pull/4821",
+      "integrated": "1be22f4eb658bcc5ec851684eaa5a826500802c2",
+      "scope": "Clean up conversation store test fixtures and check that their temporary directory is empty.",
+      "source_commit": "89242aa1b9552ed46810266511d4257971ef89c7"
+    },
+    {
+      "author": "Federico Marras (MarrasFederico)",
+      "pull": "https://github.com/jesdga95/basalt/pull/4822",
+      "integrated": "411688db981242cde7d0caf4a0b7ca05d6e3a66d",
+      "scope": "Identify engines that reject named media files. Nano retains its existing retry for missing images.",
+      "source_commit": "c24ce515217b0cc8967bb0e83fdf570894815b0e"
+    },
+    {
+      "author": "IVoyt",
+      "pull": "https://github.com/jesdga95/basalt/pull/4361",
+      "integrated": "c5be6658e4ca60c8338bc390ebd81b58ae6b05a9",
+      "scope": "Size the temporary image encoder allocation from the prepared picture. Nano uses the single-card change and tests the allowed grid sizes.",
+      "source_commit": "82397f7b446a179f115e5901a26a309fc2c16167",
+      "source_head": "b438ada1c1246c8d9156e4a819e14f8a2c1c7ccd",
+      "notes": "The later two-GPU reporting change is outside this single-card port."
     },
     {
       "author": "slow4cyl",
-      "pull": "https://github.com/slow4cyl/basalt-zen5-5090-nano",
-      "integrated": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
-      "source_commit": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
-      "scope": "Reuse the existing 16-row FP32 scan for 24 unsharded heads on one RTX 5090. Prompt chunks split for checkpoint capture keep the existing scan. OpenAI Codex assisted with the fork changes."
+      "pull": "https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/83e8a08c43e2d57d5884f5d8b20bc5e25970a6ea",
+      "source_commit": "83e8a08c43e2d57d5884f5d8b20bc5e25970a6ea",
+      "integrated": "83e8a08c43e2d57d5884f5d8b20bc5e25970a6ea",
+      "scope": "Deterministic clock regression test and streaming interval documentation OpenAI Codex assisted with integration and testing."
+    },
+    {
+      "author": "slow4cyl",
+      "pull": "https://github.com/slow4cyl/basalt-zen5-5090-nano/commit/b8fded2db0a836b86cde653cc2a679d930519d9f",
+      "source_commit": "b8fded2db0a836b86cde653cc2a679d930519d9f",
+      "integrated": "b8fded2db0a836b86cde653cc2a679d930519d9f",
+      "scope": "Expose the existing Chat Completions timing option in the OpenAPI schema and test its scope and default. OpenAI Codex assisted with integration and testing."
     }
-  ]
+  ],
+  "attributions": {
+    "credits": "docs/mistral5-nano-5090/credits.md",
+    "credits_sha256": "6c2cada1b6804266dc992b26aa266382f0e136326130ef58c1422be40f8e9b91",
+    "ledger": "docs/mistral5-nano-5090/r9-attributions.json",
+    "ledger_sha256": "fb98b2f990101b02fe0d1ad19d77b93beec6721acfd5d1867e0608c93ee97e15",
+    "artwork": "Pinnacle by OpenAI image generation via Codex",
+    "maintainer": "slow4cyl",
+    "baseline": "14a54d72362ff3c92d15acc19fd3054cf20bc3b6",
+    "upgrade_from": "24fce2df61f2605dd8dfa214f5516491bdadd5fd"
+  }
 }

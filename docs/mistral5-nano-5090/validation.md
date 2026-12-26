@@ -1,6 +1,10 @@
-# Nano validation · Christmas Edition
+# Nano validation
 
 [Release guide](../mistral5-nano-5090.md) · [Reproduce the checks](reproduce.md) · [Machine-readable results](candidate-checks.json)
+
+## R9 checks
+
+[Direct comparison with R6](r9.md#measurements) · [Per-run results](r9-comparison.json) · [Request data](r9-requests.csv) · [Checks and source revisions](r9-checks.json)
 
 ## R6 checks
 

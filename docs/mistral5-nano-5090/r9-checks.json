@@ -1,0 +1,104 @@
+{
+  "baseline": "22a6ff8925d8b8e954d6c3dff24ba1c9d895bad2",
+  "native": "c5be6658e4ca60c8338bc390ebd81b58ae6b05a9",
+  "server": "b8fded2db0a836b86cde653cc2a679d930519d9f",
+  "configuration": {
+    "model": "NemoChonk-Nano-95B-A7B-Heretic-MXFP4-MTP",
+    "quant": "MXFP4",
+    "kv": "FP8",
+    "context": 1048576,
+    "model_sha256": "fa971b9b3335488ff39688beb3fbdb8372d37e76cc4e7163caddd52348c4bdf3",
+    "cpu": "AMD EPYC 4585PX",
+    "pool_workers": 15,
+    "ram_gib": 48,
+    "host_os": "CachyOS",
+    "kernel": "7.4.0-3-cachyos-epyc-nano-bb",
+    "gpu": "1 x GeForce RTX 5090 32 GiB",
+    "power_limit_w": 600,
+    "driver": "620.85.02",
+    "cuda": "13.5.79",
+    "cxx": "GCC 16.2.1",
+    "bolt": "LLVM 23.1.7",
+    "host_compiler_profiles": "GCC PGO then BOLT, trained separately on the same synthetic inputs",
+    "gpu_arch": "sm_120a",
+    "cpu_target": "znver5",
+    "smt": true,
+    "hardware": "hardware.md",
+    "reserve_mib": 712,
+    "placement": "Automatic placement with 5,394 primary slots. 163 GPU and 349 RAM homes per layer. No file spill.",
+    "order": [
+      "r6",
+      "r9",
+      "r9",
+      "r6"
+    ],
+    "vision": "dynamic with streaming",
+    "spec": 4
+  },
+  "python": {
+    "passed": 4004,
+    "skipped": 74,
+    "subtests": 7302,
+    "command": "uv sync --locked --group test && .venv/bin/python -m pytest -n 5 --dist=worksteal",
+    "environment": "CPU suite in a source checkout before native compilation, no CUDA devices visible"
+  },
+  "native_host_checks": 10,
+  "api": {
+    "requests": 114,
+    "deliberate_bad_requests": 6,
+    "unexpected_statuses": 0,
+    "matched_common_replies": [
+      "warmup",
+      "short-0",
+      "short-1",
+      "short-2",
+      "prefill-0",
+      "prefill-1",
+      "image-0",
+      "image-1",
+      "image-3",
+      "image-4",
+      "image-5",
+      "park-start",
+      "park-switch",
+      "root-0-1",
+      "root-1-1",
+      "root-2-0",
+      "root-2-1"
+    ],
+    "variable_common_replies": [
+      "short-3",
+      "image-2",
+      "park-return",
+      "fit",
+      "root-0-0",
+      "root-1-0",
+      "schema"
+    ],
+    "checks": [
+      "chat timing opt-in and non-boolean rejection",
+      "image session boundaries, reference and crop",
+      "image input count",
+      "Responses timing totals",
+      "schema-constrained replies",
+      "output budget fitting",
+      "OpenAPI chat timing schema",
+      "parked RAM cache restoration"
+    ]
+  },
+  "earlier_r8_to_r9_replay": {
+    "baseline": "350e3a6ce9d7b4243d603777b2450150346d0ddf",
+    "candidate": "c5be6658e4ca60c8338bc390ebd81b58ae6b05a9",
+    "reference_sha256": "d4d448ec63c1a6eb5415fc2d46d8449e8f35dcda899d12b7015999d71a532f76",
+    "positions": 20210,
+    "conversations": 37,
+    "top256_exact": true,
+    "vision_match": true,
+    "scope": "Forced replay of a subset of the quality suite against R8. The direct comparison with R6 used live generation."
+  },
+  "limitations": [
+    "One RTX 5090 only",
+    "Performance uses local PGO and BOLT builds. The standard build omits both.",
+    "Cold reads use fresh prompts after the model is loaded."
+  ]
+}

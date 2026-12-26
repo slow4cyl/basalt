@@ -6,22 +6,22 @@ Use Linux x86-64 with an RTX 5090, the [build dependencies](build.md#dependencie
 
 ## 1. Get the source
 
-Download the Christmas R6 archive in an empty directory. These commands verify the file against the release checksum.
+Download the R9 archive in an empty directory. These commands verify the file against the release checksum.
 
 ~~~bash
 (
   set -euo pipefail
-  release=https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.6
-  archive=basalt-zen5-5090-nano-0.11.0.6.tar.gz
+  release=https://github.com/slow4cyl/basalt-zen5-5090-nano/releases/download/v0.11.0-zen5-5090-nano.9
+  archive=basalt-zen5-5090-nano-0.11.0.9.tar.gz
   curl -fsSLO "$release/$archive"
   curl -fsSLO "$release/SHA256SUMS"
   grep -F "  $archive" SHA256SUMS | sha256sum --check -
   tar -xzf "$archive"
 )
-cd basalt-zen5-5090-nano-0.11.0.6
+cd basalt-zen5-5090-nano-0.11.0.9
 ~~~
 
-If you cloned [the release tag](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/v0.11.0-zen5-5090-nano.6) instead, start inside that checkout. Keep the hidden `.github` directory. CMake reads the minimum CUDA version from it.
+If you cloned [the release tag](https://github.com/slow4cyl/basalt-zen5-5090-nano/tree/v0.11.0-zen5-5090-nano.9) instead, start inside that checkout. Keep the hidden `.github` directory. CMake reads the minimum CUDA version from it.
 
 ## 2. Build and get the weights
 
@@ -45,7 +45,10 @@ Use a compatible Nano `.basalt` pack. We converted [Nano Heretic](weights.md#dow
 | GPU placement | Automatic | Automatic |
 | CPU expert workers | 15 | 15 |
 | Speculation level | 4 | 4 |
+| Fit requested output to remaining context | On | On |
 | Vision | Off | Off |
+
+Both profiles set `"fit-max-tokens": true`. A request for more output than fits is capped at the remaining space. The prompt must still fit. Set the option to `false` in your local file if you prefer an error for an oversized output request. See [vision and streaming examples](r9.md#reuse-an-image).
 
 Keep space for reasoning and the answer inside the limit. If your CPU has fewer cores, remove `pool-workers` from your **local copy** to let Basalt choose. The 1M file reserves 712 MiB of VRAM and 4,096 MiB of RAM. It allows up to ten conversations in a 2,560 MiB RAM cache with a 6,144 MiB free-memory floor. Actual capacity depends on the machine and other applications.
 
@@ -74,7 +77,7 @@ Open [the web UI](http://127.0.0.1:18187) after loading. Both configurations bin
 ~~~bash
 curl -fsS http://127.0.0.1:18187/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"mistral-5-nano","messages":[{"role":"user","content":"Write a two-line Christmas greeting."}],"temperature":0,"max_tokens":256}'
+  -d '{"model":"mistral-5-nano","messages":[{"role":"user","content":"Describe how basalt forms in two sentences."}],"temperature":0,"max_tokens":256}'
 ~~~
 
 See [server tests](serving.md) for the difference between first streamed output and the first visible answer. Both configs use FP8 for the KV cache. If you experiment with another cache format and enable persistent disk storage, use a separate directory per format.

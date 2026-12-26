@@ -20,6 +20,11 @@ adapts work from other open projects; the README's Credits and `THIRD_PARTY_LICE
 
 ## Where to find Basalt
 
+- [Basalt Nano on Zen 5 and RTX 5090](mistral5-nano-5090.md) is an independent fork of Basalt.
+  Use the [Nano repository](https://github.com/slow4cyl/basalt-zen5-5090-nano), [Nano releases](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases)
+  and [Nano issue tracker](https://github.com/slow4cyl/basalt-zen5-5090-nano/issues) for this build.
+  The [fork credits](mistral5-nano-5090/credits.md) trace contributions beyond upstream Basalt.
+- For the original engine, see [Basalt releases](https://github.com/jesdga95/basalt/releases) and the [Basalt issue tracker](https://github.com/jesdga95/basalt/issues).
 - Code and releases: [github.com/jesdga95/basalt](https://github.com/jesdga95/basalt)
 - Website: [basaltllm.com](https://basaltllm.com)
 - Discord: [discord.gg/HMakYWw9G6](https://discord.gg/HMakYWw9G6)

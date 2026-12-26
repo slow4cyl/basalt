@@ -1,4 +1,4 @@
-# Hardware and software used for the Christmas Edition
+# Nano test hardware and software
 
 [Release guide](../mistral5-nano-5090.md) · [Matched comparison](upstream.md) · [Server results](serving.md) · [Build options](build.md)
 
@@ -26,6 +26,10 @@ The card was overclocked. These are the configured offsets on the test machine. 
 | SYS | +392 MHz | −10 mV |
 | NVD | +392 MHz | −8 mV |
 | Memory | +6,000 MHz in driver units | Unchanged |
+
+## R9 test binaries
+
+The [R9 comparison](r9.md#measurements) used the same profiled R6 executable as below. The R9 native executable at `c5be6658e4` has SHA-256 `2335d072e1e80f421f0f2afc9c2c3954f45c5802f5b251bd5986344458044955`. See [both build records](r9-comparison.json) for the individual compiler profiles and driver digests.
 
 ## R6 test binaries
 

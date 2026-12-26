@@ -63,7 +63,7 @@ the index, `params.json` and `tekken.json`. No separate draft model is needed.
 
 The commands pin both the [publisher’s files and checksums](https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic/blob/10de1c683c072e9aa50965cd629faad8e1e76a1c/SHA256SUMS.txt)
 and the [converter source](https://github.com/jesdga95/basalt/tree/d2028fcb863f09a668ece90dad193a2fd0f1f2c4).
-Use the Christmas Edition engine to serve the result. The older source below is only for conversion.
+Use the R9 engine to serve the result. The older source below is only for conversion.
 
 ~~~bash
 (
