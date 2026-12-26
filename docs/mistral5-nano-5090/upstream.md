@@ -1,5 +1,7 @@
 # Nano on RTX 5090 · Upstream vs Christmas Edition R3
 
+**Historical R3 measurements.** [See R9 vs upstream Basalt and the 1M sweep](r9-results.md) · [R9 illustrated guide](../mistral5-nano-5090.md)
+
 [Release guide](../mistral5-nano-5090.md) · [Detailed results](upstream-results.json) · [CSV](upstream-runs.csv) · [Plot source](upstream_chart.py)
 
 **R3 reference.** These results predate [the R4 update](r4.md). The comparison builds and numbers are unchanged.

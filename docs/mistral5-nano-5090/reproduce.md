@@ -2,7 +2,7 @@
 
 [Throughput data](benchmarks.json) · [Candidate checks](candidate-checks.json) · [Upstream comparison](upstream.md) · [Weights](weights.md)
 
-For the R9 release, see [R9 reproduction](r9.md#reproduction).
+See [R9 versus upstream Basalt](r9-results.md#native-runs) and [R6 to R9 reproduction](r9.md#reproduction).
 
 **R3 reference.** These results predate [the R4 update](r4.md). The comparison builds and numbers are unchanged.
 

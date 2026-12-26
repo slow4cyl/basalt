@@ -1,6 +1,6 @@
 # Nano test hardware and software
 
-[Release guide](../mistral5-nano-5090.md) · [Matched comparison](upstream.md) · [Server results](serving.md) · [Build options](build.md)
+[Release guide](../mistral5-nano-5090.md) · [R9 runs](r9-results.md) · [R3 native](upstream.md) · [R3 server](serving.md) · [Build options](build.md)
 
 All new measurements used **one GeForce RTX 5090 at a 600 W power limit**. They describe this machine. Available VRAM, RAM bandwidth, CPU speed and the model pack can all affect expert placement and results.
 
@@ -17,7 +17,7 @@ All new measurements used **one GeForce RTX 5090 at a 600 W power limit**. They 
 
 ## GPU settings
 
-The card was overclocked. These are the configured offsets on the test machine. The software leaves clocks, voltages and power limits alone. Actual clock speeds vary under load. The [benchmark JSON](upstream-results.json) includes the per-task clock samples.
+The card was overclocked. These are the configured offsets on the test machine. The software leaves clocks, voltages and power limits alone. Actual clock speeds vary under load. The [R9 native runs](r9-study.json) and [R3 runs](upstream-results.json) include per-task clock samples.
 
 | Domain | Clock offset | Voltage offset |
 | --- | ---: | ---: |

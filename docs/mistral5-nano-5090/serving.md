@@ -1,5 +1,7 @@
 # Nano serving on one RTX 5090
 
+**Historical R3 measurements.** [See R9 vs upstream Basalt and the 1M sweep](r9-results.md) · [R9 illustrated guide](../mistral5-nano-5090.md)
+
 [Release guide](../mistral5-nano-5090.md) · [Hardware](hardware.md) · [Matching compiler flags](upstream.md) · [All serving data](serve-results.json) · [Context CSV](context.csv)
 
 **R3 reference.** These results predate [the R4 update](r4.md). The comparison builds and numbers are unchanged.

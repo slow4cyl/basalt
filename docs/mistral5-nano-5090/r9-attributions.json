@@ -1519,6 +1519,11 @@
       "credit": "slow4cyl · Nano fork",
       "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano",
       "role": "Local integration, single-card experiments, HTTP fixtures, profile tuning, measurements and release preparation with OpenAI Codex."
+    },
+    {
+      "credit": "Jesús Gulfo and the Basalt contributors",
+      "source": "https://github.com/jesdga95/basalt/commit/81a9943788697c9becc04f7c9dd0d956d32fa8be",
+      "role": "December 26 upstream reference"
     }
   ],
   "full_reference_corpus": [
@@ -1669,6 +1674,67 @@
       "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/docs/mistral5-nano-5090/images/r9-mobile.jpg",
       "sha256": "8e3049d1bd6225083ec6635d19a470ef867228c32ed4e124b73b2858f9a4c766",
       "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Workstation. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-workstation.jpg",
+      "sha256": "93677c197b870a52feace8378d469d2863a2ae333a14577a954e9b8eb81a04fd",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Volumes. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-volumes.jpg",
+      "sha256": "962f4100314fd58029bbe8f326b338d25f0952364c13f24d6c6716755d4567e0",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Observatory. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-observatory.jpg",
+      "sha256": "97ff90bca772282b2d442b36f630d4eb38ab612f762b3737a6499df579690c35",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Weights. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-weights.jpg",
+      "sha256": "25ac7a467686eb8f59488f6a17b1360e0799e6188c92aca28bc43aa119441803",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Context. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-context.jpg",
+      "sha256": "f0ff25face2b39f631fda4508754a25eca8a39482bd510dc6605c3dcbe76ba12",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Draft. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-draft.jpg",
+      "sha256": "6de5068d2f9a55254c7d1768d45633ccaec89f28682f6836aec73ea3edd55fb9",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Tools. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-tools.jpg",
+      "sha256": "ca1f1d73bd4bca53dfc83a3c204e5dd63d6375db62f02d63fd9743a294c0f8d4",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "OpenAI image generation via the Baba Banga Codex session",
+      "role": "Memory. Original R9 editorial illustration generated from text on 26 December 2026 without external images, marks or fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/images/r9-memory.jpg",
+      "sha256": "e4346944484b3c3e7d9002f603de08826ba818e22e5fb432e236b4247d998753",
+      "terms": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.0-zen5-5090-nano.9/LICENSE"
+    },
+    {
+      "credit": "slow4cyl with OpenAI Codex",
+      "role": "R9 benchmark figures and checks adapted from earlier Nano chart code using Pillow, FreeType and the Geist fonts.",
+      "source": "https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/zen5-5090-nano/docs/mistral5-nano-5090/r9-charts.py"
     }
   ],
   "locked_python_dependencies": [

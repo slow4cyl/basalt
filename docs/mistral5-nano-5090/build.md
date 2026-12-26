@@ -48,6 +48,8 @@ Remove `--plan` to build. Clear any inherited compiler or linker flags named by 
 
 ## Reproduce the native comparison
 
+For R9 use [the R9 comparison against upstream](r9-results.md#native-runs) and [chart instructions](r9-results.md#verify-the-figures). The two-build instructions below cover R3.
+
 The [native records](upstream-results.json) include the CMake and build commands, commit IDs, executable digests, expert profiles and individual runs. Both source trees received the **same** compiler options. On the recorded toolchain, `JOBS=14 ./build-nano --plan` reproduces those command arrays. The upstream tree uses the CMake commands directly. Both native binaries were built without compiler training or BOLT.
 
 | Setting | Value in both builds |

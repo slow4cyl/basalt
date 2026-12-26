@@ -2,7 +2,7 @@
 
 [Current guide](../mistral5-nano-5090.md) · [All downloads](https://github.com/slow4cyl/basalt-zen5-5090-nano/releases) · [Earlier credits](credits-r6.md)
 
-**December 26, 2026 · [R9](r9.md)** includes the R7 and R8 local builds. [See the direct R6 comparison](r9.md#measurements).
+**December 26, 2026 · [R9](r9.md)** includes the R7 and R8 local builds. [Direct R6 comparison](r9.md#measurements) · [R9 versus upstream](r9-results.md) · [1K to 1M scaling](r9-results.md#context-sweep)
 
 ## December 24–25, 2026 · Christmas Edition
 
