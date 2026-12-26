@@ -36,6 +36,24 @@ check that both pages still render.
 - Streaming is described per route: `stream: true` answers `text/event-stream`, each API in its own event shape.
 - Authentication follows the server's `--api-key`: `Authorization: Bearer KEY` or `x-api-key`. The document and
   the two pages need no key; they carry none of the server's state.
+- On `/v1/chat/completions`, `/v1/responses`, `/v1/messages` and `/v1/messages/count_tokens`, an image part may
+  name a `uuid`. On Responses use `input_image` in a message or in a function or custom tool's output.
+  Send its data or URL on the first request. Later requests may send `{"type":"image_url","image_url":null,"uuid":"frame-1"}`.
+  This also works for an image in a tool result's content.
+  With an API key the references belong to that key. Without a key, save the response's
+  `X-Basalt-Image-Session` header and send it on later requests. Knowing an image UUID alone grants no access.
+  The server retains up to 64 images and 64 MiB per loaded service in an LRU. A retained UUID always names its
+  original pixels, including when a client resends different data; give a changed frame a new UUID.
+  One request may resolve at most 64 MiB of UUID image bytes, counting each repeated reference.
+  Eviction or a server restart makes a reference return HTTP 400 with `Cache miss for image at index N but data
+  is not provided.` Resend the image data in that case. Image file and URL access checks apply on upload.
+- To inspect part of a retained image, add `"uuid_crop": [left, top, right, bottom]` to the image part.
+  For example, `{"type":"image_url","image_url":null,"uuid":"frame-1","uuid_crop":[80,40,300,120]}`
+  sends the model a 220 by 80 pixel region. Use integer edges measured from the top left after orientation.
+  Right and bottom are exclusive. An empty or out-of-bounds region fails the request. An upload **retains the
+  entire image** under its UUID even when cropped. Crop locally before uploading to withhold pixels.
+  Each crop counts its source pixels toward a combined 64 megapixel budget (64 × 1024 × 1024).
+  Both source and result count toward the UUID byte budget.
 - Basalt's fields beyond OpenAI's (the reasoning effort tiers, `thinking`, `repetition_penalty`,
   `penalty_last_n`, `session_id`) are named in each request's schema and kept where the model takes them.
 - The three routes answer on both listeners of `--web-port`, as `/health` does: the API's documentation belongs
