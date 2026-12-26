@@ -353,6 +353,35 @@ int main() {
         CHECK(h.req.n == 5);
         CHECK(h.req.place_calls == 0);
     }
+    auto make_parked = [](std::vector<int32_t> toks) {
+        basalt::core::SavedConversation s;
+        s.live.ids = std::move(toks);
+        s.live.state_a.resize(64, 7);
+        s.cvec = false;
+        basalt::core::ConversationCheckpoint root;
+        root.source = basalt::core::ConversationCheckpoint::kRoot;
+        root.ids = {s.live.ids.front()};
+        root.state_a.resize(64, 7);
+        s.checkpoints = {root};
+        return s;
+    };
+    {   // A parked chat returns with an earlier reply in other tokens and its last reply cut: only its checkpoints
+        // meet the prompt, and the deepest one is not the last of the chain.
+        Harness h({10, 11, 3, 3, 5, 6}, 8);
+        auto s = make_parked({10, 11, 1, 2, 1, 2, 6, 6});
+        for (int len : {6, 4}) {
+            ConvCheckpoint c;
+            c.ids.assign(s.live.ids.begin(), s.live.ids.begin() + len);
+            c.state_a.resize(64, 7);
+            s.checkpoints.push_back(std::move(c));
+        }
+        h.rt.conversations->put_slot(std::move(s), 4);
+        CHECK(h.rt.conversations->best(h.req.ids32, {}, 0).tokens == 1);
+        h.req.respell_prompt();
+        CHECK(h.req.ids32 == std::vector<int32_t>({10, 11, 1, 2, 1, 2, 5, 6}));
+        const auto m = h.rt.conversations->best(h.req.ids32, {}, 0);
+        CHECK(m.tokens == 6 && !m.live);
+    }
     if (g_fail) return 1;
     std::printf("respell_bound_test: ok\n");
     return 0;

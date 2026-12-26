@@ -5,6 +5,7 @@
 #include "basalt/core/checkpoint_storage.hpp"
 #include "basalt/core/conversation_buffer.hpp"
 #include "basalt/core/conversation_budget.hpp"
+#include "basalt/core/conversation_ids.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -229,23 +230,6 @@ struct SavedConversation {
         return n;
     }
 };
-
-/// Element-by-element token equality, any token width.  Every caller only asks "equal or not", so this is the shape
-/// the bulk path below has to agree with.
-template<class Token>
-bool conversation_ids_equal_linear(const int32_t* ids, size_t n, const Token* prompt) {
-    for (size_t i = 0; i < n; ++i)
-        if (!(ids[i] == prompt[i])) return false;
-    return true;
-}
-
-/// The same answer as `conversation_ids_equal_linear`.  A key is `int32`, and a prompt is `int32` in the serving path,
-/// so that case compares in bulk (`memcmp` over the slice); any other token width falls back to the element-wise loop.
-template<class Token>
-bool conversation_ids_equal(const int32_t* ids, size_t n, const Token* prompt) {
-    if constexpr (std::is_same_v<Token, int32_t>) return n == 0 || std::memcmp(ids, prompt, n * sizeof(int32_t)) == 0;
-    else return conversation_ids_equal_linear(ids, n, prompt);
-}
 
 template<class Token>
 int64_t conversation_prefix(const ConversationCheckpoint& c, const std::vector<Token>& prompt,
@@ -481,10 +465,17 @@ public:
             if (e.cvec == cvec && !e.live.ids.empty()) f(e.live.ids, e.live.imgs);
     }
 
-    /// `m` reaches its entry through a checkpoint the entry holds a deeper one than: the prompt shares the
-    /// conversation's start (a system prompt) and leaves it before its last turn boundary, so it is another
-    /// conversation by the rule drop_superseded keeps one by.  A request copies that checkpoint out and the entry
-    /// stays parked; a match through the deepest checkpoint, or the live tokens, is the conversation itself.
+    /// Each checkpoint of the conversations each_live gives, for a prompt that leaves one before its live end; the
+    /// references hold as long.  A merged chain is not ordered by depth, so all of them are given.
+    template <class F>
+    void each_checkpoint(bool cvec, F&& f) const {
+        for (const auto& e : entries_)
+            if (e.cvec == cvec)
+                for (auto c = e.checkpoints.rbegin(); c != e.checkpoints.rend(); ++c)
+                    if (!c->ids.empty()) f(c->ids, c->imgs);
+    }
+
+    /// True when `m` matches a shallower checkpoint than the entry's deepest (shared start, another conversation).
     bool shares_start_only(const Match& m) const {
         if (m.tokens <= 0 || m.live || m.index >= entries_.size()) return false;
         for (const auto& c : entries_[m.index].checkpoints)
