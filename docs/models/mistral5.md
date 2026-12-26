@@ -137,6 +137,11 @@ If the startup log shows expert homes on the main card and long prompts fall bac
   of the draft layer and up to four early routed layers. Prompt staging and KV growth can reclaim them.
   A long prompt can reuse a finished staging bank to refill the drafter while the last layer runs.
   If the split buffers do not fit, the ordinary staging path stays available.
+- **File-backed experts** can load into RAM on demand during a decode window on a single discrete GPU.
+  For each layer, the CPU pool starts on resident experts while the engine reads the missing ones in
+  parallel. Each arriving expert replaces the least recently requested CPU expert in that layer.
+  A failed read ends the request with an error. On Linux these reads bypass the OS file cache. If RAM
+  can hold the entire file at startup, the engine can use the file cache instead.
 - **Prompt staging** normally copies off-card experts two layers ahead. With peer GPUs, the first router
   queues only layer zero. Each layer launches its expert products before queuing the next transfer.
   For a single text chunk above 10,240 rows on one slot without draft refill, the first router queues
