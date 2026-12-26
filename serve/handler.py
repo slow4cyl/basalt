@@ -36,16 +36,13 @@ from serve.api.openapi import docs_page, spec as openapi_spec
 from serve.image_ids import owner as image_owner
 
 
-# Routes that answer only a POST. A GET on one is a client that probed the address (a connectivity check from an
-# editor or an HTTP tool) rather than a path that does not exist, so it is told the method, not "not found" (#1220).
+# A GET probe of a POST-only endpoint should report the supported method (#1220).
 POST_ONLY_PATHS = frozenset({
     "/v1/chat/completions", "/v1/completions", "/v1/messages", "/v1/messages/count_tokens", "/v1/responses",
     "/tokenize", "/detokenize", "/api/v1/generate", "/api/extra/generate/stream", "/api/extra/tokencount",
 })
-# OpenAI families this server has no route of at all: any path in one - the family or anything under it - is refused
-# as not implemented (501), the same way, rather than as an unknown URL. A family it partly serves is not here
-# (/v1/chat/completions, /v1/completions, /v1/responses, /v1/messages, /v1/models); their unserved subpaths, like
-# stored chat completions, stay unknown URLs.
+# Entirely unsupported API families return 501. Unknown paths in partially supported
+# families, such as stored chat completions, still return 404.
 NOT_IMPLEMENTED_FAMILIES = (
     "/v1/assistants", "/v1/audio", "/v1/batches", "/v1/chatkit", "/v1/containers", "/v1/conversations",
     "/v1/embeddings", "/v1/evals", "/v1/files", "/v1/fine-tunes", "/v1/fine_tuning", "/v1/images",
@@ -89,12 +86,9 @@ OWN_PAGE_ROUTES = {
 }
 _CORS_HEADER_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z, ]+")
 TURN_POLL_S = 0.5                           # how soon a request waiting for its turn notices its client left
-# The longest a connection may stay silent before its handler thread gives it up. Without one, a client whose
-# connection died without a close (a laptop sleeping, a link dropping mid-body) left the thread blocked in
-# rfile.read() for the life of the server: the request never reached the engine and the thread was lost. It is a
-# per-read deadline, not a total one - a slow client that keeps sending bytes is never cut off. A header read that
-# expires is ended by handle_one_request itself; a body that stops arriving is the 408 in _body. The request line and
-# headers, which come before any authentication, also have a total deadline (handler_body.HTTP_HEAD_S).
+# A per-read timeout frees handler threads when a client disappears. A slow body can continue
+# while it makes progress. A stalled body gets 408 in _body. Header reads also have a total
+# deadline (handler_body.HTTP_HEAD_S) and expire in handle_one_request.
 HTTP_BODY_S = 60.0
 # A refusal's drain holds the connection this long for a body that stops arriving, as _control_body does.
 DRAIN_BODY_S = 2.0

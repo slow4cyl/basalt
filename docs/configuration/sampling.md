@@ -70,10 +70,12 @@ delta `{"role": "assistant", "content": null}`; the last one has `processed` equ
 
 ## Live timings
 
-A streamed Chat Completions request with `timings_per_token: true` (llama.cpp's field) gets `timings` on every chunk after the
-first token: the answer's progress so far, in llama.cpp's names — `prompt_n`, `predicted_n`, `predicted_ms`,
-`predicted_per_second` — measured by the server from the first token. The finish chunk keeps the engine's exact figures. Without
-the field, or when it is `false`, the stream is unchanged; a value that is not a boolean is a 400.
+Set `timings_per_token` to `true` on a streaming Chat Completions request to include `timings` after the first token.
+Each update reports `prompt_n`, `predicted_n`, `predicted_ms` and `predicted_per_second`. The server starts the clock
+at the first token, so the rate is `null` until a second token arrives. It then divides the number of completed
+token intervals by the elapsed seconds. The finish chunk retains the engine's measurements.
+
+Omit the field or set it to `false` for the default stream. Invalid values return HTTP 400.
 
 ## Logprobs
 
