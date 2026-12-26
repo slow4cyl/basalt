@@ -155,6 +155,9 @@ def _schemas() -> dict:
             "messages": {"type": "array", "items": _ref("ChatMessage")},
             "stream": {"type": "boolean", "description": "the reply as server-sent events: one `chat.completion.chunk` per step, a final `usage` chunk under `stream_options`"},
             "stream_options": {"type": "object", "properties": {"include_usage": {"type": "boolean"}}},
+            "timings_per_token": {"type": "boolean", "default": False,
+                                  "description": "Include live timings in streamed Chat Completions. The rate starts "
+                                                 "after the first token interval. The finish chunk keeps the engine totals."},
             "temperature": {"type": "number"}, "top_p": {"type": "number"}, "top_k": {"type": "integer"},
             "min_p": {"type": "number"}, "seed": {"type": "integer"},
             "max_tokens": {"type": "integer"}, "max_completion_tokens": {"type": "integer"},

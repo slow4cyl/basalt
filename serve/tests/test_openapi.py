@@ -86,6 +86,17 @@ class Spec(unittest.TestCase):
                 self.assertEqual(tag.get("crossorigin"), "anonymous")
                 self.assertRegex(tag.get("integrity", ""), r"^sha384-[A-Za-z0-9+/]{64}$")
 
+    def test_live_timings_are_opt_in_for_chat_only(self):
+        schemas = openapi.spec()["components"]["schemas"]
+        chat = schemas["ChatRequest"]
+        timing = chat["properties"]["timings_per_token"]
+        self.assertEqual(timing["type"], "boolean")
+        self.assertIs(timing["default"], False)
+        self.assertNotIn("timings_per_token", chat["required"])
+        for name, schema in schemas.items():
+            if name != "ChatRequest":
+                self.assertNotIn("timings_per_token", schema.get("properties", {}), name)
+
     def test_chat_reasoning_budget_has_no_request_default(self):
         chat = openapi.spec()["components"]["schemas"]["ChatRequest"]
         budget = chat["properties"]["reasoning_budget_tokens"]
