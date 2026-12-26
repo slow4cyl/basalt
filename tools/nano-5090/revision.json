@@ -122,9 +122,9 @@
   ],
   "attributions": {
     "credits": "docs/mistral5-nano-5090/credits.md",
-    "credits_sha256": "6c2cada1b6804266dc992b26aa266382f0e136326130ef58c1422be40f8e9b91",
+    "credits_sha256": "c87dfe8c5d175ab496c368637f25fb3902884729bc691f52f4aa0978b1032e0e",
     "ledger": "docs/mistral5-nano-5090/r9-attributions.json",
-    "ledger_sha256": "fb98b2f990101b02fe0d1ad19d77b93beec6721acfd5d1867e0608c93ee97e15",
+    "ledger_sha256": "701183118c3f114100894270cd5ec635209d2d5e01e223368a861c149a54a727",
     "artwork": "Pinnacle by OpenAI image generation via Codex",
     "maintainer": "slow4cyl",
     "baseline": "14a54d72362ff3c92d15acc19fd3054cf20bc3b6",

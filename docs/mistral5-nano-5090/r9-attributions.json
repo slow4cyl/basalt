@@ -1613,6 +1613,16 @@
       "credit": "Chromium",
       "source": "https://www.chromium.org/",
       "role": "Responsive layout testing"
+    },
+    {
+      "credit": "markdown-it-py contributors",
+      "source": "https://github.com/executablebooks/markdown-it-py",
+      "role": "Local Markdown previews for the layout checks"
+    },
+    {
+      "credit": "DejaVu Fonts contributors",
+      "source": "https://dejavu-fonts.github.io/",
+      "role": "Font fallback during local browser checks only"
     }
   ],
   "design_and_assistance": [

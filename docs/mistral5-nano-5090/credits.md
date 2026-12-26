@@ -139,7 +139,7 @@ The [font license](https://github.com/slow4cyl/basalt-zen5-5090-nano/blob/v0.11.
 
 [GNU Compiler Collection](https://gcc.gnu.org/) · [CMake](https://cmake.org/) · [Ninja](https://ninja-build.org/) · [NVIDIA CUDA Toolkit](https://developer.nvidia.com/cuda-toolkit) · [LLVM BOLT](https://github.com/llvm/llvm-project/tree/main/bolt) · [Python](https://www.python.org/) · [Astral · uv](https://github.com/astral-sh/uv) · [Git](https://git-scm.com/) · [GitHub CLI](https://cli.github.com/) · [Docker](https://www.docker.com/)
 
-[Playwright](https://github.com/microsoft/playwright) and [Chromium](https://www.chromium.org/) were used to check desktop and phone layouts.
+Desktop and phone preview checks used [Playwright](https://github.com/microsoft/playwright), [Chromium](https://www.chromium.org/), [markdown-it-py](https://github.com/executablebooks/markdown-it-py) and [DejaVu Fonts](https://dejavu-fonts.github.io/).
 
 ### Python dependency credits
 

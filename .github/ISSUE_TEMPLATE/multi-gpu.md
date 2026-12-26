@@ -6,7 +6,7 @@ labels: ""
 assignees: ""
 ---
 
-Thanks for trying the Christmas Edition. Only one RTX 5090 has been tested for this release. Both successful runs and failures are useful.
+Thanks for trying Basalt Nano. We tested this release on one RTX 5090. Both successful runs and failures on multiple GPUs are useful.
 
 ### What worked or failed?
 
