@@ -215,6 +215,7 @@ public:
 
     // session_decode.cpp
     void end_prompt() override;
+    void between_requests() override;
     model::Result decode_window(const model::DecodeRequest& r) override;
     model::Result set_logit_bias(const float* bias) override;
     model::Result resample_row(int row, const uint32_t* allow_mask, const float* bias, int32_t& token) override;
@@ -231,7 +232,7 @@ public:
     int max_window() const override { return m_.drafts() > 0 ? m_.drafts() + 1 : 1; }
     int max_verify_window() const override { return w_.R; }
     int max_lookup_window() const override {
-        return m_.slots() == 1 && m_.drafts() == kMaxDrafts ? w_.R : max_window();
+        return m_.slots() == 1 && (m_.drafts() == kMaxDrafts || (m_.drafts() > 0 && !m_.tp2())) ? w_.R : max_window();
     }
     int window_limit(int64_t pos) const override {
         // Use only already mapped KV pages for extra lookup rows. Crossing a page belongs to the normal reservation.
@@ -267,6 +268,8 @@ public:
     // session_state.cpp: the cells from the model's KV pool, the conversation's state for checkpoints and swaps
     model::Result kv_back(int64_t positions) override;
     uint64_t prompt_room_wanted(int64_t tokens) override;
+    uint64_t prompt_preempt_wanted(int64_t positions, int64_t prompt_tokens,
+                                   const ModelSession* const* idle = nullptr, int n_idle = 0) override;
     void kv_trim(int64_t positions) override;
     uint64_t kv_room_wanted(int64_t positions) override;
     bool idle_kept() const { return idle_kept_; }
@@ -465,7 +468,7 @@ private:
     void sdsa_tp2(int rank, Work& w, const SdsaWeights& s, const SdsaCache& c, const float* x, int rows,
                   const int32_t* pos, int64_t keys, float* out, bool xq = false);
     void shared_expert_tp2(int rank, Work& w, const MoeWeights& mw, const float* x, int rows, float* out, bool xq);
-    void moe_local_tp2(int rank, Work& w, const MoeWeights& mw, int rows, cudaStream_t st);
+    void moe_local_tp2(int rank, Work& w, const MoeWeights& mw, int rows, const int32_t* ids, cudaStream_t st);
     bool ensure_full_logits_tp2(std::string& err);
     model::Result draft_begin_tp2(int32_t anchor, int64_t pos, int n);
     model::Result draft_end_tp2(int32_t* ids, float* conf, int max_n, int& n);

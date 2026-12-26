@@ -45,6 +45,10 @@ Nothing is rounded twice: every MXFP8 tensor comes from the BF16 checkpoint in o
   use q8_1 windows with the draft experts replicated when the read ends within the first 1,024 positions.
   This can change greedy output. The DeltaProduct scan also sums each
   row's dot products in a different order from a window's scan. Both scans are within 1e-6 of an FP64 reference.
+- **Routed reads** choose where each expert runs using measured link and pool times.
+  The CPU pool quantizes FP32 latent rows to q8_1 as it does during decode. Those pairs can therefore
+  round differently from the same rows in an ordinary GPU prompt pass. Reproducible mode disables
+  this split.
 - **Small host intervals in prompt chunks** use the same E4M3 inputs, E2M1 weights and E4M3 intermediate
   as the GPU prompt product. The host kernel models the observed SM 12.0 mixed instruction by
   aligning signed integer terms over 32 columns, truncating at 25 fractional bits and normalizing toward

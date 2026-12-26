@@ -411,8 +411,52 @@ void Session::sdsa(Work& w, const SdsaWeights& s, const SdsaCache& c, const floa
         }
         // A prompt chunk's passes pick into w.sel side by side (it holds w.pass rows) and one attention takes the group: a
         // launch of one pass's rows (few of them deep into a long prompt) leaves most of the card idle.
+        // Reuse the unused half of the pooled score arena for the per-chunk lists. The gathered
+        // keys are already disjoint from the queries, attention output and both halves of this arena.
+        const int nr_panel = nrows / 32 * 32;
+        const int64_t pos_end = prompt_end;
+        const bool kc_eligible = panels && !screen && prompt_->began() && nr_panel >= 32 && pos_end > g_.top_k &&
+                                 w.scores == w.xln && cap < w.score_cap;
+        const int kc_g = kc_eligible ? idx_kchunk_rows(w.pass, stream_) : 0;
+        const int64_t k_chunk = kc_g >= 32 ? (((cap / kc_g) / 1024) * 1024) : 0;
+        const int kc_n = k_chunk >= g_.top_k && (k_chunk % 128 == 0) ? (int) ((pos_end + k_chunk - 1) / k_chunk) : 0;
+        const int kc_grps = kc_n > kIdxTopkMergeFan ? (kc_n + kIdxTopkMergeFan - 1) / kIdxTopkMergeFan : 0;
+        const size_t kc_item = (size_t) g_.top_k * sizeof(uint64_t) + sizeof(int);
+        const size_t kc_list = (((size_t) kc_g * kc_n * kc_item) + 255) & ~(size_t) 255;
+        const size_t kc_gbytes = kc_grps ? ((((size_t) kc_g * kc_grps * kc_item) + 255) & ~(size_t) 255) : 0;
+        const size_t kc_score_b = (size_t) cap * sizeof(float);
+        const size_t kc_arena_b = (size_t) w.score_cap * sizeof(float);
+        const bool kc_fit = kc_eligible && kc_g >= 32 && pass < kc_g && kc_n >= 2 &&
+                            kc_arena_b >= kc_score_b + kc_list + kc_gbytes;
+        int start_row = row0;
+        if (kc_fit) {
+            // Flip the loop over key chunks so one L2-resident 64 MiB score buffer serves kc_g aligned rows at a time,
+            // removing unaligned fallback launches, cutting k_panels re-reads, and halving merge waves.
+            const int kgroup = std::max(kc_g, (w.pass / kc_g) * kc_g);
+            void* const kc_scr = reinterpret_cast<uint8_t*>(w.scores) + kc_score_b;
+            for (int g0 = 0; g0 < nr_panel; g0 += kgroup) {
+                const int gn = std::min(kgroup, nr_panel - g0);
+                for (int r0 = g0; r0 < g0 + gn; r0 += kc_g) {
+                    const int n = std::min(kc_g, g0 + gn - r0);
+                    for (int kc = 0; kc < kc_n; ++kc) {
+                        const int k0 = (int) ((int64_t) kc * k_chunk);
+                        const int kcnt = (int) std::min<int64_t>(k_chunk, pos_end - k0);
+                        idx_panel_scores_kchunk(w.iq + (size_t) r0 * g_.idx_dim, w.qw + (size_t) r0 * H, pos + r0,
+                                                n, g_.top_k, panels, k0, kcnt, w.scores, k_chunk, stream_, 0);
+                        idx_topk_kchunk(w.scores, k_chunk, pos + r0, n, g_.top_k, (int) k_chunk, kc, kc_n, kc_scr,
+                                        stream_);
+                    }
+                    idx_topk_kchunk_merge(pos + r0, n, g_.top_k, (int) k_chunk, kc_n,
+                                          w.sel + (size_t) (r0 - g0) * g_.top_k, kc_scr, stream_);
+                }
+                prompt_->stage_kv_wait(stream_);
+                sdsa_attend_rows(w.proj + (size_t) g0 * ld, ld, pos + g0, w.sel, gn, g_.n_head, g_.top_k, scale, att_sc,
+                                 att + (size_t) g0 * qd, stream_);
+            }
+            start_row = nr_panel;
+        }
         const int group = use_q8 ? pass : std::max(pass, w.pass / pass * pass);
-        for (int g0 = row0; g0 < row0 + nrows; g0 += group) {
+        for (int g0 = start_row; g0 < row0 + nrows; g0 += group) {
             const int gn = std::min(group, row0 + nrows - g0);
             for (int r0 = g0, n = 0; r0 < g0 + gn; r0 += n) {
                 n = std::min(pass, g0 + gn - r0);

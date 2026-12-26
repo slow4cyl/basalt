@@ -194,6 +194,45 @@ void coalescing(const TestFile& f) {
     check(std::memcmp(dst.data(), f.bytes.data() + 4096, 8000) == 0, "coalesced bytes");
 }
 
+// Reads whose memory another thread is still backing: they wait for it, follow a span that landed elsewhere than planned,
+// and fail the run when nothing could back it.
+void host_spans(const TestFile& f) {
+    constexpr uint64_t kBytes = (18ull << 20) + 77;
+    std::vector<uint8_t> planned(2 * kBytes, (uint8_t) 0xEE), other(kBytes + 1, (uint8_t) 0xEE);
+    for (uint8_t* second : {planned.data() + kBytes, other.data(), (uint8_t*) nullptr}) {
+        std::shared_ptr<HostSpan> spans[2];
+        LoadPlan plan;
+        for (size_t i = 0; i < 2; ++i) {
+            spans[i] = std::make_shared<HostSpan>(planned.data() + i * kBytes);
+            LoadItem it;
+            it.file = plan.file(f.path);
+            it.off = 5 + i * kBytes;
+            it.bytes = kBytes;
+            it.host = planned.data() + i * kBytes;
+            it.span = spans[i];
+            plan.add(it);
+        }
+        check(plan.items().size() == 2, "host spans: ranges of two spans stay two");
+        std::thread backing([&] {
+            for (size_t i = 0; i < 2; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                spans[i]->backed(i == 0 ? planned.data() : second);
+            }
+        });
+        Loader loader(4);
+        std::string err;
+        const bool ok = loader.run(plan, err);
+        backing.join();
+        check(ok == (second != nullptr), "host spans: a run ends as its spans were backed");
+        check(ok || err.find("host memory") != std::string::npos, "host spans: a span nothing backs is named");
+        if (!ok) continue;
+        check(std::memcmp(planned.data(), f.bytes.data() + 5, kBytes) == 0, "host spans: a span where it was planned");
+        check(std::memcmp(second, f.bytes.data() + 5 + kBytes, kBytes) == 0, "host spans: a span's bytes where it landed");
+        check(other[kBytes] == 0xEE, "host spans: a read stays in its span");
+        std::fill(planned.begin(), planned.end(), (uint8_t) 0xEE);
+    }
+}
+
 // The bar's share per destination comes from the plan: what each item counts, summed where it lands, the main card
 // first, the other cards by ordinal, then RAM; a card the plan writes is listed though it counts nothing.  No device
 // is touched: the plan is only described.
@@ -616,6 +655,15 @@ void adjacent_device_allocations() {
     check(t.size() == 5 && !t[3].from && !t[4].from && t[3].ready == h.ready && t[4].ready == h.ready &&
               t[3].conv == Conv::Bf16High && t[3].bytes == 4096 && twice.counted() == before + 3 * 2048,
           "a matching device range cannot move any part of a host completion group to the copy round");
+    LoadPlan backing;
+    h.file = backing.file("unused");
+    h.off = e.off;
+    h.ready.reset();
+    h.span = std::make_shared<HostSpan>(h.host);
+    backing.add(h);
+    twice.append_reusing(backing);
+    check(t.size() == 6 && !t[5].from && t[5].span == h.span && t[5].conv == Conv::Bf16High,
+          "a device match must not bypass the backing wait of a host read");
     LoadPlan region;   // a device region's items to a host image of it
     uint8_t mirror[8192];
     LoadItem r = a;
@@ -818,6 +866,7 @@ int main() {
     host_ranges(f, 8);
     coalescing(f);
     grouped_reads(f);
+    host_spans(f);
     shares_by_target();
     ram_table(f);
     ram_table_shared(f);

@@ -19,10 +19,15 @@
 namespace basalt::models::mistral5 {
 namespace bk = basalt::kernels;
 
-// The serving loop calls end_prompt even when a cached prefix leaves only the anchor.
+void Session::between_requests() {
+    if (!m_.tp2() && m_.experts()) m_.experts()->new_request();
+}
+
 void Session::end_prompt() {
     ds_.cached_anchor.clear();
-    if (!m_.tp2() && m_.slots() == 1) m_.experts()->new_request();
+    if (m_.tp2() || !m_.experts()) return;
+    if (m_.slots() == 1) m_.experts()->new_request();
+    else m_.experts()->rearm_copies();
 }
 
 model::Result Session::decode_window(const model::DecodeRequest& original) {

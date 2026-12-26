@@ -173,7 +173,7 @@ void LoadPlan::add(LoadItem it) {
         // only host items join: two device allocations that happen to touch are still two (one copy cannot span them)
         const bool same_dst = p.host != nullptr && it.host != nullptr && p.host + out == it.host;
         const bool same_src = p.from == nullptr && it.from == nullptr && p.file == it.file && p.off + p.bytes == it.off;
-        if (same_src && same_dst && p.conv == it.conv && p.part == it.part && p.ready == it.ready) {
+        if (same_src && same_dst && p.conv == it.conv && p.part == it.part && p.span == it.span && p.ready == it.ready) {
             p.bytes += it.bytes;
             p.count += it.count;
             return;
@@ -206,8 +206,8 @@ void LoadPlan::append_reusing(const LoadPlan& other) {
     for (const LoadItem& it : items_)
         if (it.from == nullptr && it.dev != nullptr) on_device.emplace(key(files_[(size_t) it.file], it), std::make_pair(it.dev, it.device));
     for (LoadItem it : other.items_) {
-        // Completion groups must finish before the second round copies from devices.
-        const bool reuse = it.from == nullptr && !(it.host && it.ready);
+        // A file read waits for its span and completes its group before the device copy round.
+        const bool reuse = it.from == nullptr && !(it.host && (it.ready || it.span));
         const auto found = reuse ? on_device.find(key(other.files_[(size_t) it.file], it)) : on_device.end();
         if (found == on_device.end()) {
             if (it.from == nullptr) {
@@ -312,8 +312,8 @@ std::vector<Mirror> mirrors(const std::vector<LoadItem>& items) {
             gpu.emplace(std::make_pair(it.file, it.off), i);
             continue;
         }
-        // Only host read tasks count down the group's completion.
-        if (it.ready || it.count != it.bytes) continue;
+        // A span may still be unbacked, and only host read tasks count down a completion group.
+        if (it.count != it.bytes || it.span || it.ready) continue;
         run.clear();
         uint64_t offset = 0;
         while (offset < it.bytes) {
@@ -843,6 +843,7 @@ bool Loader::run(const LoadPlan& plan, std::string& err) {
                 convert(it.conv, it.from + t.off, t.len, it.host + out_off);
             } else if (it.host != nullptr) {
                 uint8_t* dst = it.host + out_off;
+                if (it.span && (dst = it.span->at(dst)) == nullptr) { fail("cannot allocate the host memory of a read"); break; }
                 const FileHandle& f = *handles[(size_t) it.file];
                 if (it.conv == Conv::Copy && pos % kAlign == 0 && (uintptr_t) dst % kAlign == 0 && t.len % kAlign == 0) {
                     if (!read_direct(f, dst, pos, t.len, m.buffered_bytes)) { fail("short read at file offset " + std::to_string(pos)); break; }

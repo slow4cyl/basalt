@@ -75,6 +75,14 @@ The `mistral5` architecture (code in `src/models/mistral5`):
   With several slots, chunks end on the 16,384-position grid. When no slot is decoding,
   the server can hand over several chunks in one pass, even after a cached prefix or an image.
   Grouping a tail into a prompt pass can change [where rounding occurs](../precision/mistral5.md#where-each-stage-rounds).
+- **Routed reads** let a short prompt or a single remaining chunk use the CPU pool alongside a discrete
+  GPU. Each layer sends back its choices. The busiest experts move to the card and the pool computes the
+  remaining pairs in RAM. The engine compares measured transfer and compute times with the cost of
+  staging a full pass. A fast link can favor a full pass even for short prompts.
+  This needs a single GPU, all off-card experts in RAM, and enough space for the routed buffers
+  (about 160 MiB of host memory). The startup log explains when the driver cannot pin enough memory.
+  Integrated devices, fixed diagnostic placements and reproducible runs keep the ordinary pass.
+  [The precision notes](../precision/mistral5.md#where-each-stage-rounds) explain how routing affects rounding.
 - **Long text reads** can use the empty tail of an already backed, private GPU KV allocation
   for more prompt streams. With a 1M context and at least 524,288 new rows, eligible passes
   of two to four 4,096-row chunks can share staged experts across two passes. A guard chunk
@@ -121,6 +129,8 @@ If the startup log shows expert homes on the main card and long prompts fall bac
   frequently missed routed experts. The main table changes only after the transfers complete. A prompt or
   growing KV cache can reclaim the copies. The extra copies stay off for fixed budgets, file-backed
   refills, integrated devices and `--reproducible`.
+  With multiple slots, automatic placement on a discrete GPU can also keep completed copies
+  of the draft layer and up to four early routed layers. Prompt staging and KV growth can reclaim them.
   A long prompt can reuse a finished staging bank to refill the drafter while the last layer runs.
   If the split buffers do not fit, the ordinary staging path stays available.
 - **Prompt staging** normally copies off-card experts two layers ahead. With peer GPUs, the first router
@@ -159,10 +169,11 @@ If the startup log shows expert homes on the main card and long prompts fall bac
 - **Context:** the cache is small: the DeltaProduct state does not grow, and each attention layer (the MTP block's too) keeps
   one FP8 row of 528 bytes and one indexer row of 132 bytes a position. The pool's cells take about 6.4 KB a position:
   16,384 positions 106 MiB, 262,144 positions 1.6 GiB, 1,048,576 positions 6.4 GiB, besides 201 MiB of state a slot.
-  `--kv int8` stores the attention rows as int8 with the same scales and bytes instead of FP8. With one slot on one card
-  or in tensor mode, automatic expert copies can use the space for cells beyond the default context until the conversation
-  needs it. The engine checks that the full context fits at startup. Fixed placements and expert homes still reserve the
-  full amount.
+  `--kv int8` stores the attention rows as int8 with the same scales and bytes instead of FP8. With one slot on one card,
+  beside a peer, or in tensor mode, automatic expert copies can use the space for cells beyond 32768 positions until
+  the conversation needs it (a peer primary only when its card supports lazy VMM backing for the KV array). The
+  engine checks that the full context fits at startup. Fixed placements and expert homes still reserve the full amount.
+  Extra copies can speed up decode, but reclaiming their space for a long prompt can delay the first token.
 - **Host KV (`--kv-resident host`):** keeps the small indexer keys in VRAM and backs the larger SDSA KV rows in pinned host
   RAM mapped via NVIDIA host NUMA VMM, staging them incrementally during prompt prefill. At `--max-context 1048576` with
   `--kv fp8`, this shrinks the KV pool from `5,581` to `1,361 MiB` (`-4.12 GiB`), freeing VRAM for more resident expert homes
