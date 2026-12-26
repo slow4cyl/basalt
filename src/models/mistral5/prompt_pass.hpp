@@ -77,6 +77,12 @@ inline bool stage_repeated(const int32_t* tokens, int rows, int total, bool more
     return words * 8 <= n || (words * 5 <= n && repeats * 2 >= n);
 }
 
+// A separate window tail follows the last whole piece. A short read of its own still needs to make progress.
+constexpr int prompt_bulk_rows(int remaining, int piece, int window_rows) {
+    const int tail = remaining % piece;
+    return remaining > tail && tail <= window_rows ? remaining - tail : remaining;
+}
+
 // A short tail can share the preceding piece's staging. Very short tails are
 // cheaper as separate windows, even with the experts already on the card.
 constexpr int prompt_lookahead(int remaining, int piece, bool alone) {

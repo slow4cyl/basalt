@@ -13,6 +13,14 @@ namespace {
 
 constexpr int piece = 16384, half = piece / 2;
 
+// A peer window tail can follow one or several complete pieces, or be the entire remaining read.
+static_assert(prompt_bulk_rows(1024, piece, kPromptChunkFromPeer) == 1024);
+static_assert(prompt_bulk_rows(piece + 1024, piece, kPromptChunkFromPeer) == piece);
+static_assert(prompt_bulk_rows(2 * piece + 1024, piece, kPromptChunkFromPeer) == 2 * piece);
+static_assert(prompt_bulk_rows(piece + 1025, piece, kPromptChunkFromPeer) == piece + 1025);
+static_assert(prompt_bulk_rows(piece + 321, piece, kPromptChunkFrom) == piece + 321);
+static_assert(prompt_lookahead(piece + 81, piece, true) == piece + 81);
+
 // A peer pass still uses both banks when available, but never queues layer one
 // ahead of the first expert products. An external loan leaves only one bank.
 constexpr bool check_transfers() {

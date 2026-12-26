@@ -39,11 +39,12 @@ Nothing is rounded twice: every MXFP8 tensor comes from the BF16 checkpoint in o
   synthetic rows the copy put one 9.3 further below the best than it is, its own error and the best row's together. Five seeded requests of 600
   tokens gave the whole head's tokens.
 - **Prompt chunks** run the MXFP8 projections (W8A8) and grouped MXFP4 experts (W4A8) on the FP8 block-scaled tensor
-  cores. Both round activations to E4M3 per 32 values. A [shared pass](../models/mistral5.md#prompt-and-decode)
-  can include a final chunk as short as 81 rows. A separate single-slot text read of up to 400 rows
-  (768 with all four priority layers replicated) can
-  use q8_1 windows with the draft experts replicated when the read ends within the first 1,024 positions.
-  This can change greedy output. The DeltaProduct scan also sums each
+  cores. Both round activations to E4M3 per 32 values. The [initial expert placement](../models/mistral5.md#prompt-and-decode)
+  sets the usual threshold for running short reads in decode windows. Eligible peer placements use windows
+  through 1,024 rows. On one card a shared pass can include a final chunk as short as 81 rows.
+  With replicated draft experts, a separate single-slot text read ending within the first 1,024 positions
+  can use q8_1 windows for up to 400 rows, or 768 with all four priority layers replicated.
+  These choices can change greedy output. The DeltaProduct scan also sums each
   row's dot products in a different order from a window's scan. Both scans are within 1e-6 of an FP64 reference.
 - **Routed reads** choose where each expert runs using measured link and pool times.
   The CPU pool quantizes FP32 latent rows to q8_1 as it does during decode. Those pairs can therefore

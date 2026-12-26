@@ -269,7 +269,9 @@ int Session::prefill_alone_rows() const {
 int Session::prefill_alone_min_rows() const { return prefill_alone_rows() > kGridRows ? PromptPath::kTailRides + 1 : 0; }
 
 // Keep the prompt path stable across placement changes. Chunks and windows round differently.
-int Session::chunk_from() const { return m_.tp2() && !m_.experts_off() ? 2 * kRows : 320; }
+int Session::chunk_from() const {
+    return prompt_chunk_from(m_.tp2() && !m_.experts_off(), m_.prompt_peer_windows(), kRows);
+}
 
 // The bytes the expert copies a lend closed need to open again, or that PromptPath::begin() lacks for its work
 // buffers and contiguous staging, before a read that runs as chunks: the server's idle conversations leave VRAM for
@@ -320,7 +322,7 @@ uint64_t PromptPath::room_shortfall(int64_t tokens, uint64_t free_bytes, uint64_
 bool Session::prefill_checkpoint(int64_t pos, int64_t end) const {
     return document_checkpoints() && g_.gdp.conv > 1 && g_.gdp.conv - 1 <= kRows &&
            g_.gdp.heads * (1 + g_.gdp.n) % 4 == 0 &&
-           end >= 4096 && end <= 49152 && end % 4096 > 320 && pos < end &&
+           end >= 4096 && end <= 49152 && end % 4096 > chunk_from() && pos < end &&
            pos >= end - 128 && pos % 4096 >= g_.gdp.conv - 1;
 }
 
@@ -394,16 +396,15 @@ model::Result Session::prefill_chunk(const model::PrefillRequest& r) {
         // short tail that waits for a whole sweep of the staging
         const int left = (t0 < lead ? lead : r.n_tokens) - t0;
         // Keep a short final read on the same window kernels as a single-chunk pass.
-        const int tail = left % PromptPath::kMaxChunk;
-        const int bulk = left > tail && tail <= chunk_from() ? left - tail : left;
+        const int bulk = prompt_bulk_rows(left, PromptPath::kMaxChunk, chunk_from());
         // the short last piece rides in the last pass, so it is not spread as a chunk of its own
         const int rem = bulk % PromptPath::kMaxChunk;
         const int ride = bulk > rem && rem > 0 && rem <= prompt_->tail_ride() ? rem : 0;
         const int chunks = (bulk - ride + PromptPath::kMaxChunk - 1) / PromptPath::kMaxChunk;
         const int passes_left = (chunks + prompt_->pass_limit() - 1) / prompt_->pass_limit();
         int n = std::min(bulk, (chunks + passes_left - 1) / passes_left * PromptPath::kMaxChunk + (passes_left == 1 ? ride : 0));
-        // Let a solo text read use all the streams that fit, including a short final chunk.
-        if (alone) n = prompt_lookahead(left, PromptPath::kMaxChunk, true);
+        // Solo staging may include a short final chunk. Keep the peer placement's window tail out of that pass.
+        if (alone) n = prompt_lookahead(m_.prompt_peer_windows() ? bulk : left, PromptPath::kMaxChunk, true);
         if (t0 > 0 && !settle(at, err)) return {model::Status::Error, "mistral5: " + err};
         if (progress_plan && !m_.experts()->advance_prompt(err)) return {model::Status::Error, "mistral5: " + err};
         if (!prefill_step(r.tokens + t0, nullptr, n, at, windows, err, r, t0, alone && segs_.empty() ? &r : nullptr))

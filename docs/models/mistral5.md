@@ -65,9 +65,13 @@ The `mistral5` architecture (code in `src/models/mistral5`):
 
 ## Prompt and decode
 
-- **Prompt processing** normally switches from decode windows to chunks above 320 rows on one card or with
-  off-card experts, or above 32 rows on fully resident TP2. Short reads can share batch windows with other requests.
-  A short solo read may keep a ready set of decode copies instead.
+- **Prompt processing** normally switches from decode windows to chunks above 320 rows. A fully resident
+  tensor pair (TP2) switches above 32 rows. With peer expert storage, the threshold rises to 1,024 rows
+  when the GPUs start with at least 75% of all experts and the peers hold at least a quarter of a layer's
+  experts. Later expert moves leave this decision unchanged. `--reproducible` and `--diag-tier-frozen`
+  keep the peer threshold at 320 rows. The same thresholds apply to a separate final tail.
+  Short reads can share batch windows with other requests. A short solo read may keep a ready set
+  of decode copies instead.
 - **Prompt passes** let adjacent chunks of up to 16,384 rows share a sweep over the experts. Each chunk
   keeps its own residual streams and positions. If one chunk cannot fit, the engine halves the width and
   retries the extra streams at that width. When room permits, a final piece above the window threshold
