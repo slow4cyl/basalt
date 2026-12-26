@@ -358,6 +358,10 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
                                     yield "ping", None
                                     continue
                                 n += 1
+                                if live is not None:
+                                    live.decoded = n
+                                    if live.t_decode is None:
+                                        live.t_decode = time.monotonic()
                                 if t in self.stop_ids:
                                     for prev in _drain_pending(n - 1):
                                         yield "event", prev
@@ -711,6 +715,10 @@ class Service(ServiceLoad, ServiceStatus, ServicePrompt, ServiceRaw, ServiceTurn
                             wrap_up = wrap_up or ("loop" if looped else "budget")
                         for t in extra:
                             n += 1
+                            if live is not None:
+                                live.decoded = n
+                                if live.t_decode is None:
+                                    live.t_decode = time.monotonic()
                             raw_ids.append(t)
                             thinking_n += parser.state == "reasoning"
                             state0 = parser.state
