@@ -403,8 +403,11 @@ model::Result Session::encode_image(const uint8_t* data, size_t bytes, std::vect
     // the encoder's buffers: what the card has free above the tier's floor, else slots the tier lends (copies) or
     // grown ext slots it shrinks (homes) for the encode and restores after it (idea from #3055 by fortun8te)
     std::string err;
+    ImageEncoder::PreparedImage pic;
+    if (!enc.prepare(data, bytes, pic, err)) return {model::Status::Error, "mistral5: " + err};
+    const uint64_t room = enc.region_bytes(pic.plan);
+    if (!room) return {model::Status::Error, "mistral5: a picture outside the encoder's plan"};
     core::ExpertTier* tier = m_.tier();
-    const uint64_t room = enc.region_bytes();
     size_t free_b = 0, total_b = 0;
     if (core::gpu_mem_info(&free_b, &total_b) != cudaSuccess) (void) cudaGetLastError();
     const bool borrow = tier && free_b < tier->free_floor() + room;
@@ -433,7 +436,7 @@ model::Result Session::encode_image(const uint8_t* data, size_t bytes, std::vect
         }
     }
     grid = {};
-    const bool encoded = enc.encode(data, bytes, brk.data(), end.data(), rows, n_rows, grid.w, grid.h, err);
+    const bool encoded = enc.encode(pic, brk.data(), end.data(), rows, n_rows, grid.w, grid.h, err);
     if (borrow) {
         std::string rerr;
         if (!prompt_->restore_tier(stream_, rerr)) return {model::Status::Error, "mistral5: " + rerr};

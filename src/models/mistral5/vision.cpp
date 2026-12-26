@@ -217,6 +217,13 @@ uint64_t ImageEncoder::weights_bytes() const { return impl_ ? impl_->weight_byte
 
 uint64_t ImageEncoder::region_bytes() const { return impl_ ? impl_->carve(nullptr, impl_->max_patches()).bytes : 0; }
 
+uint64_t ImageEncoder::region_bytes(const ImagePlan& p) const {
+    if (!impl_ || p.cols < 1 || p.rows < 1) return 0;
+    const int64_t cells = (int64_t) p.cols * p.rows;
+    if (cells > impl_->max_patches() / 4) return 0;
+    return impl_->carve(nullptr, (int) cells * 4).bytes;
+}
+
 uint64_t ImageEncoder::staged_bytes(const Geometry& g) {
     const uint64_t W = (uint64_t) g.v_width, F = (uint64_t) g.v_ff, E = (uint64_t) g.n_embd, pp = 3ull * g.v_patch * g.v_patch;
     // the globals as stage() lays them (the patch embedding widened to fp32), then every layer's slices
@@ -339,8 +346,7 @@ struct ImageEncoder::Picture {
     int patches() const { return plan.cols * plan.rows * 4; }
 };
 
-bool ImageEncoder::encode(const uint8_t* data, size_t bytes, const float* brk, const float* end, std::vector<float>& rows,
-                          int& n_rows, int& w, int& h, std::string& err) {
+bool ImageEncoder::prepare(const uint8_t* data, size_t bytes, PreparedImage& pic, std::string& err) const {
     if (!impl_) {
         err = "no image encoder";
         return false;
@@ -356,11 +362,16 @@ bool ImageEncoder::encode(const uint8_t* data, size_t bytes, const float* brk, c
                 img.rgb[i * 3 + c] = (uint8_t) (((t >> 8) + t) >> 8);
             }
     }
-    const ImagePlan p = plan_image(img.w, img.h, impl_->image);
-    std::vector<float> planar;
-    preprocess(img, p, planar);
+    pic.plan = plan_image(img.w, img.h, impl_->image);
+    preprocess(img, pic.plan, pic.planar);
+    return true;
+}
+
+bool ImageEncoder::encode(const PreparedImage& pic, const float* brk, const float* end, std::vector<float>& rows,
+                          int& n_rows, int& w, int& h, std::string& err) {
+    const ImagePlan& p = pic.plan;
     std::vector<float> cells;
-    if (!run(planar, p, cells, err)) return false;
+    if (!run(pic.planar, p, cells, err)) return false;
     const int E = impl_->E;
     w = p.w();
     h = p.h();

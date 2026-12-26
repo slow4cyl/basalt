@@ -48,20 +48,20 @@ void add_tensor(Pack& pack, const std::string& name, int type, uint64_t bytes) {
     pack.tensors[name] = t;
 }
 
-Pack synth_pack(int layers) {
+Pack synth_pack(int layers, bool nano = false) {
     Pack pack;
     Geometry& g = pack.geo;
-    g.n_embd = 256;
+    g.n_embd = nano ? 3072 : 256;
     g.v_layers = layers;
-    g.v_width = 256;
-    g.v_ff = 512;
-    g.v_heads = 2;
+    g.v_width = nano ? 2048 : 256;
+    g.v_ff = nano ? 6144 : 512;
+    g.v_heads = nano ? 16 : 2;
     g.v_patch = 14;
     g.v_image = 1540;
     g.v_merge = 2;
     g.v_theta = 10000.f;
     g.rms_eps = 1e-5f;
-    const uint64_t W = 256, F = 512, E = 256, pp = 3 * 14 * 14;
+    const uint64_t W = g.v_width, F = g.v_ff, E = g.n_embd, pp = 3 * 14 * 14;
     add_tensor(pack, "v.patch_embd", kTypeBF16, W * pp * 2);
     add_tensor(pack, "v.ln_pre", kTypeF32, W * 4);
     add_tensor(pack, "v.pre_proj_norm", kTypeF32, W * 4);
@@ -131,6 +131,19 @@ int stage_metadata_cases() {
     require(enc.staged(), "staged after metadata stage");
     require(enc.weights_bytes() == 4016128, "weights_bytes counts aligned globals + 2 layers");
     require(enc.region_bytes() > 0, "region_bytes computes the device carve");
+    {
+        // Metadata only. Check the device carve at Nano geometry without allocating the weights.
+        const Pack full = synth_pack(30, true);
+        ImageEncoder image;
+        std::string e;
+        require(image.stage(full, -1, /*stream=*/true, e), "Nano streaming metadata");
+        require(image.region_bytes(plan_image(1280, 720, 1540)) == 556679168, "landscape device bytes");
+        require(image.region_bytes(plan_image(1024, 1024, 1540)) == 590692352, "square device bytes");
+        require(image.region_bytes(plan_image(512, 512, 1540)) == 392511488, "small device bytes");
+        require(image.region_bytes(plan_image(1540, 1540, 1540)) == image.region_bytes() &&
+                    image.region_bytes() == 916275200, "largest image keeps the original cap");
+        require(!image.region_bytes({0, 55}) && !image.region_bytes({55, 56}), "invalid grid rejected");
+    }
     // a 1-layer pack also stages structurally
     {
         Pack one = synth_pack(1);
