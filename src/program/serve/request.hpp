@@ -227,6 +227,8 @@ protected:
     virtual Flow set_sampling() = 0;
     virtual void limit_parts() {}
     virtual void prompt_parts_begin() {}
+    virtual void prompt_sfx_begin() {}
+    virtual void prompt_sfx_end() {}
     virtual Flow read_to(int64_t to) = 0;
     virtual Flow prompt_end() { return Flow::proceed; }
     bool document_cache_enabled() const {
