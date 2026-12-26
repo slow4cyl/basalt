@@ -58,6 +58,12 @@ struct TestRequest final : Request {
     using Request::ids32;
     using Request::n;
     using Request::max_new;
+    using Request::geni;
+    using Request::ppl;
+    using Request::req_reply;
+    using Request::reply_drawn;
+    int place_calls = 0;
+    void place_media() override { ++place_calls; }
     Flow prepare_image() override { return Flow::proceed; }
     Flow decode() override { return Flow::proceed; }
     Flow set_sampling() override { return Flow::proceed; }
@@ -143,6 +149,209 @@ int main() {
         h.rt.live = {10, 11, 1, 2};
         h.req.respell_prompt();
         CHECK(h.req.n == 6);
+    }
+    {   // A longer spelling before the first image shifts both image positions and preserves their hashes.
+        Harness h({10, 11, 3, 4, 5, 4, 6}, 8);
+        h.opts.image_pad_id = 4;
+        h.req.geni = true;
+        h.rt.req_imgs = {{3, 42}, {5, 43}};
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 8);
+        CHECK(h.rt.cur == std::vector<int64_t>({10, 11, 1, 2, 4, 5, 4, 6}));
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{4, 42}, {6, 43}}));
+        CHECK(h.req.place_calls == 1);
+    }
+    {   // GENI shrink before first image: req_imgs shifts back by -1, hash preserved.
+        Harness h({10, 11, 1, 2, 4, 5, 6}, 7);
+        h.opts.image_pad_id = 4;
+        h.req.geni = true;
+        h.rt.req_imgs = {{4, 42}};
+        h.rt.live = {10, 11, 3};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 6);
+        CHECK(h.rt.cur == std::vector<int64_t>({10, 11, 3, 4, 5, 6}));
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{3, 42}}));
+        CHECK(h.req.place_calls == 1);
+    }
+    {   // GENI continues a two-token reply. Growing or shrinking its prompt preserves the draw index.
+        for (bool grow : {true, false}) {
+            const std::vector<int32_t> joined = {10, 11, 3, 4, 5, 6, 1, 2};
+            const std::vector<int32_t> split = {10, 11, 1, 2, 4, 5, 6, 1, 2};
+            Harness h(grow ? joined : split, 9);
+            h.opts.image_pad_id = 4;
+            h.req.geni = true;
+            h.req.req_reply = h.req.n - 2;
+            h.rt.req_imgs = {{grow ? 3 : 4, 42}};
+            h.rt.live = grow ? std::vector<int32_t>{10, 11, 1, 2} : std::vector<int32_t>{10, 11, 3};
+            h.req.respell_prompt();
+            CHECK(h.req.n == (grow ? 9 : 8));
+            CHECK(h.req.reply_drawn() == 2);
+            CHECK(h.rt.req_imgs.front().start == (grow ? 4 : 3));
+        }
+    }
+    {   // The held token ab would join the last prompt token a to the first reply token b.
+        Harness h({10, 11, 1, 2, 4, 5}, 6);
+        h.req.req_reply = 3;
+        h.rt.live = {10, 11, 3};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 6);
+        CHECK(h.req.reply_drawn() == 3);
+        CHECK(h.rt.cur == std::vector<int64_t>({10, 11, 1, 2, 4, 5}));
+    }
+    {   // A prefix ending exactly at the boundary may move it. An empty reply stays empty too.
+        for (int64_t reply : {3, 6}) {
+            Harness h({10, 11, 3, 4, 5, 6}, 7);
+            h.req.req_reply = reply;
+            h.rt.live = {10, 11, 1, 2};
+            h.req.respell_prompt();
+            CHECK(h.req.n == 7);
+            CHECK(h.req.reply_drawn() == 6 - reply);
+        }
+    }
+    {   // GENI with multiple images after respelled text: all image starts shift consistently and keep hashes.
+        Harness h({10, 11, 3, 4, 5, 4, 6}, 8);
+        h.opts.image_pad_id = 4;
+        h.req.geni = true;
+        h.rt.req_imgs = {{3, 42}, {5, 99}};
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 8);
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{4, 42}, {6, 99}}));
+        CHECK(h.req.place_calls == 1);
+    }
+    {   // GENI refusal when media starts earlier than meet.resume: no splice, no shift.
+        Harness h({10, 11, 3, 4, 5, 6}, 7);
+        h.opts.image_pad_id = 4;
+        h.req.geni = true;
+        h.rt.req_imgs = {{2, 42}};
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 6);
+        CHECK(h.rt.cur == std::vector<int64_t>({10, 11, 3, 4, 5, 6}));
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{2, 42}}));
+        CHECK(h.req.place_calls == 0);
+    }
+    {   // GENI refusal when admit_backed is insufficient: no splice, no shift.
+        Harness h({10, 11, 3, 4, 5, 6}, 6);
+        h.opts.image_pad_id = 4;
+        h.req.geni = true;
+        h.rt.req_imgs = {{3, 42}};
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 6);
+        CHECK(h.rt.cur == std::vector<int64_t>({10, 11, 3, 4, 5, 6}));
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{3, 42}}));
+        CHECK(h.req.place_calls == 0);
+    }
+    {   // GENI refusal when PPL gate is active: no splice, no shift.
+        Harness h({10, 11, 3, 4, 5, 6}, 7);
+        h.opts.image_pad_id = 4;
+        h.req.geni = true;
+        h.req.ppl = &basalt::program::PplGate::get();
+        h.rt.req_imgs = {{3, 42}};
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        h.req.ppl = nullptr;
+        CHECK(h.req.n == 6);
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{3, 42}}));
+        CHECK(h.req.place_calls == 0);
+    }
+    {   // GENI refusal when held text introduces a configured media pad token.
+        Harness h({10, 11, 3, 4, 5, 6}, 7);
+        h.opts.image_pad_id = 1;   // ordinary token "a" appears in held={10, 11, 1, 2}
+        h.req.geni = true;
+        h.rt.req_imgs = {{3, 42}};
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 6);
+        CHECK(h.rt.cur == std::vector<int64_t>({10, 11, 3, 4, 5, 6}));
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{3, 42}}));
+        CHECK(h.req.place_calls == 0);
+    }
+    {   // GENI refusal when an earlier media pad appears before req_imgs.front().start.
+        Harness h({10, 11, 3, 4, 5, 6}, 7);
+        h.opts.video_pad_id = 11;
+        h.req.geni = true;
+        h.rt.req_imgs = {{3, 42}};
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 6);
+        CHECK(h.rt.req_imgs == std::vector<ImgKey>({{3, 42}}));
+        CHECK(h.req.place_calls == 0);
+    }
+    {   // GENI refusal when req_imgs is empty but ids contain a configured media pad token.
+        Harness h({10, 11, 3, 4, 5, 6}, 7);
+        h.opts.image_pad_id = 4;
+        h.req.geni = true;
+        h.rt.live = {10, 11, 1, 2};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 6);
+        CHECK(h.req.place_calls == 0);
+    }
+    {   // The held conversation read the prompt's first picture: a reply in other pieces behind it, before it, or on both
+        // sides keeps the held ids. That picture takes its held place, and the next one moves with the text.
+        struct Case { std::vector<int32_t> prompt, held; int64_t at, held_at, next, moved; std::vector<int64_t> kept; };
+        for (const Case& c : {Case{{10, 12, 3, 12, 6}, {10, 12, 1, 2}, 1, 1, 3, 4, {10, 12, 1, 2, 12, 6}},
+                              Case{{10, 3, 12, 11, 12, 6}, {10, 1, 2, 12, 11}, 2, 3, 4, 5, {10, 1, 2, 12, 11, 12, 6}},
+                              Case{{10, 3, 12, 1, 2, 12, 6}, {10, 1, 2, 12, 3}, 2, 3, 5, 5, {10, 1, 2, 12, 3, 12, 6}}}) {
+            for (int where = 0; where < 3; ++where) {
+                Harness h(c.prompt, 16);
+                h.opts.image_pad_id = 12;
+                h.req.geni = true;
+                h.rt.req_imgs = {{c.at, 42}, {c.next, 43}};
+                if (where == 0) {
+                    h.rt.live = c.held;
+                    h.rt.live_imgs = {{c.held_at, 42}};
+                } else if (where == 1) {
+                    ConvCheckpoint ck;
+                    ck.ids = c.held;
+                    ck.imgs = {{c.held_at, 42}};
+                    h.rt.checks = {ck};
+                } else {
+                    basalt::core::SavedConversation s;
+                    s.cvec = false;
+                    s.live.ids = c.held;
+                    s.live.imgs = {{c.held_at, 42}};
+                    s.live.state_a.resize(64, 7);
+                    ConvCheckpoint root;
+                    root.source = ConvCheckpoint::kRoot;
+                    root.ids = {10};
+                    root.state_a.resize(64, 7);
+                    s.checkpoints = {root};
+                    h.rt.conversations->put(std::move(s));
+                }
+                h.req.respell_prompt();
+                CHECK(h.rt.cur == c.kept);
+                CHECK(h.req.n == (int64_t) c.kept.size());
+                CHECK(h.rt.req_imgs == std::vector<ImgKey>({{c.held_at, 42}, {c.moved, 43}}));
+                CHECK(h.req.place_calls == 1);
+            }
+        }
+    }
+    {   // Another picture in the held one's place, or a prompt that has one fewer: the prompt stays as it is.
+        for (const std::vector<ImgKey>& imgs : {std::vector<ImgKey>{{1, 99}, {3, 43}}, std::vector<ImgKey>{}}) {
+            Harness h({10, 12, 3, 12, 6}, 16);
+            h.opts.image_pad_id = 12;
+            h.req.geni = !imgs.empty();
+            h.rt.req_imgs = imgs;
+            h.rt.live = {10, 12, 1, 2};
+            h.rt.live_imgs = {{1, 42}};
+            h.req.respell_prompt();
+            CHECK(h.req.n == 5);
+            CHECK(h.rt.req_imgs == imgs);
+            CHECK(h.req.place_calls == 0);
+        }
+    }
+    {   // A pad the model wrote itself is no picture: it does not stand for the prompt's.
+        Harness h({10, 3, 12, 11, 6}, 16);
+        h.opts.image_pad_id = 12;
+        h.req.geni = true;
+        h.rt.req_imgs = {{2, 42}};
+        h.rt.live = {10, 1, 2, 12, 11};
+        h.req.respell_prompt();
+        CHECK(h.req.n == 5);
+        CHECK(h.req.place_calls == 0);
     }
     if (g_fail) return 1;
     std::printf("respell_bound_test: ok\n");
